@@ -316,3 +316,8 @@ La visite guidée offre aussi 30 min de « Plein régime » (machines 3×) au pr
 - Plus de tendances ni de campagnes de pub : la popularité vient de la qualité et des ventes.
 - Grossiste à **prix fixe** par niveau de brasserie : 100 %, 70 %, 40 %, 33 %, 30 % du plein prix (`WHOLESALE.rate`, `WS_RATE=…`). Essais (fin de partie, visites sans achat) : 40 % partout → J26 ; 35 % partout → J32 mais un début trop lent ; 1/0,8/0,5/0,4/0,35 → J24 ; **1/0,7/0,4/0,33/0,3 → J29, 31 %** (retenu) ; 1/0,6/0,4/0,3/0,28 → J35, 42 %. Avant : J32, 14 % (les campagnes de pub comptaient comme des achats).
 - Plus d'agrandissements de +15 % du stockage ni d'extensions de la file ; les fûts se rebranchent seuls (plus de barman).
+
+## Simplification (lot 2)
+
+- **Machines à 5 niveaux** (plus de niveaux intermédiaires) : prix d'origine des machines gardés → fin vers **J28** (36 % de visites sans achat). Machines 20 % plus chères : J32 mais 41 % de visites sans achat (écarté : trop de visites où il n'y a rien à acheter).
+- **Un seul concours à la fois** (le joueur simulé ne s'inscrit pas aux concours : pas d'effet sur sa partie).

@@ -1182,5 +1182,7 @@ const dict: Record<string, string> = {
   "Gaston : « Rien à redire, bravo ! »": "Gaston: «Nada que objetar, ¡bravo!»",
   "Voir le détail ▾": "Ver el detalle ▾",
   "Parfait ! Dès qu'un fût sort, il se branche tout seul au bar. Quand il se vide, le suivant prend sa place.": "¡Perfecto! En cuanto sale un barril, se conecta solo en el bar. Cuando se vacía, el siguiente ocupa su lugar.",
+  "Prochain : {0}": "Próximo: {0}",
+  "Une lettre arrivera au bureau. Le concours suivant monte d'un cran (national, puis international) dès qu'une de tes bières y est qualifiée.": "Llegará una carta a la oficina. El siguiente concurso sube un nivel (nacional, luego internacional) en cuanto una de tus cervezas se clasifica.",
 };
 export default dict;

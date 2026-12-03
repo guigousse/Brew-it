@@ -325,6 +325,8 @@ export class Game {
   contests: (Contest | null)[] = [null, null, null];
   /** Ouverture de la prochaine session de chaque concours (s de jeu) ; 0 tant que les concours ne sont pas ouverts. */
   contestNexts: number[] = [0, 0, 0];
+  /** Le prochain concours (un seul à la fois) : son niveau ; sa date est dans contestNexts. */
+  contestUpcoming: ContestTier = 0;
   /** Résultats pas encore vus par le joueur (la cérémonie s'affiche au retour). */
   contestResults: ContestResult[] = [];
   /** Tranche de 6 h en cours, pour le compte des ventes sur 7 jours. */
@@ -403,7 +405,7 @@ export class Game {
   /** Le prochain niveau change-t-il de machine (palier suivant) ? */
   nextIsTier(id: StationId): boolean {
     const s = this.stations[id];
-    return s.level < MAX_LEVEL && (s.step ?? 0) >= STEPS_PER_TIER - 1;
+    return s.level < MAX_LEVEL;
   }
 
   /** Ajoute une cuve de fermentation ou de garde. */
@@ -762,9 +764,7 @@ export class Game {
     if (this.money < cost) return { ok: false, reason: tl('Pas assez d\'argent') };
     const before = this.breweryLevel;
     this.money -= cost;
-    const step = s.step ?? 0;
-    if (step < STEPS_PER_TIER - 1) s.step = step + 1;
-    else if (s.level < MAX_LEVEL) {
+    if (s.level < MAX_LEVEL) {
       s.level++;
       s.step = 0;
     } else s.extra = (s.extra ?? 0) + 1;
@@ -1359,24 +1359,43 @@ export class Game {
    */
   private tickContests(): void {
     if (!openTiers(this.breweryLevel).length) return;
-    for (const tier of [0, 1, 2] as ContestTier[]) {
-      const c = this.contests[tier];
-      if (c && this.time >= c.closes) this.judge(c);
-      if (this.contests[tier]) continue;
-      if (!this.contestNexts[tier]) this.contestNexts[tier] = this.time + CONTEST_FIRST_S + tier * 2 * 3600;
-      if (this.time < this.contestNexts[tier]!) continue;
-      const next = drawContest(this.rng, tier, this.time);
-      this.contests[tier] = next;
-      this.events.emit({ type: 'contestOpen', tier, cat: next.cat });
+    // un seul concours à la fois : on attend qu'il se clôture
+    const open = this.contests.find((c): c is Contest => !!c);
+    if (open) {
+      if (this.time >= open.closes) this.judge(open);
+      return;
     }
+    const tier = openTiers(this.breweryLevel).includes(this.contestUpcoming) ? this.contestUpcoming : 0;
+    if (!this.contestNexts[tier]) this.contestNexts[tier] = this.time + CONTEST_FIRST_S;
+    if (this.time < this.contestNexts[tier]!) return;
+    const next = drawContest(this.rng, tier, this.time);
+    this.contests[tier] = next;
+    this.contestNexts = [0, 0, 0];
+    this.events.emit({ type: 'contestOpen', tier, cat: next.cat });
+  }
+
+  /**
+   * Le concours suivant monte d'un cran quand une bière y est qualifiée (médaille au niveau du dessous) :
+   * régional, puis national, puis international ; sinon, on repart du régional (une nouvelle bière y fait ses preuves).
+   */
+  private nextContestTier(after: ContestTier): ContestTier {
+    const up = (after + 1) as ContestTier;
+    const qualified = this.beers.some((b) => b.medals?.some((m) => m.tier === after && m.metal >= QUALIFY_METAL));
+    return after < 2 && openTiers(this.breweryLevel).includes(up) && qualified ? up : 0;
   }
 
   /** Clôture : le jury goûte le lot inscrit, la bière gagne peut-être une médaille. */
   private judge(c: Contest): void {
     this.contests[c.tier] = null;
-    this.contestNexts[c.tier] = this.time + CONTEST_GAP_MIN_S + (CONTEST_GAP_MAX_S - CONTEST_GAP_MIN_S) * this.rng.next();
     const beer = c.entry ? this.beer(c.entry.beerId) : undefined;
-    if (!c.entry) return; // personne d'inscrit : le concours passe sans bruit
+    const gap = CONTEST_GAP_MIN_S + (CONTEST_GAP_MAX_S - CONTEST_GAP_MIN_S) * this.rng.next();
+    const plan = () => {
+      // la date du prochain concours, une fois la médaille éventuelle attribuée (elle peut qualifier pour le suivant)
+      this.contestUpcoming = this.nextContestTier(c.tier);
+      this.contestNexts = [0, 0, 0];
+      this.contestNexts[this.contestUpcoming] = this.time + gap;
+    };
+    if (!c.entry) return plan(); // personne d'inscrit : le concours passe sans bruit
     const score = juryScore(c.entry.quality, this.rng);
     const { rank, metal } = placeOf(score, c.rivals);
     const result: ContestResult = {
@@ -1388,6 +1407,7 @@ export class Game {
       this.earnGems(MEDAL_GEMS[c.tier]![metal], 'contest');
     }
     this.contestResults.push(result);
+    plan();
     this.events.emit({ type: 'contestResult', tier: c.tier, metal, beerId: beer?.id ?? null });
   }
 
@@ -2246,7 +2266,7 @@ export class Game {
       queued: this.queued, rangeSlots: this.rangeSlots, storageLevel: this.storageLevel, storageStep: this.storageStep, planExtra: this.planExtra, barLevel: this.barLevel, taps: this.taps, barDemand: this.barDemand, plan: this.plan, format: this.format,
       barSold: this.barSold, barRevenue: this.barRevenue, orders: this.orders, expiredAt: this.expiredAt, orderWaits: this.orderWaits, tanks: this.tanks, partyUntil: this.partyUntil, eventReadyAt: this.eventReadyAt, eventId: this.eventId, owned: this.owned, barMessage: this.barMessage, boosts: this.boosts, purchases: this.purchases, packsBought: this.packsBought, staffUntil: this.staffUntil, furniture: this.furniture, unlocked: this.unlocked, lastPlan: this.lastPlan, ordersDone: this.ordersDone, computerLevel: this.computerLevel, wholesaleLiters: this.wholesaleLiters, autoWholesale: this.autoWholesale, wall: this.wall, adViews: this.adViews, doubleOfferAt: this.doubleOfferAt, totalSold: this.totalSold, totalLiters: this.totalLiters, totalRevenue: this.totalRevenue, ordersRevenue: this.ordersRevenue, wholesaleRevenue: this.wholesaleRevenue, salesHistory: this.salesHistory, batchesDone: this.batchesDone,
       nextId: this.nextId, tips: this.tips, giftTaken: this.giftTaken, welcomeGems: this.welcomeGems, lessonsDone: this.lessonsDone, lesson: this.lesson, tour: true, offline: this.offline, announced: [...this.announced],
-      contests: this.contests, contestNexts: this.contestNexts, contestResults: this.contestResults, salesSlot: this.salesSlot, features: this.features, featuresSeen: this.featuresSeen, missionIndex: this.missionIndex, partners: this.partners, partnersDone: this.partnersDone,
+      contests: this.contests, contestNexts: this.contestNexts, contestUpcoming: this.contestUpcoming, contestResults: this.contestResults, salesSlot: this.salesSlot, features: this.features, featuresSeen: this.featuresSeen, missionIndex: this.missionIndex, partners: this.partners, partnersDone: this.partnersDone,
     };
   }
 
@@ -2390,6 +2410,13 @@ export class Game {
     delete (g as unknown as { contestNext?: unknown }).contestNext;
     delete (g as unknown as { contestCount?: unknown }).contestCount;
     g.contestResults ??= [];
+    // un seul concours à la fois : on garde la session prévue la plus proche
+    g.contestUpcoming ??= 0;
+    if (g.contestNexts.filter((t) => t > 0).length > 1) {
+      const soon = ([0, 1, 2] as ContestTier[]).filter((t) => g.contestNexts[t]! > 0).sort((a, b) => g.contestNexts[a]! - g.contestNexts[b]!)[0]!;
+      g.contestUpcoming = soon;
+      g.contestNexts = g.contestNexts.map((t, i) => (i === soon ? t : 0));
+    }
     // les applications Tendances et Marketing ont disparu
     g.features = (g.features ?? []).filter((f) => FEATURES.some((d) => d.id === f));
     g.featuresSeen = (g.featuresSeen ?? []).filter((f) => FEATURES.some((d) => d.id === f));

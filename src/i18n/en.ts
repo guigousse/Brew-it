@@ -1182,5 +1182,7 @@ const dict: Record<string, string> = {
   "Gaston : « Rien à redire, bravo ! »": "Gaston: “Nothing to fault, well done!”",
   "Voir le détail ▾": "Show details ▾",
   "Parfait ! Dès qu'un fût sort, il se branche tout seul au bar. Quand il se vide, le suivant prend sa place.": "Perfect! As soon as a keg comes out, it's tapped at the bar by itself. When it runs dry, the next one takes its place.",
+  "Prochain : {0}": "Next: {0}",
+  "Une lettre arrivera au bureau. Le concours suivant monte d'un cran (national, puis international) dès qu'une de tes bières y est qualifiée.": "A letter will arrive at the office. The next contest moves up a notch (national, then international) as soon as one of your beers qualifies.",
 };
 export default dict;

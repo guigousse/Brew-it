@@ -1182,5 +1182,7 @@ const dict: Record<string, string> = {
   "Gaston : « Rien à redire, bravo ! »": "Gaston：「无可挑剔，干得好！」",
   "Voir le détail ▾": "查看详情 ▾",
   "Parfait ! Dès qu'un fût sort, il se branche tout seul au bar. Quand il se vide, le suivant prend sa place.": "完美！酒桶一出来就会自动接到酒吧。喝空了，下一桶自动补上。",
+  "Prochain : {0}": "下一场：{0}",
+  "Une lettre arrivera au bureau. Le concours suivant monte d'un cran (national, puis international) dès qu'une de tes bières y est qualifiée.": "办公室会收到一封信。只要你有啤酒获得资格，下一场比赛就会升一级（先全国，再国际）。",
 };
 export default dict;

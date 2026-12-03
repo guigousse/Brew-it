@@ -44,20 +44,27 @@ describe('concours', () => {
     }
   });
 
-  it('les trois concours tournent en parallèle dès la microbrasserie, chacun avec sa catégorie et ses rivaux', () => {
-    const { g } = setup(3);
-    until(g, () => g.contests.every((c) => !!c), 6 * 3600);
-    expect(g.contests.map((c) => c!.tier)).toEqual([0, 1, 2]);
-    // chacun à son rythme : il se ferme au bout de 12 h, puis une nouvelle session s'ouvre
-    const first = g.contestOf(0)!;
-    until(g, () => g.contestOf(0) !== first, CONTEST_OPEN_S + 9 * 3600);
-    expect(g.contestOf(0)).not.toBe(first);
+  it('un seul concours à la fois : régional, puis le suivant monte d\'un cran quand une bière y est qualifiée', () => {
+    const { g, b } = setup(5);
+    until(g, () => !!g.contest, 6 * 3600);
+    expect(g.contests.filter((c) => !!c)).toHaveLength(1);
+    expect(g.contest!.tier).toBe(0);
+    // personne d'inscrit : à la clôture, le prochain reste régional
+    until(g, () => !g.contest, CONTEST_OPEN_S + 60);
+    expect(g.contestUpcoming).toBe(0);
+    // une médaille au régional : le prochain sera le national
+    until(g, () => !!g.contest, 9 * 3600);
+    b.medals = [{ tier: 0, metal: 0, cat: 'ipa', score: 15 }];
+    until(g, () => !g.contest, CONTEST_OPEN_S + 60);
+    expect(g.contestUpcoming).toBe(1);
+    until(g, () => !!g.contest, 9 * 3600);
+    expect(g.contest!.tier).toBe(1);
+    expect(g.contests.filter((c) => !!c)).toHaveLength(1);
   });
 
   it('hiérarchie : le national demande une médaille au régional, l\'international une médaille au national', () => {
     const { g, b } = setup(5);
-    until(g, () => g.contests.every((c) => !!c), 6 * 3600);
-    for (const t of [1, 2] as const) g.contestOf(t)!.cat = TRENDS.find((x) => x.test(b.tasting))!.id;
+    for (const t of [1, 2] as const) g.contests[t] = { ...drawContest(new Rng(t), t, g.time), cat: TRENDS.find((x) => x.test(b.tasting))!.id };
     const ok = (t: 0 | 1 | 2) => g.contestChecks(t, b).every((x) => x.ok);
     expect(g.contestChecks(1, b)[0]!.ok).toBe(false);
     expect(ok(1)).toBe(false);
@@ -128,9 +135,7 @@ describe('concours', () => {
 
   it('popularité exigée : 60, 80 puis 90 points (l\'international n\'exige pas 100)', () => {
     const { g, b } = setup(5);
-    until(g, () => !!g.contestOf(2), 10 * 86400);
-    const c = g.contestOf(2)!;
-    c.cat = TRENDS.find((t) => t.test(b.tasting))!.id;
+    g.contests[2] = { ...drawContest(new Rng(2), 2, g.time), cat: TRENDS.find((t) => t.test(b.tasting))!.id };
     b.medals = [{ tier: 1, metal: 0, cat: 'ipa', score: 17 }]; // qualifiée par le national
     b.tasting = { ...b.tasting, quality: 0.9 }; // 40 points de qualité
     b.week.fill(150_000 / 28); // 50 points de ventes

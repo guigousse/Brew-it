@@ -58,9 +58,9 @@ export const MISSIONS: readonly MissionDef[] = [
   m('stars45', tl('Fais monter une bière à 4½ ★'), 4.5, (p) => p.bestStars, { gems: 15 }),
   m('lab', tl('Passe au Labo du futur'), 5, (p) => p.breweryLevel, { gems: 50 }),
   m('international', tl('Gagne une médaille au concours international'), 1, (p) => p.internationalMedals, { gems: 30 }),
-  m('level30', tl('Monte une machine au niveau {0}'), 30, (p) => p.topMachineLevel, { gems: 30 }),
+  m('level30', tl('Monte une machine au niveau {0}'), 8, (p) => p.topMachineLevel, { gems: 30 }),
   m('contracts5', tl('Remplis {0} contrats de partenariat'), 5, (p) => p.partnersDone, { gems: 40 }),
-  m('level40', tl('Monte une machine au niveau {0}'), 40, (p) => p.topMachineLevel, { gems: 50 }),
+  m('level40', tl('Monte une machine au niveau {0}'), 10, (p) => p.topMachineLevel, { gems: 50 }),
 ];
 
 export const missionText = (d: MissionDef) => tl(d.text, d.target);

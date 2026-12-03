@@ -57,10 +57,10 @@ export function upgradeCost(id: StationId, toLevel: number): number {
 }
 
 /**
- * Chaque appareil a 5 paliers (les 5 machines : de la verrerie d'alchimiste au labo du futur) de 5 niveaux chacun,
- * puis des niveaux sans fin. Les 4 niveaux intermédiaires d'un palier rendent la machine plus rapide (+5 % chacun)
- * et plus précise (elle se rapproche de la précision du palier suivant) ; passer au palier suivant change la machine,
- * son volume et son dessin. Après le niveau 25, chaque niveau donne +3 % de cadence et coûte 1,6 fois le précédent.
+ * Chaque appareil a 5 niveaux (les 5 machines : de la verrerie d'alchimiste au labo du futur) : chaque amélioration
+ * installe la machine suivante (volume, vitesse, précision, dessin). Après le niveau 5, des niveaux sans fin : chacun
+ * donne +3 % de cadence et coûte 1,6 fois le précédent. (Les niveaux intermédiaires d'avant, `step`, ont disparu ;
+ * ceux d'une ancienne partie gardent leur effet jusqu'à la machine suivante.)
  */
 export const STEPS_PER_TIER = 5;
 /** Vitesse en plus par niveau intermédiaire. */
@@ -81,8 +81,8 @@ export interface StationState {
   extra?: number;
 }
 
-/** Numéro de niveau affiché (1 à 25, puis 26, 27…). */
-export const levelNumber = (s: StationState) => (s.level - 1) * STEPS_PER_TIER + (s.step ?? 0) + 1 + (s.extra ?? 0);
+/** Numéro de niveau affiché (1 à 5, puis 6, 7… au-delà de la dernière machine). */
+export const levelNumber = (s: StationState) => s.level + (s.extra ?? 0);
 
 /** Arrondi à deux chiffres significatifs (prix lisibles). */
 const round2 = (v: number) => {
@@ -94,12 +94,8 @@ const round2 = (v: number) => {
 /** Prix du prochain niveau d'un appareil (pour une seule cuve). */
 export function nextLevelCost(id: StationId, s: StationState): number {
   const base = STATIONS[id].baseCost;
-  const step = s.step ?? 0;
-  const ref = s.level < MAX_LEVEL ? TIER_COST[s.level + 1]! : LAST_TIER_REF;
-  // au premier palier, la machine suivante ne coûte presque rien : ses niveaux se paient comme si elle valait 5 fois plus
-  if (step < STEPS_PER_TIER - 1) return round2(base * Math.max(5, ref) * STEP_SHARE[step]!);
-  if (s.level < MAX_LEVEL) return base * ref; // la machine suivante
-  return round2(base * ref * STEP_SHARE[STEPS_PER_TIER - 2]! * Math.pow(EXTRA_GROWTH, (s.extra ?? 0) + 1));
+  if (s.level < MAX_LEVEL) return base * Math.max(1, TIER_COST[s.level + 1]!); // la machine suivante
+  return round2(base * LAST_TIER_REF * STEP_SHARE[STEPS_PER_TIER - 2]! * Math.pow(EXTRA_GROWTH, (s.extra ?? 0) + 1));
 }
 
 /** Vitesse de l'appareil due à ses niveaux (1 = début du palier). */

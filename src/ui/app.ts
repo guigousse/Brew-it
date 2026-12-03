@@ -4,7 +4,7 @@ import { AD_DAILY, TUTO_DONE, BAR_MESSAGE, BAR_MESSAGE_MAX, BOTTLE_L, MAX_TANKS,
 import { BAR, BAR_EVENTS, GLASS_L, kegGlasses, kegLiters, PARTY, SHOP_ITEMS, type BarEventId, type ShopItemId } from '../core/market';
 import { WHOLESALE, CLIENT_TYPES, COMPUTERS, KIND_LABEL, orderAsk, orderGems, wholesalePrice } from '../core/orders';
 import { popScore, SALES_STEPS, stars, trendById } from '../core/trends';
-import { BREWERY_NAMES, MAX_LEVEL, precisionPct, speedFactor, STATION_ORDER, STATIONS, STEPS_PER_TIER, upgradeCost, type StationId } from '../core/stations';
+import { BREWERY_NAMES, MAX_LEVEL, precisionPct, speedFactor, STATION_ORDER, STATIONS, upgradeCost, type StationId } from '../core/stations';
 import { SCENE_H, SCENE_W, Scene } from '../render/scene';
 import { stationCanvas } from '../render/sprites';
 import { drawLabel } from '../render/labelArt';
@@ -1031,15 +1031,14 @@ export class App {
     const def = STATIONS[id];
     const st = g.stations[id];
     const lv = st.level;
-    const step = st.step ?? 0;
     const extra = st.extra ?? 0;
     const up = h('div', 'card upgrade');
     up.append(h('div', 'section-title', tl('Améliorer')));
-    // le palier : 5 cases, celles déjà acquises en vert
+    // la machine : 5 niveaux, une case par machine, celles déjà installées en vert
     const tier = h('div', 'tier-line');
-    tier.append(h('span', 'tier-name', extra ? tl('{0} +{1}', def.names[lv - 1], extra) : tl('{0} · palier {1}/{2}', def.names[lv - 1], lv, MAX_LEVEL)));
+    tier.append(h('span', 'tier-name', extra ? tl('{0} +{1}', def.names[lv - 1], extra) : tl('{0} · niveau {1}/{2}', def.names[lv - 1], lv, MAX_LEVEL)));
     const pips = h('span', 'tier-pips');
-    for (let i = 0; i < STEPS_PER_TIER; i++) pips.append(h('span', `tier-pip${i <= step ? ' on' : ''}`));
+    for (let i = 1; i <= MAX_LEVEL; i++) pips.append(h('span', `tier-pip${i <= lv ? ' on' : ''}`));
     tier.append(pips);
     up.append(tier);
     // ses statistiques : vitesse (par rapport au début du palier) et précision
@@ -1047,7 +1046,7 @@ export class App {
       const f = speedFactor(id, x);
       return `×${(f < 10 ? Math.round(f * 100) / 100 : Math.round(f * 10) / 10).toLocaleString(locale)}`;
     };
-    const after = { ...st, ...(g.nextIsTier(id) ? { level: lv + 1, step: 0 } : step < STEPS_PER_TIER - 1 ? { step: step + 1 } : { extra: extra + 1 }) };
+    const after = { ...st, ...(g.nextIsTier(id) ? { level: lv + 1, step: 0 } : { extra: extra + 1 }) };
     const stats = h('div', 'machine-stats');
     const stat = (label: string, now: string, next: string) => {
       const el = h('div', 'machine-stat');
@@ -1074,7 +1073,7 @@ export class App {
       label = tl('Passer à : {0} · {1}', def.names[lv]!, moneyShort(cost));
     } else {
       up.append(h('div', 'section-title', tl('Niveau {0}', g.levelNumber(id) + 1)));
-      if (lv >= MAX_LEVEL && step >= STEPS_PER_TIER - 1) up.append(h('p', 'hint', tl('Sans limite : le prix grimpe à chaque niveau.')));
+      up.append(h('p', 'hint', tl('Sans limite : le prix grimpe à chaque niveau.')));
       label = tl('Améliorer · {0}', moneyShort(cost));
     }
     const b = this.btn('btn primary station-up', label, () => {
@@ -2520,28 +2519,9 @@ export class App {
         h('p', 'hint', tl('Trois concours : régional, national puis international. Pour le national, il faut une médaille au régional ; pour l\'international, une médaille au national. Une médaille se porte en cocarde sur la bouteille : la bière se vend plus, et plus cher.')));
       card.append(el);
     } else {
-      // les trois concours, un onglet chacun : la hiérarchie se lit de gauche à droite
-      const tabs = h('div', 'contest-tabs');
-      for (const tier of [0, 1, 2] as const) {
-        const c = g.contestOf(tier);
-        const t = CONTEST_TIERS[tier]!;
-        const tab = this.btn(`contest-tab${tier === this.contestTier ? ' active' : ''}`, '', () => {
-          this.contestTier = tier;
-          this.contestPick = null;
-          this.renderComputer();
-        });
-        const state = h('span', 'contest-tab-state');
-        if (c?.entry) state.textContent = tl('✓ inscrite');
-        else if (c) {
-          state.dataset.expires = String(c.closes);
-          state.textContent = `⏳ ${duration(c.closes - g.time)}`;
-        } else state.textContent = tl('fermé');
-        tab.append(cocardeCanvas({ tier, metal: 2 }, 1, 'cocarde small'), h('span', 'contest-tab-name', t.short), state);
-        if (c && !c.entry && g.beers.some((b) => g.contestChecks(tier, b).every((x) => x.ok))) tab.classList.add('hot');
-        tabs.append(tab);
-      }
-      card.append(tabs);
-      const tier = this.contestTier;
+      // un seul concours à la fois : celui qui est ouvert, ou le prochain
+      const tier = g.contest?.tier ?? g.contestUpcoming;
+      this.contestTier = tier;
       if (g.contestOf(tier)) card.append(this.contestLetter(g, tier));
       else {
         const el = h('div', 'card');
@@ -2549,8 +2529,10 @@ export class App {
         wait.dataset.expires = String(g.contestNexts[tier]);
         wait.textContent = `⏳ ${duration((g.contestNexts[tier] ?? 0) - g.time)}`;
         const head = h('div', 'beer-head');
-        head.append(h('span', 'beer-name', tl('Prochaine session')), wait);
-        el.append(head, h('p', 'hint', tl('Une lettre arrivera au bureau. Prépare des bières excellentes et populaires : le jury goûte le dernier lot.')));
+        const name = h('span', 'beer-name');
+        name.append(cocardeCanvas({ tier, metal: 2 }, 1, 'cocarde small'), document.createTextNode(` ${tl('Prochain : {0}', CONTEST_TIERS[tier]!.name)}`));
+        head.append(name, wait);
+        el.append(head, h('p', 'hint', tl('Une lettre arrivera au bureau. Le concours suivant monte d\'un cran (national, puis international) dès qu\'une de tes bières y est qualifiée.')));
         card.append(el);
       }
     }
