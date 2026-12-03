@@ -24,6 +24,7 @@ import { CRATE, MAX_RANGE, STORAGE, STORAGE_STEPS, storageCrates } from '../core
 import { BOOST_POSTS, BOOSTS, GEM_PACKS, type GemPack, GEMS, DECOR_ORDER, type DecorId, FURNITURE, LABEL_UNLOCKS, LUXURY_GEMS, STAFF, STAFF_CONTRACT, STAFF_SLOTS, UNLOCK_KINDS, type BoostChannel, type BoostDef, type BoostId, type LabelUnlock, type UnlockKind } from '../core/shop';
 import { GEMSTONES, BOTTLES, DEFAULT_LABEL, EMBLEMS, FONTS, LABEL_COLORS, PATTERNS, SHAPES, type Label } from '../core/label';
 import { drawGaston } from './gaston';
+import { INGREDIENTS, ingredientCost, STYLES } from '../core/styles';
 import { createKnob } from './knob';
 import { sfx } from '../platform/audio';
 import type { Notifier } from '../platform/notifications';
@@ -1350,25 +1351,72 @@ export class App {
 
   /** Un essai : les réglages actuels des machines ; on goûtera la première bouteille. */
   private trialStep(g: Game, body: HTMLElement): void {
-    const card = h('div', 'card');
-    const cost = g.brewCost(g.recipe, g.batchLiters, 'bottle');
-    card.append(
-      h('p', 'hint', tl('Un brassin avec les réglages actuels des machines. On goûte la première bouteille, puis on décide de la garder dans la gamme.')),
-      h('div', 'stats-line strong', `${this.batchOutput(g, 'bottle', 1)} · ${g.broke ? tl('offert par Gaston') : moneyInt(cost)}`),
-    );
-    body.append(card);
     const can = g.canBrew();
     const busy = !!g.batchAt('mill');
-    const label = g.queued ? tl('En attente du moulin…') : can.ok ? (g.broke ? tl('Brasser (offert par Gaston)') : tl('Brasser l\'essai')) : busy ? tl('Brasser au prochain tour') : can.reason!;
-    const go = this.btn('btn primary big trial-go', label, () => {
+    const cost = g.brewCost(g.recipe, g.batchLiters, 'bottle');
+    const tour = g.tips < TUTO_DONE;
+    body.append(h('p', 'hint', tour
+      ? tl('Un essai de la Blonde de Gaston. On goûte la première bouteille, puis on décide de la garder dans la gamme.')
+      : tl('Choisis un style : Gaston règle les machines. Chaque ingrédient acheté améliore sa recette, et les bières de ce style de ta gamme.')));
+    // lance un essai avec la recette chargée (celle d'un style, ou les réglages du mode expert)
+    const launch = () => {
       const r = busy ? g.queueBrew() : g.brew();
       if (!r.ok) return this.toast(r.reason!, 'bad');
       sfx.play('pop');
       if (busy) this.toast(tl('En file d\'attente'), 'good');
       this.close();
-    });
+    };
+    const label = (free: boolean) => (g.queued ? tl('En attente du moulin…') : free ? tl('Brasser (offert par Gaston)') : busy ? tl('Brasser au prochain tour') : tl('Brasser l\'essai'));
+    const styles = tour ? g.styles.filter((st) => st.id === 'Blonde') : g.styles;
+    for (const st of styles) {
+      const card = h('div', 'card style-card');
+      const head = h('div', 'beer-head');
+      const own = g.ingredientsOf(st.id);
+      head.append(h('span', 'beer-name', st.name), h('span', 'stats-line', tl('recette {0}/3', own.length)));
+      card.append(head, h('p', 'hint', st.text));
+      if (!tour) {
+        const row = h('div', 'ingredient-row');
+        for (const ing of INGREDIENTS) {
+          if (own.includes(ing.id)) {
+            row.append(h('span', 'ingredient-chip on', `✓ ${ing.name}`));
+            continue;
+          }
+          const price = ingredientCost(st);
+          const b = this.btn('btn small ingredient-buy', `+ ${ing.name} · ${moneyShort(price)}`, () => {
+            const r = g.buyIngredient(st.id, ing.id);
+            if (!r.ok) return this.toast(r.reason!, 'bad');
+            sfx.play('upgrade');
+            this.toast(tl('{0} : {1} !', st.name, ing.text), 'good');
+            this.sheetKey = '';
+            this.renderSheet();
+          });
+          b.setAttribute('aria-label', tl('{0} pour la recette {1} : {2}', ing.name, st.name, moneyInt(price)));
+          this.costGate(b, price);
+          row.append(b);
+        }
+        card.append(row);
+      }
+      const go = this.btn(`btn primary${st.id === 'Blonde' ? ' trial-go' : ''}`, label(g.broke), () => {
+        const r = g.pickStyle(st.id);
+        if (!r.ok) return this.toast(r.reason!, 'bad');
+        launch();
+      });
+      const stCost = g.brewCost(g.styleRecipe(st.id)!, g.batchLiters, 'bottle');
+      go.disabled = g.queued || (!can.ok && !(busy && g.money >= stCost)) || (!g.broke && g.money < stCost);
+      card.append(h('div', 'stats-line', `${this.batchOutput(g, 'bottle', 1)} · ${g.broke ? tl('offert par Gaston') : moneyInt(stCost)}`), go);
+      body.append(card);
+    }
+    if (tour) return;
+    // les prochains styles, au niveau suivant de la brasserie
+    const next = STYLES.filter((st) => st.level === g.breweryLevel + 1);
+    if (next.length) body.append(h('p', 'hint style-next', tl('🔒 {0} : avec la brasserie « {1} »', next.map((st) => st.name).join(', '), BREWERY_NAMES[g.breweryLevel]!)));
+    // le mode expert : les réglages actuels des machines (toucher une machine pour les changer)
+    const expert = h('div', 'card');
+    expert.append(h('div', 'beer-name', tl('Mode expert')), h('p', 'hint', tl('Un essai avec tes propres réglages : touche une machine de l\'atelier pour les changer.')));
+    const go = this.btn('btn', label(g.broke), launch);
     go.disabled = g.queued || (!can.ok && !(busy && g.money >= cost));
-    body.append(go);
+    expert.append(go);
+    body.append(expert);
   }
 
   /** Ce que donnent n brassins : bouteilles, ou fûts de x verres. */

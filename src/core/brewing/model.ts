@@ -4,7 +4,7 @@
  * Tout est exprimé pour un lot de référence de 20 L (24 L d'eau d'empâtage).
  */
 import { clamp, clamp01 } from '../math';
-import { STRAINS, YEAST_DEATH_TEMP, type StrainId } from './strains';
+import { STRAINS, YEAST_DEATH_TEMP, type Strain, type StrainId } from './strains';
 import { INFECTION, OXIDATION } from '../stations';
 import { locale, tl } from '../../i18n';
 
@@ -231,11 +231,11 @@ export function brew(r: Recipe, lv: Levels, a: Actual): Tasting {
 
   // --- Finesse : ce qui sépare une bonne bière d'une grande bière (au-delà de 18/20, tout doit être juste)
   const near = (x: number, ideal: number, tol: number) => Math.exp(-(((x - ideal) / tol) ** 2));
-  const idealFerm = s.tempMin + 0.35 * (s.tempMax - s.tempMin);
+  const idealFerm = s.tempMin + ((s as Strain).idealShare ?? 0.35) * (s.tempMax - s.tempMin);
   const idealCo2 = r.strain === 'saison' ? 3 : r.strain === 'lager' ? 2.6 : 2.3;
   const parts: [number, string][] = [
     [near(a.mashTemp, 66, 1.5), tl('Empâtage : vise 66 °C pour un corps équilibré')],
-    [near(t, idealFerm, 1.2), tl('Fermentation : un peu plus fraîche (vers {0} °C) pour un goût plus net', Math.round(idealFerm))],
+    [near(t, idealFerm, 1.2), t > idealFerm ? tl('Fermentation : un peu plus fraîche (vers {0} °C) pour un goût plus net', Math.round(idealFerm)) : tl('Fermentation : un peu plus chaude (vers {0} °C), comme l\'aime cette levure', Math.round(idealFerm))],
     [near(co2, idealCo2, 0.25), tl('Bulles : ajuste le sucre pour une pétillance juste ({0} vol.)', idealCo2.toLocaleString(locale))],
     [Math.min(1, r.gardeDays / (s.gardeNeeded * 2)) * (a.gardeTemp <= 3 ? 1 : a.gardeTemp <= 6 ? 0.75 : 0.45), tl('Garde : plus longue et plus froide (2 °C)')],
     [bugu < 0.4 ? near(bugu, 0.4, 0.2) : bugu > 1.2 ? near(bugu, 1.2, 0.25) : 1, tl('Équilibre : ajuste le houblon amer par rapport au malt')],
@@ -285,8 +285,11 @@ export function verdictOf(q: number): Verdict {
 }
 export const DRINKABLE_MIN = 0.3;
 
-/** La recette de Gaston : une blonde simple et réussie, préréglée au démarrage. */
+/**
+ * La recette de Gaston : la Blonde réglée avec le malt et le houblon de départ (la levure sélectionnée reste à acheter).
+ * C'est `styleRecipe(Blonde, ['malt', 'hops'])` (`src/core/styles.ts`).
+ */
 export const GASTON_RECIPE: Recipe = {
-  grainKg: 4.5, crush: 6, mashTemp: 66, mashTime: 60, hopsBitter: 25, hopsAroma: 10, boilTime: 60,
-  pitchTemp: 20, strain: 'ale_us', fermentTemp: 19, fermentDays: 6, gardeTemp: 4, gardeDays: 4, priming: 6,
+  grainKg: 4.8, crush: 6, mashTemp: 66, mashTime: 60, hopsBitter: 25, hopsAroma: 10, boilTime: 75,
+  pitchTemp: 18, strain: 'ale_us', fermentTemp: 19.4, fermentDays: 6, gardeTemp: 5, gardeDays: 4, priming: 5.4,
 };

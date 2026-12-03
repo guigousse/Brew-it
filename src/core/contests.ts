@@ -1,7 +1,8 @@
 import type { Tasting } from './brewing/model';
 import { AD_REF } from './market';
 import type { Rng } from './rng';
-import { TRENDS, trendById } from './trends';
+import { trendById } from './trends';
+import { wantsAt } from './styles';
 import { BOTTLES, EMBLEMS, FONTS, LABEL_COLORS, PATTERNS, SHAPES, type Label } from './label';
 import { tl } from '../i18n';
 
@@ -165,8 +166,10 @@ export const contestFee = (tier: ContestTier, breweryLevel: number) =>
   Math.round(((AD_REF[breweryLevel - 1] ?? AD_REF[0]) * CONTEST_TIERS[tier]!.feeShare) / 50) * 50;
 
 /** Tire un concours : les concours ouverts se succèdent à tour de rôle, sur une catégorie au hasard. */
-export function drawContest(rng: Rng, tier: ContestTier, time: number): Contest {
-  const cat = TRENDS[Math.floor(rng.next() * TRENDS.length)]!.id;
+export function drawContest(rng: Rng, tier: ContestTier, time: number, breweryLevel = 5): Contest {
+  // une catégorie qu'une recette de style débloquée permet de brasser
+  const pool = wantsAt(breweryLevel);
+  const cat = pool[Math.floor(rng.next() * pool.length)]!.id;
   const [lo, hi] = CONTEST_TIERS[tier]!.rivals;
   const names = [...RIVAL_NAMES[tier]!];
   const taken = new Set<string>();

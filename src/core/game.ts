@@ -14,6 +14,7 @@ import { type PopParts, brandPopularity, litersForSales, nextSalesStep, popParts
 import { pointsAsStars, QUALIFY_METAL, type ContestTier, CONTEST_BOTTLES, CONTEST_FIRST_S, CONTEST_GAP_MAX_S, CONTEST_GAP_MIN_S, CONTEST_TIERS, contestFee, drawContest, inCategory, juryScore, medalBonus, openTiers, placeOf, type Contest, type ContestResult, type Medal } from './contests';
 import { PARTNER_COOLDOWN_S, PARTNER_DAYS, PARTNER_ROUND_S, PARTNER_SLOTS, PARTNERS, partnerById, type PartnerDef, type PartnerId, type Partnership } from './partners';
 import { FEATURES, type FeatureId } from './features';
+import { ingredientCost, STYLES, styleById, styleRecipe, stylesAt, type IngredientId, type StyleDef } from './styles';
 import { tl } from '../i18n';
 
 /** Prévision de production : fin de chaque brassin (s), et ce qui bloque la file si elle ne se vide pas. */
@@ -114,6 +115,8 @@ export interface Beer {
   liters: number;
   /** Médailles gagnées en concours (la plus prestigieuse se porte en cocarde). */
   medals?: Medal[];
+  /** Le style dont elle suit la recette de Gaston (ses ingrédients l'améliorent) ; absent : recette du mode expert. */
+  styleId?: string;
   /** Litres vendus par tranche de 6 h, sur 7 jours glissants (la plus récente à la fin) : la part « ventes » de la popularité. */
   week: number[];
 }
@@ -217,6 +220,8 @@ export class Game {
   stations: Record<StationId, StationState> = Object.fromEntries(STATION_ORDER.map((id) => [id, { level: 1, step: 0, extra: 0 }])) as Record<StationId, StationState>;
   /** Réglages actuels des appareils (la recette en cours de mise au point). */
   recipe: Recipe = { ...GASTON_RECIPE };
+  /** Ingrédients achetés, par style (la Blonde de Gaston a déjà son malt et son houblon). */
+  ingredients: Record<string, IngredientId[]> = { Blonde: ['malt', 'hops'] };
   /** Bière de la gamme dont les réglages sont chargés (null = réglages modifiés : on brasse un essai). */
   selectedBeer: number | null = null;
   /** Essai demandé alors que le moulin était occupé : il passe avant les brassins programmés. */
@@ -745,6 +750,64 @@ export class Game {
     if (beer && beer.recipe[key] !== value) this.selectedBeer = null;
   }
 
+  /** Styles accessibles (deux de plus par niveau de brasserie). */
+  get styles(): readonly StyleDef[] {
+    return stylesAt(this.breweryLevel);
+  }
+
+  /** Ingrédients achetés pour un style. */
+  ingredientsOf(styleId: string): readonly IngredientId[] {
+    return this.ingredients[styleId] ?? [];
+  }
+
+  /** La recette de Gaston pour ce style, avec les ingrédients achetés. */
+  styleRecipe(styleId: string): Recipe | null {
+    const def = styleById(styleId);
+    return def ? styleRecipe(def, this.ingredientsOf(styleId)) : null;
+  }
+
+  /**
+   * Achète un ingrédient pour un style (une fois pour toutes) : la recette de Gaston s'améliore, et les bières de la
+   * gamme qui la suivent aussi (dès leur prochain brassin).
+   */
+  buyIngredient(styleId: string, id: IngredientId): CommandResult {
+    const def = styleById(styleId);
+    if (!def || def.level > this.breweryLevel) return { ok: false, reason: tl('Style pas encore débloqué') };
+    const own = this.ingredientsOf(styleId);
+    if (own.includes(id)) return { ok: false, reason: tl('Déjà acheté') };
+    const cost = ingredientCost(def);
+    if (this.money < cost) return { ok: false, reason: tl('Pas assez d\'argent') };
+    this.money -= cost;
+    this.ingredients[styleId] = [...own, id];
+    const r = styleRecipe(def, this.ingredients[styleId]!);
+    for (const b of this.beers) {
+      if (b.styleId !== styleId) continue;
+      b.recipe = { ...r };
+      if (this.selectedBeer === b.id) this.recipe = { ...r };
+    }
+    return { ok: true };
+  }
+
+  /** Prépare un essai d'un style : Gaston règle les machines (la recette du style, avec ses ingrédients). */
+  pickStyle(styleId: string): CommandResult {
+    const r = this.styleRecipe(styleId);
+    if (!r || (styleById(styleId)?.level ?? 99) > this.breweryLevel) return { ok: false, reason: tl('Style pas encore débloqué') };
+    this.recipe = { ...r };
+    this.selectedBeer = null;
+    return { ok: true };
+  }
+
+  /** Le style dont cette recette est la recette de Gaston (avec n'importe quels ingrédients), ou undefined. */
+  styleOfRecipe(r: Recipe): string | undefined {
+    const all: IngredientId[] = ['malt', 'hops', 'yeast'];
+    for (const def of STYLES) {
+      for (let m = 0; m < 8; m++) {
+        if (sameRecipe(r, styleRecipe(def, all.filter((_, i) => m & (1 << i))))) return def.id;
+      }
+    }
+    return undefined;
+  }
+
   /** Charge les réglages d'une bière de la gamme dans les appareils. */
   loadBeer(id: number): CommandResult {
     const beer = this.beers.find((b) => b.id === id);
@@ -820,6 +883,8 @@ export class Game {
       id: this.nextId++, name: name.trim() || tl('Bière n°{0}', this.beers.length + 1), recipe: b.recipe, tasting: b.tasting,
       stock: 0, kegs: [], sold: 0, revenue: 0, label: { ...label }, pop: 0, liters: 0, week: new Array(SALES_SLOTS).fill(0),
     };
+    const style = this.styleOfRecipe(b.recipe);
+    if (style) beer.styleId = style;
     this.beers.push(beer);
     b.beerId = beer.id;
     if (sameRecipe(this.recipe, beer.recipe)) this.selectedBeer = beer.id;
@@ -1368,7 +1433,7 @@ export class Game {
     const tier = openTiers(this.breweryLevel).includes(this.contestUpcoming) ? this.contestUpcoming : 0;
     if (!this.contestNexts[tier]) this.contestNexts[tier] = this.time + CONTEST_FIRST_S;
     if (this.time < this.contestNexts[tier]!) return;
-    const next = drawContest(this.rng, tier, this.time);
+    const next = drawContest(this.rng, tier, this.time, this.breweryLevel);
     this.contests[tier] = next;
     this.contestNexts = [0, 0, 0];
     this.events.emit({ type: 'contestOpen', tier, cat: next.cat });
@@ -2265,7 +2330,7 @@ export class Game {
       selectedBeer: this.selectedBeer, batches: this.batches, trial: this.trial, beers: this.beers,
       queued: this.queued, rangeSlots: this.rangeSlots, storageLevel: this.storageLevel, storageStep: this.storageStep, planExtra: this.planExtra, barLevel: this.barLevel, taps: this.taps, barDemand: this.barDemand, plan: this.plan, format: this.format,
       barSold: this.barSold, barRevenue: this.barRevenue, orders: this.orders, expiredAt: this.expiredAt, orderWaits: this.orderWaits, tanks: this.tanks, partyUntil: this.partyUntil, eventReadyAt: this.eventReadyAt, eventId: this.eventId, owned: this.owned, barMessage: this.barMessage, boosts: this.boosts, purchases: this.purchases, packsBought: this.packsBought, staffUntil: this.staffUntil, furniture: this.furniture, unlocked: this.unlocked, lastPlan: this.lastPlan, ordersDone: this.ordersDone, computerLevel: this.computerLevel, wholesaleLiters: this.wholesaleLiters, autoWholesale: this.autoWholesale, wall: this.wall, adViews: this.adViews, doubleOfferAt: this.doubleOfferAt, totalSold: this.totalSold, totalLiters: this.totalLiters, totalRevenue: this.totalRevenue, ordersRevenue: this.ordersRevenue, wholesaleRevenue: this.wholesaleRevenue, salesHistory: this.salesHistory, batchesDone: this.batchesDone,
-      nextId: this.nextId, tips: this.tips, giftTaken: this.giftTaken, welcomeGems: this.welcomeGems, lessonsDone: this.lessonsDone, lesson: this.lesson, tour: true, offline: this.offline, announced: [...this.announced],
+      nextId: this.nextId, tips: this.tips, giftTaken: this.giftTaken, welcomeGems: this.welcomeGems, ingredients: this.ingredients, lessonsDone: this.lessonsDone, lesson: this.lesson, tour: true, offline: this.offline, announced: [...this.announced],
       contests: this.contests, contestNexts: this.contestNexts, contestUpcoming: this.contestUpcoming, contestResults: this.contestResults, salesSlot: this.salesSlot, features: this.features, featuresSeen: this.featuresSeen, missionIndex: this.missionIndex, partners: this.partners, partnersDone: this.partnersDone,
     };
   }
@@ -2410,6 +2475,9 @@ export class Game {
     delete (g as unknown as { contestNext?: unknown }).contestNext;
     delete (g as unknown as { contestCount?: unknown }).contestCount;
     g.contestResults ??= [];
+    // recettes par style : la Blonde de Gaston a son malt et son houblon ; les bières qui suivent une recette de style la retrouvent
+    g.ingredients ??= { Blonde: ['malt', 'hops'] };
+    for (const b of g.beers) if (b.styleId == null) { const st = g.styleOfRecipe(b.recipe); if (st) b.styleId = st; }
     // un seul concours à la fois : on garde la session prévue la plus proche
     g.contestUpcoming ??= 0;
     if (g.contestNexts.filter((t) => t > 0).length > 1) {

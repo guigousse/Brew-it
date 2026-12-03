@@ -257,11 +257,11 @@ export const LESSONS: readonly Lesson[] = [
     id: 'recipe', when: (g) => g.mission?.def.id === 'beers2',
     steps: [
       { target: 'nav:workshop', text: tl('Et si on créait une nouvelle bière ? Allons à l\'atelier.'), done: (_, h) => h.view() === 'workshop' },
-      { view: 'workshop', target: 'mash', text: tl('Touche une machine pour voir ses réglages.'), done: (_, h) => h.sheet() === 'station' },
+      { view: 'workshop', target: 'brewBtn', text: tl('Touche « Brasser », puis « Nouvel essai ».'), done: (_, h) => h.sheet() === 'brew' && h.wiz()?.step === 'trial' },
       {
-        view: 'workshop', sheets: ['station'],
-        text: tl('Les réglages changent le goût : plus de houblon, une autre température… Change-en un, puis « Brasser » → « Nouvel essai ». On goûte, et si elle est bonne, elle rejoint ta gamme.'),
-        next: tl('Compris'), action: (_, h) => h.close(),
+        view: 'workshop', sheets: ['brew'],
+        text: tl('Choisis un style : je règle les machines pour toi. Malt, houblon et levure de qualité améliorent sa recette. Tu préfères tout régler toi-même ? Le mode expert est en bas.'),
+        next: tl('Compris'),
       },
     ],
   },

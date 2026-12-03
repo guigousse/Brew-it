@@ -68,7 +68,7 @@ En bas, au **premier plan**, la ligne d'embouteillage déroule le parcours de ch
 - une palette de cartons montre le stock.
 
 ## Boucle de jeu
-1. **Régler** : toucher une machine ouvre ses réglages.
+1. **Choisir un style** (Brasser → Nouvel essai) : Gaston règle les machines ; les ingrédients améliorent la recette. Le mode expert garde les réglages à la main (toucher une machine).
 2. **Brasser** : les ingrédients sont achetés automatiquement au lancement. Le lot descend de machine en machine, chaque machine ne traitant qu'un lot à la fois, si bien que plusieurs brassins peuvent s'enchaîner.
 3. **Goûter** : dès que la **première bouteille** d'un essai sort de la remplisseuse, un bouton **« Goûter »** apparaît au-dessus de la ligne. La dégustation tient **en une carte** : le verdict (d'Imbuvable à Excellente), la note sur 20, le style et **un seul conseil de Gaston** (le premier défaut, sinon la piste de finesse la plus utile). « Voir le détail ▾ » déplie l'alcool, l'amertume, la couleur, l'arôme, la limpidité, les bulles, tous les défauts et les pistes de finesse. Le joueur choisit alors **Garder** ou **Recommencer**, ce qui jette le brassin. Un essai sans décision est mis de côté en fin de ligne : il ne bloque pas la production.
 4. **Nommer et étiqueter** : garder une bière ouvre l'**éditeur d'étiquette**, avec le nom, la forme (rectangle, ovale, écusson, banderole), la couleur de fond, le motif (rayures, pois, losanges, vagues, damier, soleil) et sa couleur, l'emblème (houblon, épi, tonneau, étoile, couronne, ancre, montagne), la police et la couleur du texte. Un aperçu en direct montre l'étiquette et une bouteille. Ensuite, **chaque bouteille est étiquetée en fin de ligne avant d'être mise en carton**.
@@ -121,6 +121,30 @@ Effet des niveaux (1 → 5) :
 Une plaque en haut à gauche de la scène montre le niveau. La toucher ouvre la fiche de la brasserie : quels appareils il reste à améliorer, et ce que débloquera le niveau suivant. Le passage de niveau déclenche un éclair et cette fiche.
 
 Le tout premier brassin du tutoriel va bien plus vite (25× pendant la visite, voir « Accompagnement »), ne peut pas être infecté ni oxydé : Gaston donne un coup de main, et la dégustation n'affiche aucun défaut. Ce premier essai ne propose pas « Jeter ». Pendant le tutoriel, la fiche d'une machine ne montre que ses réglages : l'amélioration et les cuves apparaissent une fois la première bière gardée. La partie ne peut jamais se bloquer (voir « Accompagnement »).
+
+## Recettes par style (`src/core/styles.ts`)
+**On choisit un style, Gaston règle les machines.** « Brasser » → « Nouvel essai » montre une carte par style débloqué : son nom, une phrase, ses trois ingrédients et « Brasser l'essai ». Les réglages fins restent accessibles (« Mode expert », en bas : toucher une machine pour la régler).
+
+**Deux styles par niveau de brasserie**, annoncés par Gaston au passage de niveau :
+
+| Brasserie | Styles |
+|---|---|
+| Labo d'alchimiste | Blonde, Ale fruitée |
+| Garage | Pale Ale, IPA |
+| Microbrasserie | Lager, Saison |
+| Usine | Triple, Bock |
+| Labo du futur | Double IPA, Forte |
+
+Les commandes « style recherché » et les catégories des concours ne demandent que ce qu'une recette de style débloquée permet de brasser (`wantLevel`).
+
+**La qualité vient de trois leviers** : la précision des machines, **trois ingrédients par style**, achetés une fois en euros (prix selon le niveau du style : 150 €, 1 500 €, 12 000 €, 90 000 €, 500 000 €), et le mode expert.
+- **Malt de qualité** : l'empâtage juste (66 °C) ; sans lui, il est un peu chaud.
+- **Houblon frais** : l'ébullition longue (75 min) ; sans lui, elle est courte.
+- **Levure sélectionnée** : fermentation à la bonne température, garde longue et froide ; sans elle, fermentation un peu chaude et garde courte.
+- Mesure (`npx vite-node scripts/styles.ts`, moyenne sur 300 brassins) : sans ingrédient ≈ 15,7/20 ; un ingrédient ≈ 16,5 ; les trois avec des machines au niveau 3 ≈ 17,3, au niveau 5 : **20/20**.
+- Un ingrédient acheté améliore aussi les bières de ce style déjà dans la gamme (dès leur prochain brassin). La **Blonde de Gaston** (le tutoriel) a déjà son malt et son houblon : sa levure reste à acheter.
+- Chaque levure a sa température idéale : l'ale anglaise se travaille plus chaude (75 % de sa plage), pour son fruité ; sa tolérance à l'alcool passe à 10 % (la Triple tient à 9,4 %).
+- Les anciennes parties : leurs bières gardent leur recette ; celles qui suivent une recette de style la retrouvent.
 
 ## Précision du matériel et qualité
 Chaque appareil exécute ta recette avec sa propre précision (`src/core/brewing/execution.ts`). La bière obtenue s'écarte donc plus ou moins de ce que tu as réglé.

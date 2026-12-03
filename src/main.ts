@@ -12,6 +12,7 @@ import { sfx } from './platform/audio';
 import { App } from './ui/app';
 import { CONTEST_TIERS, contestName, MEDALS, type ContestTier, type Metal } from './core/contests';
 import { partnerById } from './core/partners';
+import { STYLES } from './core/styles';
 import type { FeatureId } from './core/features';
 import { locale, tl } from './i18n';
 
@@ -103,6 +104,12 @@ async function boot() {
         app.celebrate();
         tapFeedback(true);
         app.log(tl('La brasserie passe au niveau {0} !', e.level), 'good', 'up');
+        // de nouveaux styles à brasser
+        const fresh = STYLES.filter((st) => st.level === e.level).map((st) => st.name).join(', ');
+        if (fresh) {
+          app.log(tl('Gaston : « Nouveaux styles à brasser : {0}. Brasser → Nouvel essai. »', fresh), 'good', 'brew');
+          app.toast(tl('Nouveaux styles : {0}', fresh), 'good');
+        }
       }
       if (e.type === 'clientAvailable') {
         sfx.play('carillon');

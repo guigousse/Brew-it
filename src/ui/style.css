@@ -1138,3 +1138,8 @@ button:disabled { cursor: default; opacity: .5; }
 .mission-next { color: var(--dim); padding: 4px 6px; border-left: 2px solid #5c4a6e; }
 .tasting-detail.hidden { display: none; }
 .tasting-advice { margin: 6px 0; font-size: 19px; }
+.ingredient-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.ingredient-chip { padding: 3px 8px; font-size: 16px; color: var(--dim); border: 2px solid var(--panel-2); }
+.ingredient-chip.on { color: var(--good); border-color: #3d6b3f; }
+.style-card .btn.primary { width: 100%; margin-top: 4px; }
+.style-next { margin: 6px 2px; }

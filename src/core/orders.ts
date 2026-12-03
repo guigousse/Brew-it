@@ -1,7 +1,8 @@
 import type { Tasting } from './brewing/model';
 import { clamp01 } from './math';
 import type { Rng } from './rng';
-import { TRENDS, trendById } from './trends';
+import { trendById } from './trends';
+import { wantsAt } from './styles';
 import { tl } from '../i18n';
 
 /**
@@ -217,7 +218,8 @@ export function drawOrder(id: number, ctx: OrderContext): Order {
     expires: ctx.time + (kind === 'urgent' ? URGENT_LIFE_S : ORDER_LIFE_MIN_S + (ORDER_LIFE_MAX_S - ORDER_LIFE_MIN_S) * rng.next()),
   };
   if (kind === 'style' || kind === 'urgent' || kind === 'prestige') {
-    const pool = TRENDS.map((t) => t.id);
+    // seulement ce qu'une recette de style débloquée permet de brasser
+    const pool = wantsAt(ctx.breweryLevel).map((t) => t.id);
     if (kind !== 'urgent' || rng.next() < 0.5) order.want = pool[Math.floor(rng.next() * pool.length)];
   }
   if (kind === 'mix') {

@@ -321,3 +321,4 @@ La visite guidée offre aussi 30 min de « Plein régime » (machines 3×) au pr
 
 - **Machines à 5 niveaux** (plus de niveaux intermédiaires) : prix d'origine des machines gardés → fin vers **J28** (36 % de visites sans achat). Machines 20 % plus chères : J32 mais 41 % de visites sans achat (écarté : trop de visites où il n'y a rien à acheter).
 - **Un seul concours à la fois** (le joueur simulé ne s'inscrit pas aux concours : pas d'effet sur sa partie).
+- **Recettes par style** : le joueur simulé brasse les styles débloqués (le plus récent d'abord) et achète leurs ingrédients comme le reste (du moins cher au plus cher) ; `EXPERT=1` garde ses recettes à la main. Fin vers **J30**, 36 % de visites sans achat.

@@ -20,6 +20,7 @@ import { MAX_LEVEL, STATION_ORDER, upgradeCost } from '../src/core/stations';
 import { boostById, type BoostChannel, type BoostId } from '../src/core/shop';
 import { STORAGE } from '../src/core/warehouse';
 import { BOT_RECIPES } from './recipes';
+import { INGREDIENTS, ingredientCost, styleById } from '../src/core/styles';
 import { PARTNERS } from '../src/core/partners';
 import { WHOLESALE } from '../src/core/orders';
 // prix du grossiste à tester (part du plein prix, par niveau de brasserie) : WS_RATE=1,0.7,0.4,0.33,0.3
@@ -129,10 +130,15 @@ function play(seconds: number, during?: () => void) {
 
 /** Crée une bière : réglages, essai, attente de la première bouteille, on garde. */
 function newBeer(): boolean {
-  const recipe = BOT_RECIPES[g.beers.length % BOT_RECIPES.length]!;
+  // un style débloqué qu'il n'a pas encore (le plus récent d'abord), sinon une recette du mode expert
+  const have = new Set(g.beers.map((b) => b.styleId));
+  const style = [...g.styles].reverse().find((st) => !have.has(st.id));
   autoPlan = false;
-  g.recipe = { ...recipe };
-  g.selectedBeer = null;
+  if (style && !process.env.EXPERT) g.pickStyle(style.id);
+  else {
+    g.recipe = { ...BOT_RECIPES[g.beers.length % BOT_RECIPES.length]! };
+    g.selectedBeer = null;
+  }
   let guard = 0;
   while (!g.canBrew().ok && guard++ < 20000) play(1);
   if (!g.brew().ok) return false;
@@ -155,6 +161,15 @@ function shop() {
       const n = g.levelNumber(id);
       if (n >= MAX_LEVEL) continue;
       options.push({ cost: g.upgradeCost(id), label: `${id} → ${n + 1}${g.nextIsTier(id) ? ` (palier ${g.level(id) + 1})` : ''}`, act: () => g.upgrade(id).ok });
+    }
+    // les ingrédients des styles de sa gamme
+    for (const b of g.beers) {
+      if (!b.styleId) continue;
+      const def = styleById(b.styleId)!;
+      for (const ing of INGREDIENTS) {
+        if (g.ingredientsOf(def.id).includes(ing.id)) continue;
+        options.push({ cost: ingredientCost(def), label: `${ing.id} ${def.id}`, act: () => g.buyIngredient(def.id, ing.id).ok });
+      }
     }
     // la décoration du bar s'achète dans l'ordre de sa piste
     const decor = g.nextDecor;
