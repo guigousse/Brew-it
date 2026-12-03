@@ -132,7 +132,7 @@ Popularité de la marque : ~30 % au début, 50-60 % en milieu de partie, 70 % et
 | Changer la popularité et les tendances | `popTarget`, `POP_CAP`, `POP_PER_GLASS`, `POP_PER_BOTTLE`, `POP_DECAY`, `TREND_*` (`src/core/trends.ts`) |
 | Changer la finesse | fin de `brew()` et `finish()` (`src/core/brewing/model.ts`) |
 | Changer les commandes | `CLIENT_TYPES`, `ORDER_BASE`, `KIND_PAY`, `ORDER_GAP_*`, `ORDER_LIFE_*`, `COMPUTERS` (`src/core/orders.ts`) |
-| Changer le grossiste | `WHOLESALE_PRICE`, `WHOLESALE_KEEP` (`orders.ts`) |
+| Changer le grossiste | `WHOLESALE.rate` (prix fixe par niveau de brasserie) et `WHOLESALE_PRICE` (`orders.ts`) |
 
 Après chaque réglage, relancer `npm run balance` et vérifier :
 - la durée totale ;
@@ -310,3 +310,9 @@ Les fûts ne se changent plus seuls après la visite : on les branche à la main
 - Pas de recalage pour l'instant : la cible reste « 4 semaines environ ».
 
 La visite guidée offre aussi 30 min de « Plein régime » (machines 3×) au premier brassin, et les brassins de la visite (l'essai, les deux premiers fûts) vont 4 fois plus vite.
+
+## Simplification (lot 1)
+
+- Plus de tendances ni de campagnes de pub : la popularité vient de la qualité et des ventes.
+- Grossiste à **prix fixe** par niveau de brasserie : 100 %, 70 %, 40 %, 33 %, 30 % du plein prix (`WHOLESALE.rate`, `WS_RATE=…`). Essais (fin de partie, visites sans achat) : 40 % partout → J26 ; 35 % partout → J32 mais un début trop lent ; 1/0,8/0,5/0,4/0,35 → J24 ; **1/0,7/0,4/0,33/0,3 → J29, 31 %** (retenu) ; 1/0,6/0,4/0,3/0,28 → J35, 42 %. Avant : J32, 14 % (les campagnes de pub comptaient comme des achats).
+- Plus d'agrandissements de +15 % du stockage ni d'extensions de la file ; les fûts se rebranchent seuls (plus de barman).

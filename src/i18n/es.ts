@@ -1170,5 +1170,17 @@ const dict: Record<string, string> = {
   "Ta cible de fléchettes est installée ! Allons au bar.": "¡Tu diana está instalada! Vamos al bar.",
   "Lance un tournoi ici : beaucoup plus de clients pendant une heure. Prévois des fûts d'avance !": "Lanza un torneo aquí: muchos más clientes durante una hora. ¡Prepara barriles por adelantado!",
   "Passer": "Saltar",
+  "Marque à {0} / 100 au moins": "Marca en {0} / 100 como mínimo",
+  "Envoie seul les commandes prêtes, même pendant ton absence.": "Envía solo los pedidos listos, incluso en tu ausencia.",
+  "La file est pleine ({0} brassins). Elle s'allonge quand la brasserie grandit.": "La cola está llena ({0} elaboraciones). Se alarga cuando crece la cervecería.",
+  "Gaston : « Une bière parfaite atteint les 100 points : soigne encore la recette. »": "Gaston: «Una cerveza perfecta llega a 100 puntos: sigue puliendo la receta».",
+  "Un fût vide se rebranche tout seul avec un fût plein du stockage, même pendant ton absence.": "Un barril vacío se cambia solo por uno lleno del almacén, incluso en tu ausencia.",
+  "Gaston : bienvenue au bureau ! Les commandes et les nouvelles de la brasserie arrivent ici.": "Gaston: ¡bienvenido a la oficina! Aquí llegan los pedidos y las noticias de la cervecería.",
+  "Il lui manque {0} points : vends-en davantage ({1} sur 7 jours donnent {2} / 50).": "Le faltan {0} puntos: vende más ({1} en 7 días dan {2} / 50).",
+  "Il lui manque {0} points : améliore la qualité.": "Le faltan {0} puntos: mejora la calidad.",
+  "Gaston : « {0} »": "Gaston: «{0}»",
+  "Gaston : « Rien à redire, bravo ! »": "Gaston: «Nada que objetar, ¡bravo!»",
+  "Voir le détail ▾": "Ver el detalle ▾",
+  "Parfait ! Dès qu'un fût sort, il se branche tout seul au bar. Quand il se vide, le suivant prend sa place.": "¡Perfecto! En cuanto sale un barril, se conecta solo en el bar. Cuando se vacía, el siguiente ocupa su lugar.",
 };
 export default dict;

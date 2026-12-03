@@ -55,8 +55,8 @@ export const gemPackByProduct = (productId: string) => GEM_PACKS.find((p) => p.p
 // ------------------------------------------------------------------ boosts
 
 /** Un boost occupe un « poste » : un seul effet actif par poste, que l'on peut prolonger. */
-export type BoostChannel = 'brew' | 'yeast' | 'bar' | 'wholesale';
-export type BoostId = 'rush' | 'cadence' | 'fullSpeed' | 'nightShift' | 'yeast' | 'happyHour' | 'buzz' | 'prospect' | 'broker' | 'openGate';
+export type BoostChannel = 'brew' | 'yeast' | 'bar';
+export type BoostId = 'rush' | 'cadence' | 'fullSpeed' | 'nightShift' | 'yeast' | 'happyHour' | 'buzz' | 'prospect';
 
 export interface BoostDef {
   id: BoostId;
@@ -78,7 +78,6 @@ export const BOOST_POSTS: readonly { id: BoostChannel | null; name: string; text
   { id: 'brew', name: tl('Machines'), text: tl('Toutes les machines tournent plus vite. Le temps du jeu, lui, ne change pas.') },
   { id: 'yeast', name: tl('Fermentation'), text: tl('Fermentation et garde : là où les brassins attendent le plus.') },
   { id: 'bar', name: tl('Clients du bar'), text: tl('Plus de monde au comptoir.') },
-  { id: 'wholesale', name: tl('Grossiste'), text: tl('Le grossiste paie plus cher, ou garde son plein prix toute la journée.') },
   { id: null, name: tl('Coups ponctuels'), text: tl('Un effet immédiat.') },
 ];
 
@@ -90,8 +89,6 @@ export const BOOSTS: readonly BoostDef[] = [
   { id: 'yeast', channel: 'yeast', name: tl('Levure express'), text: tl('Cuves 3× plus vite · 2 h'), mult: 3, minutes: 120, gems: 8 },
   { id: 'happyHour', channel: 'bar', name: tl('Happy hour'), text: tl('Clients ×2, verres −20 % · 2 h'), mult: 2, minutes: 120, priceMult: 0.8, gems: 6 },
   { id: 'buzz', channel: 'bar', name: tl('Bouche-à-oreille'), text: tl('50 % de clients en plus · 8 h'), mult: 1.5, minutes: 480, gems: 15 },
-  { id: 'broker', channel: 'wholesale', name: tl('Grossiste généreux'), text: tl('Le grossiste paie +50 % · 4 h'), mult: 1.5, minutes: 240, gems: 8 },
-  { id: 'openGate', channel: 'wholesale', name: tl('Grossiste au prix fort'), text: tl('Le grossiste paie plein prix toute la journée · 4 h'), mult: 1, minutes: 240, gems: 50 },
   { id: 'prospect', name: tl('Prospection'), text: tl('Une commande arrive tout de suite'), mult: 1, minutes: 0, gems: 3 },
 ];
 export const boostById = (id: string) => BOOSTS.find((b) => b.id === id);
@@ -107,7 +104,7 @@ export const YEAST_STAGES: readonly StationId[] = ['fermenter', 'conditioning'];
 
 // ------------------------------------------------------------------ personnel
 
-export type StaffId = 'barman' | 'courier' | 'apprentice';
+export type StaffId = 'courier' | 'apprentice';
 export interface StaffDef {
   id: StaffId;
   name: string;
@@ -115,7 +112,6 @@ export interface StaffDef {
   text: string;
 }
 export const STAFF: readonly StaffDef[] = [
-  { id: 'barman', name: tl('Barman'), role: tl('Au bar'), text: tl('Rebranche les fûts vides avec ceux du stockage, même pendant ton absence.') },
   { id: 'courier', name: tl('Livreur'), role: tl('Aux commandes'), text: tl('Envoie les commandes que ton stock peut remplir, même pendant ton absence.') },
   { id: 'apprentice', name: tl('Apprenti brasseur'), role: tl('À l\'atelier'), text: tl('Quand la file est vide, il reprogramme ton dernier brassin : la brasserie ne s\'arrête pas.') },
 ];
@@ -124,7 +120,7 @@ export const staffById = (id: string) => STAFF.find((s) => s.id === id);
 export const STAFF_CONTRACT = { duration: 8 * 3600, maxAhead: 24 * 3600 } as const;
 /** Postes de personnel, selon le niveau de la brasserie. */
 export const STAFF_SLOTS = [1, 1, 2, 2, 3] as const;
-/** Le barman et le livreur se paient en diamants, quel que soit le niveau : 3 💎 et 4 💎 les 8 h. */
+/** Le livreur se paie en diamants, quel que soit le niveau : 4 💎 les 8 h (le barman, retiré, coûtait 3 💎). */
 export const BARMAN_GEMS = 3;
 export const COURIER_GEMS = 4;
 export const APPRENTICE_COST = [30, 200, 1200, 6000, 25000] as const;

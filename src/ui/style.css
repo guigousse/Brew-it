@@ -1136,3 +1136,5 @@ button:disabled { cursor: default; opacity: .5; }
 .mission-card .mission-foot { display: flex; gap: 8px; align-items: center; }
 .mission-card .mission-bar { height: 10px; }
 .mission-next { color: var(--dim); padding: 4px 6px; border-left: 2px solid #5c4a6e; }
+.tasting-detail.hidden { display: none; }
+.tasting-advice { margin: 6px 0; font-size: 19px; }

@@ -1,7 +1,7 @@
 import type { Tasting } from './brewing/model';
 import { clamp01 } from './math';
 import type { Rng } from './rng';
-import { TRENDS, trendById, type Trend } from './trends';
+import { TRENDS, trendById } from './trends';
 import { tl } from '../i18n';
 
 /**
@@ -156,33 +156,16 @@ export const WHOLESALE_PRICE = 1.4;
 export const wholesalePrice = (t: Pick<Tasting, 'quality'>) => WHOLESALE_PRICE * (0.6 + 0.8 * t.quality);
 
 /**
- * Le grossiste, c'est du déstockage : il reprend tout, à tout moment, mais son prix baisse au fil des litres qu'il
- * a déjà repris dans la journée (toutes bières confondues). Plein prix jusqu'à un volume qui dépend du niveau de la
- * brasserie (`WHOLESALE.full`, à peu près ce que reprenait l'ancien quota), puis le prix baisse comme (plein / litres)²
- * jusqu'à `WHOLESALE.floor` du plein prix : à ce prix, on rentre à peine dans le coût des ingrédients.
- * Il se remet à plein prix à minuit. Pour les gros volumes, les partenariats paient bien mieux.
+ * Le grossiste reprend tout seul le surplus quand le stockage est plein, à prix fixe : une part du plein prix qui ne
+ * dépend que du niveau de la brasserie (`WHOLESALE.rate`). Généreux au début, quand les volumes sont petits ; plus
+ * bas ensuite : pour les gros volumes, les partenariats paient bien mieux.
  */
 export const WHOLESALE = {
-  /** Litres repris à plein prix chaque jour, par niveau de la brasserie. */
-  full: [100, 300, 1_500, 7_000, 35_000],
-  /** Prix plancher, en part du plein prix. */
-  floor: 0.33,
+  /** Part du plein prix payée par le grossiste, selon le niveau de la brasserie. */
+  rate: [1, 0.7, 0.4, 0.33, 0.3] as number[],
 };
-
-/** Prix du litre suivant chez le grossiste, en part du plein prix, après `sold` litres repris aujourd'hui. */
-export const wholesaleFactor = (sold: number, full: number) => (sold <= full ? 1 : Math.max(WHOLESALE.floor, (full / sold) ** 2));
-
-/** Somme des parts de prix entre `from` et `to` litres repris aujourd'hui (pour payer une vente d'un coup). */
-export function wholesaleValue(from: number, to: number, full: number): number {
-  // au-delà du plein prix, le prix baisse comme (plein / litres)² jusqu'au plancher
-  const knee = full / Math.sqrt(WHOLESALE.floor);
-  const F = (l: number) => {
-    if (l <= full) return l;
-    if (l <= knee) return full + full * (1 - full / l);
-    return full + full * (1 - full / knee) + WHOLESALE.floor * (l - knee);
-  };
-  return F(to) - F(from);
-}
+/** Part du plein prix payée par le grossiste à ce niveau de brasserie. */
+export const wholesaleRateAt = (level: number) => WHOLESALE.rate[level - 1] ?? WHOLESALE.rate[WHOLESALE.rate.length - 1]!;
 
 /** Contexte de la brasserie pour tirer une commande. */
 export interface OrderContext {
@@ -193,11 +176,8 @@ export interface OrderContext {
   beers: number;
   storageCap: number;
   kegLiters: number;
-  trends: readonly Trend[];
   /** Commande de démarrage : classique, chez un particulier ou un bistrot, et livrable avec le premier brassin. */
   starter?: boolean;
-  /** Type imposé (la pub télé fait venir une commande de prestige). */
-  kind?: OrderKind;
 }
 
 /** Qualité exigée par une commande de prestige (« Excellente »). */
@@ -224,7 +204,7 @@ export function drawOrder(id: number, ctx: OrderContext): Order {
   const open = openTypes(ctx.breweryLevel, ctx.brand);
   const types = ctx.starter ? open.filter((c) => c.kinds.classic && c.minQuality <= 0.45) : open;
   const type = (types.length ? types : open)[Math.floor(rng.next() * (types.length || open.length))]!;
-  let kind: OrderKind = ctx.starter ? 'classic' : ctx.kind ?? pickWeighted(rng, type.kinds);
+  let kind: OrderKind = ctx.starter ? 'classic' : pickWeighted(rng, type.kinds);
   if (kind === 'mix' && ctx.beers < 2) kind = 'classic';
   let bottles = (ORDER_BASE[ctx.breweryLevel - 1] ?? 15) * type.size * (0.6 + 0.8 * rng.next());
   if (kind === 'urgent') bottles *= 0.6;
@@ -237,8 +217,7 @@ export function drawOrder(id: number, ctx: OrderContext): Order {
     expires: ctx.time + (kind === 'urgent' ? URGENT_LIFE_S : ORDER_LIFE_MIN_S + (ORDER_LIFE_MAX_S - ORDER_LIFE_MIN_S) * rng.next()),
   };
   if (kind === 'style' || kind === 'urgent' || kind === 'prestige') {
-    // souvent une tendance du moment
-    const pool = rng.next() < 0.7 && ctx.trends.length ? ctx.trends.map((t) => t.id) : TRENDS.map((t) => t.id);
+    const pool = TRENDS.map((t) => t.id);
     if (kind !== 'urgent' || rng.next() < 0.5) order.want = pool[Math.floor(rng.next() * pool.length)];
   }
   if (kind === 'mix') {

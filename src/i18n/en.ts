@@ -1170,5 +1170,17 @@ const dict: Record<string, string> = {
   "Ta cible de fléchettes est installée ! Allons au bar.": "Your dartboard is up! Let's go to the bar.",
   "Lance un tournoi ici : beaucoup plus de clients pendant une heure. Prévois des fûts d'avance !": "Start a tournament here: lots more customers for an hour. Have kegs ready in advance!",
   "Passer": "Skip",
+  "Marque à {0} / 100 au moins": "Brand at {0} / 100 or more",
+  "Envoie seul les commandes prêtes, même pendant ton absence.": "Sends ready orders by himself, even while you're away.",
+  "La file est pleine ({0} brassins). Elle s'allonge quand la brasserie grandit.": "The queue is full ({0} brews). It grows as the brewery grows.",
+  "Gaston : « Une bière parfaite atteint les 100 points : soigne encore la recette. »": "Gaston: “A perfect beer reaches 100 points: keep refining the recipe.”",
+  "Un fût vide se rebranche tout seul avec un fût plein du stockage, même pendant ton absence.": "An empty keg is swapped for a full one from storage by itself, even while you're away.",
+  "Gaston : bienvenue au bureau ! Les commandes et les nouvelles de la brasserie arrivent ici.": "Gaston: welcome to the office! Orders and brewery news arrive here.",
+  "Il lui manque {0} points : vends-en davantage ({1} sur 7 jours donnent {2} / 50).": "It's {0} points short: sell more of it ({1} over 7 days gives {2} / 50).",
+  "Il lui manque {0} points : améliore la qualité.": "It's {0} points short: improve the quality.",
+  "Gaston : « {0} »": "Gaston: “{0}”",
+  "Gaston : « Rien à redire, bravo ! »": "Gaston: “Nothing to fault, well done!”",
+  "Voir le détail ▾": "Show details ▾",
+  "Parfait ! Dès qu'un fût sort, il se branche tout seul au bar. Quand il se vide, le suivant prend sa place.": "Perfect! As soon as a keg comes out, it's tapped at the bar by itself. When it runs dry, the next one takes its place.",
 };
 export default dict;

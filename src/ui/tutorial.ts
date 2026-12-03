@@ -86,8 +86,6 @@ const kegBrews = (g: Game) =>
   + g.taps.filter((t) => t.beerId != null).length;
 /** Brassins en fûts que la visite fait programmer. */
 const KEG_BREWS = 2;
-const flowing = (g: Game) => g.taps.some((t) => t.beerId != null && t.glasses > 0);
-const hasKeg = (g: Game) => g.beers.some((b) => b.kegs.length > 0);
 
 /** Programmer des fûts : le doigt suit l'assistant « Brasser », écran après écran. */
 const planTarget = (g: Game, h: TourHost): TourTarget | TourTarget[] => {
@@ -111,19 +109,6 @@ const planText = (g: Game, h: TourHost): string => {
       : tl('Puis « Programmer » : ils partiront l\'un après l\'autre, tout seuls.');
   }
   return tl('Reviens en arrière et choisis « Fûts ».');
-};
-
-/** Brancher le premier fût : du comptoir à la tireuse, puis au choix de la bière. */
-const plugTarget = (g: Game, h: TourHost): TourTarget | undefined => {
-  if (h.modal() === 'kegSwap') return 'kegBeer';
-  if (h.sheet() === 'bar') return hasKeg(g) ? 'tapLine' : undefined;
-  return hasKeg(g) ? 'counter' : undefined;
-};
-const plugText = (g: Game, h: TourHost): string => {
-  if (!hasKeg(g)) return tl('Tes fûts sont en route : avec le coup de main de Gaston, ils arrivent dans un instant…');
-  if (h.modal() === 'kegSwap') return tl('Choisis ta bière : le fût se branche.');
-  if (h.sheet() === 'bar') return tl('Touche la tireuse pour y brancher un fût.');
-  return tl('Ton premier fût est prêt ! Touche le comptoir pour le brancher.');
 };
 
 /** Livrer la première commande : l'ordinateur, l'application Commandes, puis « Envoyer ». */
@@ -254,16 +239,7 @@ export const LESSONS: readonly Lesson[] = [
       { view: 'bar', target: 'counter', text: tl('Au bar, tes clients boivent ta bière en fût : c\'est là que ta marque se fait connaître. Il lui faut des fûts.'), next: tl('Suivant') },
       { target: 'nav:workshop', text: tl('Les fûts se brassent à l\'atelier.'), done: (_, h) => h.view() === 'workshop' },
       { view: 'workshop', target: planTarget, text: planText, sheets: ['brew'], done: (g) => kegBrews(g) >= KEG_BREWS },
-      { view: 'workshop', sheets: ['brew'], text: tl('Parfait ! Dès qu\'un fût sort, je te montre comment le brancher.'), next: tl('Compris'), action: (_, h) => h.close() },
-    ],
-  },
-  {
-    // brancher : dès qu'un fût plein attend au stockage
-    id: 'plug', when: (g) => g.lessonsDone.includes('bar') && hasKeg(g) && !g.taps.some((t) => t.beerId != null),
-    steps: [
-      { target: 'nav:bar', text: tl('Ton premier fût est prêt ! Allons le brancher.'), done: (_, h) => h.view() === 'bar' },
-      { view: 'bar', target: plugTarget, text: plugText, sheets: ['bar'], modals: ['kegSwap'], done: flowing },
-      { view: 'bar', sheets: ['bar'], text: tl('Ta bière coule au bar ! Quand un fût se vide, rebranches-en un ici. Un barman peut le faire pour toi, contre quelques diamants : il est dans « Personnel », sur l\'ordinateur.'), next: tl('Compris'), action: (_, h) => h.close() },
+      { view: 'workshop', sheets: ['brew'], text: tl('Parfait ! Dès qu\'un fût sort, il se branche tout seul au bar. Quand il se vide, le suivant prend sa place.'), next: tl('Compris'), action: (_, h) => h.close() },
     ],
   },
   {

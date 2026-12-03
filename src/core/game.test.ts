@@ -1,10 +1,10 @@
 import { GASTON_RECIPE } from './brewing/model';
 import { BAR_MESSAGE, BAR_MESSAGE_MAX, doubleMinimum, Game, simulateOffline, TUTO_DONE, TUTO_RUSH_BATCHES } from './game';
 import { DEFAULT_LABEL } from './label';
-import { AD_EXTEND, adCost, ADS, BAR, kegSpace, PARTY } from './market';
+import { BAR, kegSpace, PARTY } from './market';
 import { COMPUTERS, WHOLESALE, WHOLESALE_PRICE, wholesalePrice, drawOrder, orderGems, FIRST_ORDER_S, openTypes, ORDER_LIFE_MAX_S, STARTER_MAX_BOTTLES, fits, type Order } from './orders';
 import { Rng } from './rng';
-import { popParts, SALES_SLOTS, TREND_COUNT, TRENDS } from './trends';
+import { popParts, SALES_SLOTS, TRENDS } from './trends';
 import { MemoryStorage, SaveManager } from './save';
 import { GEM_PACKS, GEMS } from './shop';
 import { STATION_ORDER } from './stations';
@@ -216,30 +216,15 @@ describe('jeu', () => {
     expect(g.popBreakdown(beer).sales).toBe(0);
   });
 
-  it('popularité : la qualité (2,5 ★ au plus), ½ ★ par tendance, et les ventes sur 7 jours (2,5 ★ au plus)', () => {
+  it('popularité : la qualité (2,5 ★ au plus) et les ventes sur 7 jours (2,5 ★ au plus), plus de tendances', () => {
     const t = { ...withBeer().beers[0]!.tasting, quality: 1 };
-    expect(popParts(t, [], 0).total).toBe(2.5);
-    expect(popParts({ ...t, quality: 0.9 }, [], 0).quality).toBeCloseTo(2);
-    expect(popParts({ ...t, quality: 0.5 }, [], 0).quality).toBe(0);
-    const followed = TRENDS.filter((d) => d.test(t)).slice(0, 2).map((d) => ({ id: d.id, until: 1e9 }));
-    expect(popParts(t, followed, 0).trends).toBe(0.5 * followed.length);
-    expect(popParts(t, [], 100).sales).toBeCloseTo(0.5);
-    expect(popParts(t, [], 10_000).sales).toBeCloseTo(1.5);
-    expect(popParts(t, [], 150_000).total).toBe(5);
-    expect(popParts(t, followed, 150_000).total).toBe(5); // jamais plus de 5 ★
-  });
-
-  it('trois tendances à la fois, qui changent avec le temps ; une bière dans la tendance vise plus haut', () => {
-    const g = withBeer(1e4);
-    expect(g.trends.length).toBe(TREND_COUNT);
-    const first = g.trends.map((t) => t.id);
-    simulateOffline(g, 8 * 3600);
-    simulateOffline(g, 8 * 3600);
-    expect(g.trends.length).toBe(TREND_COUNT);
-    expect(g.trends.map((t) => t.id)).not.toEqual(first);
-    const t = g.beers[0]!.tasting;
-    const def = TRENDS.find((d) => d.test(t))!;
-    expect(popParts(t, [{ id: def.id, until: 1e9 }], 0).total).toBe(popParts(t, [], 0).total + 0.5);
+    expect(popParts(t, 0).total).toBe(2.5);
+    expect(popParts({ ...t, quality: 0.9 }, 0).quality).toBeCloseTo(2);
+    expect(popParts({ ...t, quality: 0.5 }, 0).quality).toBe(0);
+    expect(popParts(t, 100).sales).toBeCloseTo(0.5);
+    expect(popParts(t, 10_000).sales).toBeCloseTo(1.5);
+    expect(popParts(t, 150_000).total).toBe(5);
+    expect(popParts(t, 150_000, 1).total).toBe(5); // jamais plus de 5 ★
   });
 
   it('agrandir le bar ajoute des tireuses', () => {
@@ -309,9 +294,9 @@ describe('jeu', () => {
     expect(openTypes(5, 1).length).toBeGreaterThan(8);
     const rng = new Rng(7);
     for (let i = 0; i < 200; i++) {
-      const o1 = drawOrder(i, { rng, time: 0, breweryLevel: 1, brand: 0.3, beers: 2, storageCap: 120, kegLiters: 5, trends: [] });
+      const o1 = drawOrder(i, { rng, time: 0, breweryLevel: 1, brand: 0.3, beers: 2, storageCap: 120, kegLiters: 5 });
       if (o1.kind !== 'keg') expect(o1.qty).toBeLessThanOrEqual(30);
-      const o5 = drawOrder(i, { rng, time: 0, breweryLevel: 5, brand: 1, beers: 8, storageCap: 4000 * 12, kegLiters: 50, trends: [] });
+      const o5 = drawOrder(i, { rng, time: 0, breweryLevel: 5, brand: 1, beers: 8, storageCap: 4000 * 12, kegLiters: 50 });
       if (o5.kind !== 'keg') expect(o5.qty).toBeLessThanOrEqual(4000 * 12 * 0.75);
       expect(o5.reward).toBeGreaterThan(0);
     }
@@ -325,7 +310,7 @@ describe('jeu', () => {
   it('les 3 premières commandes se livrent avec la blonde du tutoriel', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const rng = new Rng(seed);
-      const o = drawOrder(seed, { rng, time: 0, breweryLevel: 1, brand: 0, beers: 1, storageCap: 120, kegLiters: 5, trends: [], starter: true });
+      const o = drawOrder(seed, { rng, time: 0, breweryLevel: 1, brand: 0, beers: 1, storageCap: 120, kegLiters: 5, starter: true });
       expect(o.kind).toBe('classic');
       expect(o.want).toBeUndefined();
       expect(o.qty).toBeLessThanOrEqual(STARTER_MAX_BOTTLES);
@@ -349,25 +334,16 @@ describe('jeu', () => {
     expect(g.boostLeftShare('brew')).toBe(0);
   });
 
-  it('le grossiste reprend tout, sans quota, mais son prix baisse au fil de la journée (jusqu\'au plancher)', () => {
+  it('le grossiste reprend tout, sans quota, toujours au même prix', () => {
     const g = withBeer(0);
     g.autoWholesale = false;
     const beer = g.beers[0]!;
-    const full = g.wholesaleFull;
-    expect(full).toBe(WHOLESALE.full[0]); // au labo d'alchimiste
-    expect(g.wholesaleRate).toBe(1);
     beer.stock = 100_000;
-    const perL = wholesalePrice(beer.tasting) / 0.33;
-    // les premiers litres : plein prix
-    const n = Math.floor(full / 0.33);
-    const r = g.sellWholesale(beer.id, n);
-    expect(r.amount!).toBeCloseTo(n * 0.33 * perL, 5);
-    expect(g.wholesaleRate).toBeCloseTo(1, 2);
-    // au-delà, de moins en moins cher, jamais sous 30 %
-    const r2 = g.sellWholesale(beer.id, n);
-    expect(r2.amount!).toBeLessThan(r.amount! * 0.8);
+    const perL = (wholesalePrice(beer.tasting) / 0.33) * g.wholesaleRate;
+    const r = g.sellWholesale(beer.id, 1000);
+    expect(r.amount!).toBeCloseTo(1000 * 0.33 * perL, 5);
     g.sellWholesale(beer.id, 50_000);
-    expect(g.wholesaleRate).toBeCloseTo(WHOLESALE.floor, 5);
+    expect(g.sellWholesale(beer.id, 1000).amount!).toBeCloseTo(r.amount!, 5); // le prix ne baisse pas
     // les fûts aussi, au même prix au litre ; pas de quota : tout part
     beer.kegs = [20, 20, 20];
     expect(g.sellWholesale(beer.id, 9, 'keg').sold).toBe(3);
@@ -382,32 +358,14 @@ describe('jeu', () => {
     expect(g.weekLiters(beer)).toBe(0);
   });
 
-  it('le grossiste au prix fort garde le plein prix toute la journée pendant 4 h', () => {
+  it('une ancienne partie avec un boost du grossiste en cours récupère ses diamants', () => {
     const g = withBeer(0);
-    const beer = g.beers[0]!;
-    g.gems = 200;
-    beer.stock = 100_000;
-    g.sellWholesale(beer.id, 50_000);
-    expect(g.wholesaleRate).toBeLessThan(1);
-    expect(g.buyBoost('openGate').ok).toBe(true);
-    expect(g.wholesaleRate).toBe(1);
-    const perL = wholesalePrice(beer.tasting) / 0.33;
-    expect(g.sellWholesale(beer.id, 1000).amount!).toBeCloseTo(1000 * 0.33 * perL, 5);
-    expect(g.boostBlocked('broker')).toMatch(/en cours/); // un seul effet au poste du grossiste
-  });
-
-  it('le grossiste se remet à plein prix à minuit, heure locale', () => {
-    const g = withBeer(0);
-    g.wall = new Date(2026, 10, 8, 23, 59, 0).getTime();
-    g.step(1);
-    g.wsToday = 15;
-    g.step(30);
-    expect(g.wsToday).toBe(15); // toujours le même jour
-    g.step(40);
-    expect(g.wsToday).toBe(0); // minuit est passé
-    const back = Game.fromJSON(JSON.parse(JSON.stringify(g)));
-    expect(back.wall).toBe(g.wall);
-    expect(back.quotaDay).toBe(g.quotaDay);
+    const raw = JSON.parse(JSON.stringify(g));
+    raw.boosts = { wholesale: { id: 'broker', until: g.time + 3600 } };
+    raw.wsToday = 500;
+    const back = Game.fromJSON(raw);
+    expect(back.gems).toBe(g.gems + 8);
+    expect((back.boosts as Record<string, unknown>).wholesale).toBeUndefined();
   });
 
   it('vente automatique : seulement quand le stockage plein bloque la production', () => {
@@ -534,66 +492,33 @@ describe('jeu', () => {
     expect(back.eventRested('darts')).toBe(true);
   });
 
-  it('barman en renfort : 8 h à rebrancher les fûts tout seul, à renouveler', () => {
+  it('après la visite, un fût vide se rebranche tout seul avec un fût plein du stockage', () => {
     const g = withBeer(1e5);
-    const beer = g.beers[0]!;
-    beer.kegs = [20, 20, 20];
-    g.gems = 100;
-    expect(g.hireBarman().ok).toBe(true);
-    expect(g.barmanOn).toBe(true);
-    expect(g.taps[0]!.glasses).toBe(20); // il branche un fût d'office
+    g.tips = TUTO_DONE;
+    g.beers[0]!.kegs = [20, 20, 20];
+    g.step();
+    expect(g.taps[0]!.glasses).toBe(20); // le premier fût se branche tout seul
     g.taps[0]!.glasses = 0;
     g.step();
-    expect(g.taps[0]!.glasses).toBeGreaterThan(0); // et rebranche le suivant
-    expect(g.hireBarman().ok).toBe(true); // prolongé : 16 h
-    expect(g.hireBarman().ok).toBe(true); // 24 h
-    expect(g.hireBarman().ok).toBe(false); // pas plus de 24 h d'avance
-    g.time += 24 * 3600 + 1;
-    expect(g.barmanOn).toBe(false);
+    expect(g.taps[0]!.glasses).toBeGreaterThan(0); // et le suivant
   });
 
-  it('une campagne de pub donne des étoiles à toute la gamme tant qu\'elle dure ; une seule à la fois', () => {
-    const g = withBeer(1e6);
-    const beer = g.beers[0]!;
-    g.step();
-    const before = beer.pop;
-    expect(g.advertise('flyers').ok).toBe(true);
-    g.step();
-    expect(beer.pop).toBeCloseTo(before + 0.5 / 5, 2);
-    expect(g.ad?.id).toBe('flyers');
-    expect(g.advertise('flyers').ok).toBe(false); // une seule campagne à la fois
+  it('une ancienne partie avec un barman sous contrat récupère ses diamants', () => {
+    const g = withBeer(1e5);
+    const raw = JSON.parse(JSON.stringify(g));
+    raw.barmanUntil = g.time + 10 * 3600;
+    const back = Game.fromJSON(raw);
+    expect(back.gems).toBe(g.gems + 6);
   });
 
-  it('chaque ordinateur débloque une campagne plus chère et plus forte', () => {
-    const g = withBeer(1e9);
-    expect(ADS.map((a) => g.adUnlocked(a.id))).toEqual([true, false, false, false, false]);
-    expect(g.advertise('radio').ok).toBe(false);
-    for (let i = 0; i < 4; i++) expect(g.upgradeComputer().ok).toBe(true);
-    expect(ADS.every((a) => g.adUnlocked(a.id))).toBe(true);
-    const costs = ADS.map((a) => g.adCost(a.id));
-    expect([...costs].sort((a, b) => a - b)).toEqual(costs); // de plus en plus chères
-    expect(adCost(ADS[0]!, 3)).toBe(3600); // au niveau 3 de la brasserie, les affiches coûtent 4 % d'une journée de 90 k€
-    // la radio remplit tous les emplacements libres tout de suite, et ses commandes sont mieux payées
-    g.orders = [];
-    expect(g.advertise('radio').ok).toBe(true);
-    run(g, 5);
-    expect(g.orders.length).toBe(g.boardSlots);
-  });
-
-  it('la pub télé fait venir une commande de prestige ; une campagne se prolonge en diamants', () => {
-    const g = withBeer(1e9);
-    for (let i = 0; i < 3; i++) g.upgradeComputer();
-    g.beers[0]!.tasting.quality = 0.95;
-    g.orders = [];
-    g.gems = 7;
-    expect(g.advertise('tv').ok).toBe(true);
-    run(g, 5);
-    expect(g.orders.filter((o) => o.kind === 'prestige').length).toBe(1);
-    const until = g.adUntil;
-    expect(g.extendAd().ok).toBe(true);
-    expect(g.adUntil).toBe(until + AD_EXTEND.hours * 3600);
-    expect(g.gems).toBe(7 - AD_EXTEND.gems);
-    expect(g.extendAd().ok).toBe(false); // plus assez de diamants
+  it('une ancienne partie avec une campagne de pub en cours est remboursée', () => {
+    const g = withBeer(1000);
+    const raw = JSON.parse(JSON.stringify(g));
+    raw.adUntil = g.time + 3600;
+    raw.trends = [{ id: 'ipa', until: 1e9 }];
+    const back = Game.fromJSON(raw);
+    expect(back.money).toBeGreaterThan(1000);
+    expect((back as unknown as { trends?: unknown }).trends).toBeUndefined();
   });
 
   it('améliorer l\'ordinateur ajoute une place au tableau des commandes', () => {
@@ -859,16 +784,16 @@ describe('ouverture progressive', () => {
     const opened: string[] = [];
     g.events.on((e) => e.type === 'feature' && opened.push(e.id));
     g.step(3);
-    expect(g.hasFeature('trends')).toBe(false);
-    for (const id of STATION_ORDER) g.stations[id] = { level: 2 };
+    expect(g.hasFeature('contests')).toBe(false);
+    for (const id of STATION_ORDER) g.stations[id] = { level: 11 };
     g.step(3);
-    expect(g.hasFeature('trends')).toBe(true);
-    expect(opened).toContain('trends');
+    expect(g.hasFeature('contests')).toBe(true);
+    expect(opened).toContain('contests');
     g.step(3);
-    expect(opened.filter((x) => x === 'trends')).toHaveLength(1);
-    expect(g.featuresSeen).not.toContain('trends');
-    g.seeFeature('trends');
-    expect(g.featuresSeen).toContain('trends');
+    expect(opened.filter((x) => x === 'contests')).toHaveLength(1);
+    expect(g.featuresSeen).not.toContain('contests');
+    g.seeFeature('contests');
+    expect(g.featuresSeen).toContain('contests');
   });
 
   it('une ancienne partie ouvre d\'un coup ce qui lui est déjà accessible, sans annonce', () => {
@@ -986,21 +911,13 @@ describe('boosts', () => {
     expect(4 * g.boostCost('cadence')).toBeGreaterThan(g.boostCost('nightShift'));
   });
 
-  it('happy hour : deux fois plus de clients, des verres moins chers ; le grossiste généreux paie plus', () => {
+  it('happy hour : deux fois plus de clients, des verres moins chers', () => {
     const g = withBeer(1e6);
     g.gems = 100;
     const rate = g.barRate;
     g.buyBoost('happyHour');
     expect(g.barRate).toBeCloseTo(rate * 2);
     expect(g.barPriceMult).toBeCloseTo(0.8);
-    g.beers[0]!.stock = 10;
-    const before = g.money;
-    g.sellWholesale(g.beers[0]!.id, 1);
-    const normal = g.money - before;
-    g.buyBoost('broker');
-    const mid = g.money;
-    g.sellWholesale(g.beers[0]!.id, 1);
-    expect(g.money - mid).toBeCloseTo(normal * 1.5);
   });
 
   it('prospection : une commande arrive tout de suite', () => {
@@ -1017,7 +934,7 @@ describe('diamants', () => {
     const g = withBeer(1e6);
     g.beers[0]!.stock = 2000;
     g.staffUntil.courier = g.time + 8 * 3600; // le livreur livre pendant l'absence
-    g.orders = [{ ...drawOrder(997, { rng: new Rng(3), time: g.time, breweryLevel: 1, brand: 0, beers: 1, storageCap: g.storageCap, kegLiters: 5, trends: [] }), kind: 'classic', qty: 12, minQuality: 0, tip: true } as Order];
+    g.orders = [{ ...drawOrder(997, { rng: new Rng(3), time: g.time, breweryLevel: 1, brand: 0, beers: 1, storageCap: g.storageCap, kegLiters: 5 }), kind: 'classic', qty: 12, minQuality: 0, tip: true } as Order];
     const gems = g.gems;
     simulateOffline(g, 4 * 3600);
     expect(g.gems).toBe(gems); // rien d'ajouté tant qu'on n'a pas récolté
@@ -1084,7 +1001,7 @@ describe('diamants', () => {
     const g = withBeer(1e7);
     expect(g.gems).toBe(GEMS.start);
     g.beers[0]!.stock = 500;
-    g.orders = [{ ...drawOrder(998, { rng: new Rng(3), time: g.time, breweryLevel: 1, brand: 0, beers: 1, storageCap: g.storageCap, kegLiters: 5, trends: [] }), kind: 'classic', qty: 12, minQuality: 0, tip: true } as Order];
+    g.orders = [{ ...drawOrder(998, { rng: new Rng(3), time: g.time, breweryLevel: 1, brand: 0, beers: 1, storageCap: g.storageCap, kegLiters: 5 }), kind: 'classic', qty: 12, minQuality: 0, tip: true } as Order];
     expect(g.fulfill(998, [g.beers[0]!.id]).ok).toBe(true);
     expect(g.gems).toBe(GEMS.start + 1); // commande classique avec pourboire
     for (const id of STATION_ORDER) nextTier(g, id);
@@ -1103,12 +1020,12 @@ describe('diamants', () => {
     const rng = new Rng(11);
     let tips = 0, simple = 0;
     for (let i = 0; i < 600; i++) {
-      const o = drawOrder(i, { rng, time: 0, breweryLevel: 1, brand: 0, beers: 1, storageCap: 120, kegLiters: 5, trends: [] });
+      const o = drawOrder(i, { rng, time: 0, breweryLevel: 1, brand: 0, beers: 1, storageCap: 120, kegLiters: 5 });
       if (o.kind === 'classic' || o.kind === 'keg') { simple++; if (o.tip) tips++; }
     }
     expect(tips / simple).toBeGreaterThan(0.22);
     expect(tips / simple).toBeLessThan(0.38);
-    expect(drawOrder(1, { rng, time: 0, breweryLevel: 1, brand: 0, beers: 1, storageCap: 120, kegLiters: 5, trends: [], starter: true }).tip).toBe(true);
+    expect(drawOrder(1, { rng, time: 0, breweryLevel: 1, brand: 0, beers: 1, storageCap: 120, kegLiters: 5, starter: true }).tip).toBe(true);
   });
 
   it('une ancienne sauvegarde reçoit les diamants du départ', () => {
@@ -1181,35 +1098,22 @@ describe('personnel', () => {
     const g = withBeer(1e6);
     g.gems = 25;
     g.beers[0]!.stock = 500;
-    g.orders = [{ ...drawOrder(999, { rng: new Rng(3), time: g.time, breweryLevel: 1, brand: 0, beers: 1, storageCap: g.storageCap, kegLiters: 5, trends: [] }), kind: 'classic', qty: 12, minQuality: 0 } as Order];
+    g.orders = [{ ...drawOrder(999, { rng: new Rng(3), time: g.time, breweryLevel: 1, brand: 0, beers: 1, storageCap: g.storageCap, kegLiters: 5 }), kind: 'classic', qty: 12, minQuality: 0 } as Order];
     expect(g.readyOrders.length).toBe(1);
     g.hire('courier');
     run(g, 40);
     expect(g.orders.find((o) => o.id === 999)).toBeUndefined();
   });
 
-  it('après la visite guidée, la file se reprogramme toute seule ; les fûts, eux, se branchent à la main (ou par le barman)', () => {
+  it('après la visite guidée, la file se reprogramme toute seule', () => {
     const g = withBeer(1e6);
     g.planBrew(g.beers[0]!.id, 'bottle', 1);
     g.plan = [];
     run(g, 10);
     expect(g.planned + g.batches.length).toBe(0); // pendant la visite guidée, rien d'automatique
-    expect(g.barmanOn).toBe(false);
     g.tips = TUTO_DONE;
     run(g, 10);
     expect(g.planned + g.batches.length).toBeGreaterThan(0);
-    expect(g.barmanOn).toBe(false);
-  });
-
-  it('le barman se paie en diamants', () => {
-    const g = withBeer(1e6);
-    g.gems = 2;
-    expect(g.hire('barman').ok).toBe(false);
-    g.gems = 10;
-    const money = g.money;
-    expect(g.hire('barman').ok).toBe(true);
-    expect(g.gems).toBe(10 - g.staffCost('barman'));
-    expect(g.money).toBe(money);
   });
 });
 
@@ -1401,34 +1305,18 @@ describe('missions', () => {
   });
 });
 
-describe('agrandissements sans fin', () => {
-  it('le stockage grandit de 15 % par agrandissement : 4 par palier, sans fin au dernier', () => {
+describe('agrandissements', () => {
+  it('le stockage grandit par paliers ; une ancienne partie garde ses agrandissements de +15 %', () => {
     const g = new Game();
     g.money = 1e12;
     const base = g.storageCap;
-    for (let i = 0; i < 4; i++) expect(g.growStorage().ok).toBe(true);
-    expect(g.growStorage().ok).toBe(false); // il faut passer au palier suivant
-    expect(g.storageCap).toBe(Math.round((base / 12) * 1.15 ** 4) * 12);
     expect(g.upgradeStorage().ok).toBe(true);
-    expect(g.storageStep).toBe(0);
-    while (g.upgradeStorage().ok);
-    const top = g.storageCap;
-    const c1 = g.storageStepCost!;
-    for (let i = 0; i < 10; i++) expect(g.growStorage().ok).toBe(true);
-    expect(g.storageCap).toBeGreaterThan(top * 3.9);
-    expect(g.storageStepCost!).toBeGreaterThan(c1 * 50);
-    const back = Game.fromJSON(JSON.parse(JSON.stringify(g.toJSON())));
-    expect(back.storageCap).toBe(g.storageCap);
-  });
-
-  it('la file de brassins s\'allonge de 25 % de sa base, de plus en plus cher', () => {
-    const g = new Game();
-    g.money = 1e9;
-    const cap = g.planCap;
-    const c0 = g.planExtraCost;
-    expect(g.growPlan().ok).toBe(true);
-    expect(g.planCap).toBe(Math.round(cap * 1.25));
-    expect(g.planExtraCost).toBeGreaterThan(c0 * 1.5);
-    expect(Game.fromJSON(JSON.parse(JSON.stringify(g.toJSON()))).planCap).toBe(g.planCap);
+    expect(g.storageCap).toBeGreaterThan(base);
+    const raw = JSON.parse(JSON.stringify(g.toJSON()));
+    raw.storageStep = 2;
+    raw.planExtra = 1;
+    const back = Game.fromJSON(raw);
+    expect(back.storageCap).toBeGreaterThan(g.storageCap);
+    expect(back.planCap).toBeGreaterThan(g.planCap);
   });
 });

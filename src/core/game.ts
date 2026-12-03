@@ -2,15 +2,15 @@ import { brew, GASTON_RECIPE, DRINKABLE_MIN, REF_LITERS, type Actual, type Level
 import { EventBus } from './events';
 import type { Label } from './label';
 import { PARTY } from './market';
-import { AD_EXTEND, AD_REF, adById, adCost, ADS, BAR, BAR_BASE_SHARE, BAR_MIN_QUALITY, GLASS_L, glassPrice, kegGlasses, kegLiters, kegSpace, PARTY_COST, BARMAN, barEventById, SHOP_ITEMS, variety, type AdDef, type AdId, type BarEventId, type ShopItemId } from './market';
-import { orderGems, wholesaleFactor, wholesaleValue, WHOLESALE, CLIENT_TYPES, COMPUTERS, drawOrder, FIRST_ORDER_S, fits, openTypes, ORDER_GAP_MAX_S, ORDER_GAP_MIN_S, PRESTIGE_QUALITY, STARTER_ORDERS, wholesalePrice, type Order } from './orders';
+import { AD_REF, BAR, BAR_BASE_SHARE, BAR_MIN_QUALITY, GLASS_L, glassPrice, kegGlasses, kegLiters, kegSpace, PARTY_COST, barEventById, SHOP_ITEMS, variety, type BarEventId, type ShopItemId } from './market';
+import { orderGems, wholesaleRateAt, CLIENT_TYPES, COMPUTERS, drawOrder, FIRST_ORDER_S, fits, openTypes, ORDER_GAP_MAX_S, ORDER_GAP_MIN_S, PRESTIGE_QUALITY, STARTER_ORDERS, wholesalePrice, type Order } from './orders';
 import { Rng } from './rng';
 import { executeStep } from './brewing/execution';
 import { MISSIONS, type MissionDef, type MissionProgress } from './missions';
 import { BREWERY_NAMES, CAPACITY, levelNumber, levelSpeed, MAX_LEVEL, nextLevelCost, precisionLevel, STATION_ORDER, stationDuration, STEPS_PER_TIER, upgradeCost, type StationId, type StationState } from './stations';
-import { CRATE, MAX_RANGE, slotCost, STORAGE, storageCrates, storageStepCost } from './warehouse';
+import { CRATE, MAX_RANGE, slotCost, STORAGE, storageCrates } from './warehouse';
 import { APPRENTICE_CHECK_S, APPRENTICE_COST, BOOST_MAX_AHEAD, boostById, GEMS, sameEffect, BARMAN_GEMS, COURIER_GEMS, COURIER_ROUND_S, FURNITURE, STAFF_CONTRACT, STAFF_SLOTS, unlockById, isLockable, YEAST_STAGES, DECOR_ORDER, gemPackById, gemPackByProduct, type GemPackId, type DecorId, type BoostChannel, type BoostId, type FurnitureId, type StaffId, type UnlockKind } from './shop';
-import { type PopParts, brandPopularity, litersForSales, nextSalesStep, popParts, popScore, SALES_SLOT_S, SALES_SLOTS, stars, TREND_COUNT, TREND_MAX_S, TREND_MIN_S, TRENDS, trendFactor, trendsOf, type Trend } from './trends';
+import { type PopParts, brandPopularity, litersForSales, nextSalesStep, popParts, popScore, SALES_SLOT_S, SALES_SLOTS, stars } from './trends';
 import { pointsAsStars, QUALIFY_METAL, type ContestTier, CONTEST_BOTTLES, CONTEST_FIRST_S, CONTEST_GAP_MAX_S, CONTEST_GAP_MIN_S, CONTEST_TIERS, contestFee, drawContest, inCategory, juryScore, medalBonus, openTiers, placeOf, type Contest, type ContestResult, type Medal } from './contests';
 import { PARTNER_COOLDOWN_S, PARTNER_DAYS, PARTNER_ROUND_S, PARTNER_SLOTS, PARTNERS, partnerById, type PartnerDef, type PartnerId, type Partnership } from './partners';
 import { FEATURES, type FeatureId } from './features';
@@ -233,9 +233,9 @@ export class Game {
   rangeSlots = 1;
   /** Niveau du stockage (1 à STORAGE.length). */
   storageLevel = 1;
-  /** Agrandissements du palier de stockage en cours (0 à 4, sans fin au dernier palier). */
+  /** Agrandissements de +15 % achetés avant leur retrait (les anciennes parties gardent la place gagnée jusqu'au palier suivant). */
   storageStep = 0;
-  /** Places en plus achetées dans la file de brassins. */
+  /** Extensions de la file achetées avant leur retrait (les anciennes parties les gardent). */
   planExtra = 0;
   /** Niveau du bar (1 à BAR.length). */
   barLevel = 1;
@@ -243,8 +243,6 @@ export class Game {
   taps: Tap[] = [{ beerId: null, glasses: 0, capacity: 0 }];
   /** Clientèle accumulée du bar (verres). */
   barDemand = 0;
-  /** Tendances du moment. */
-  trends: Trend[] = [];
   /** Cuves de fermentation et de garde (plusieurs brassins en parallèle). */
   tanks: Partial<Record<StationId, number>> = {};
   /** Fin de l'événement en cours (s de jeu). */
@@ -255,16 +253,8 @@ export class Game {
   eventId: BarEventId = 'party';
   /** Objets achetés au magasin (télé, cible…). */
   owned: ShopItemId[] = [];
-  /** Fin du contrat du barman en renfort (s de jeu). */
-  barmanUntil = 0;
   /** Message qui défile sur le panneau lumineux du comptoir (personnalisable). */
   barMessage = BAR_MESSAGE;
-  /** Fin de la campagne de pub en cours. */
-  adUntil = 0;
-  /** La campagne de pub en cours (ou la dernière). */
-  adId: AdId = 'paper';
-  /** La pub télé fait venir une commande de prestige : la prochaine lettre en sera une. */
-  adPrestige = false;
   /** Boosts en cours, un par canal (brasserie, levure, bar, grossiste). */
   /** Boost en cours par poste : son nom, sa fin, et son début (from, pour le cadran qui se vide ; repart d'un achat sur un poste libre). */
   boosts: Partial<Record<BoostChannel, { id: BoostId; until: number; from?: number }>> = {};
@@ -272,7 +262,7 @@ export class Game {
   purchases: string[] = [];
   /** Packs « une seule fois » déjà achetés. */
   packsBought: GemPackId[] = [];
-  /** Fin des contrats du livreur et de l'apprenti (le barman a le sien : barmanUntil). */
+  /** Fin des contrats du livreur et de l'apprenti. */
   staffUntil: { courier: number; apprentice: number } = { courier: 0, apprentice: 0 };
   /** Mobilier du bar, dans l'ordre d'achat. */
   furniture: FurnitureId[] = [];
@@ -299,15 +289,11 @@ export class Game {
   computerLevel = 1;
   /** Litres repris par le grossiste. */
   wholesaleLiters = 0;
-  /** Le grossiste reprend automatiquement de quoi débloquer la production quand le stockage est plein (dans la limite du quota). */
+  /** Le grossiste reprend automatiquement de quoi débloquer la production quand le stockage est plein (toujours actif en jeu ; les tests peuvent le couper). */
   autoWholesale = true;
   private wholesaleClock = 0;
-  /** Heure réelle (ms depuis 1970) : le quota du grossiste se recharge à minuit, heure locale. */
+  /** Heure réelle (ms depuis 1970) : le décompte des pubs récompensées repart à minuit, heure locale. */
   wall = 0;
-  /** Jour (local) du dernier rechargement du quota. */
-  quotaDay = 0;
-  /** Litres repris par le grossiste aujourd'hui, toutes bières confondues (son prix baisse au fil de la journée). */
-  wsToday = 0;
   /** Pubs récompensées regardées aujourd'hui, par usage ; `day` est le jour local du décompte. */
   adViews: { day: number; double: number; prospect: number } = { day: 0, double: 0, prospect: 0 };
   /** Heure réelle (ms) de la dernière proposition de doublement. */
@@ -679,27 +665,10 @@ export class Game {
     return this.batches.length === 0 && this.planned === 0;
   }
 
-  /** Brassins qu'on peut programmer d'avance : la file s'allonge avec le niveau de la brasserie. */
+  /** Brassins qu'on peut programmer d'avance : la file s'allonge avec le niveau de la brasserie (les anciennes extensions comptent encore). */
   get planCap(): number {
     const base = PLAN_CAP[this.breweryLevel - 1] ?? PLAN_CAP[PLAN_CAP.length - 1]!;
     return Math.round(base * (1 + PLAN_EXTRA.gain * this.planExtra));
-  }
-
-  /** Prix de la prochaine extension de la file : selon le niveau de la brasserie, ×1,6 à chaque extension. */
-  get planExtraCost(): number {
-    const base = PLAN_EXTRA.cost[this.breweryLevel - 1] ?? PLAN_EXTRA.cost[PLAN_EXTRA.cost.length - 1]!;
-    const v = base * Math.pow(PLAN_EXTRA.growth, this.planExtra);
-    const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1));
-    return Math.round(v / p) * p;
-  }
-
-  /** Allonge la file de brassins (+25 % de la file de base). */
-  growPlan(): CommandResult {
-    const cost = this.planExtraCost;
-    if (this.money < cost) return { ok: false, reason: tl('Pas assez d\'argent') };
-    this.money -= cost;
-    this.planExtra++;
-    return { ok: true };
   }
 
   get planRoom(): number {
@@ -827,21 +796,6 @@ export class Game {
     return { ok: true };
   }
 
-  /** Prix du prochain agrandissement intermédiaire du stockage (null : il faut passer au palier suivant). */
-  get storageStepCost(): number | null {
-    return storageStepCost(this.storageLevel, this.storageStep);
-  }
-
-  /** Agrandit le stockage de 15 % (4 fois par palier, sans fin au dernier). */
-  growStorage(): CommandResult {
-    const cost = this.storageStepCost;
-    if (cost == null) return { ok: false, reason: tl('Passe au stockage suivant') };
-    if (this.money < cost) return { ok: false, reason: tl('Pas assez d\'argent') };
-    this.money -= cost;
-    this.storageStep++;
-    return { ok: true };
-  }
-
   /** Essai à l'embouteillage, pas encore validé : il ne remplit qu'une bouteille. */
   private awaitingTaste(b: Batch): boolean {
     return b.beerId == null && b.stage === STATION_ORDER.length - 1 && !!b.tasting && (b.bottles ?? 0) > 1;
@@ -948,16 +902,16 @@ export class Game {
     return brandPopularity(this.beers.map((b) => b.pop));
   }
 
-  /** Popularité de la marque sans la campagne de pub en cours (paliers des partenariats). */
+  /** Popularité de la marque recalculée sur l'instant (paliers des partenariats). */
   get brandBase(): number {
-    return brandPopularity(this.beers.map((b) => popParts(b.tasting, this.trends, this.weekLiters(b), 0, this.partnerVisibility(b) / 20).total / 5));
+    return brandPopularity(this.beers.map((b) => popParts(b.tasting, this.weekLiters(b), this.partnerVisibility(b) / 20).total / 5));
   }
 
   /** Clients par minute : 1 toutes les 10 minutes au début, plus avec la popularité, le niveau du bar et la variété. */
   get barRate(): number {
     const beers = new Set(this.flowing.map((t) => t.beerId)).size;
     return this.bar.rate * (BAR_BASE_SHARE + (1 - BAR_BASE_SHARE) * this.brand) * variety(Math.max(1, beers)) * (this.partying ? this.barEvent.mult : 1)
-      * this.boostMult('bar') * this.furnitureMult('clients') * (this.ad?.bar ?? 1);
+      * this.boostMult('bar') * this.furnitureMult('clients');
   }
 
   /** Places du bar, banquettes comprises. */
@@ -1041,19 +995,9 @@ export class Game {
     return PARTY_COST[this.barLevel - 1] ?? PARTY_COST[0];
   }
 
-  /** Le barman est sous contrat : il rebranche les fûts vides avec ceux du stockage. Sans lui, on les branche soi-même. */
-  get barmanOn(): boolean {
-    return this.time < this.barmanUntil;
-  }
-
-  /** Prix du barman pour 8 h, en diamants. */
-  get barmanCost(): number {
-    return BARMAN_GEMS;
-  }
-
-  /** Embauche (ou prolonge) le barman pour 8 h, jusqu'à 24 h d'avance. */
-  hireBarman(): CommandResult {
-    return this.hire('barman');
+  /** Après la visite guidée, un fût vide se rebranche tout seul avec un fût plein du stockage (même pendant l'absence). */
+  get autoTaps(): boolean {
+    return this.tips >= TUTO_DONE;
   }
 
   // ------------------------------------------------------------------ personnel
@@ -1065,7 +1009,7 @@ export class Game {
 
   /** Fin du contrat d'un employé (s de jeu). */
   staffEnd(id: StaffId): number {
-    return id === 'barman' ? this.barmanUntil : this.staffUntil[id];
+    return this.staffUntil[id];
   }
 
   staffOn(id: StaffId): boolean {
@@ -1074,12 +1018,11 @@ export class Game {
 
   /** Postes occupés. */
   get staffBusy(): number {
-    return (['barman', 'courier', 'apprentice'] as const).filter((id) => this.staffOn(id)).length;
+    return (['courier', 'apprentice'] as const).filter((id) => this.staffOn(id)).length;
   }
 
-  /** Prix d'un contrat : en diamants pour le barman et le livreur, en euros pour l'apprenti. */
+  /** Prix d'un contrat : en diamants pour le livreur, en euros pour l'apprenti. */
   staffCost(id: StaffId): number {
-    if (id === 'barman') return this.barmanCost;
     if (id === 'courier') return COURIER_GEMS;
     const table = APPRENTICE_COST;
     return table[this.breweryLevel - 1] ?? table[0];
@@ -1091,17 +1034,14 @@ export class Game {
     const from = Math.max(this.time, this.staffEnd(id));
     if (from + STAFF_CONTRACT.duration - this.time > STAFF_CONTRACT.maxAhead) return { ok: false, reason: tl('Contrat déjà assez long') };
     const cost = this.staffCost(id);
-    if (id === 'courier' || id === 'barman') {
+    if (id === 'courier') {
       if (this.gems < cost) return { ok: false, reason: tl('Pas assez de diamants') };
       this.gems -= cost;
     } else {
       if (this.money < cost) return { ok: false, reason: tl('Pas assez d\'argent') };
       this.money -= cost;
     }
-    if (id === 'barman') {
-      this.barmanUntil = from + BARMAN.duration;
-      this.refillTaps();
-    } else this.staffUntil[id] = from + STAFF_CONTRACT.duration;
+    this.staffUntil[id] = from + STAFF_CONTRACT.duration;
     return { ok: true };
   }
 
@@ -1304,62 +1244,6 @@ export class Game {
     });
   }
 
-  /** Prix d'une campagne, selon le niveau de la brasserie. */
-  adCost(id: AdId): number {
-    return adCost(adById(id)!, this.breweryLevel);
-  }
-
-  /** La campagne est-elle débloquée (chaque niveau de l'ordinateur en ouvre une) ? */
-  adUnlocked(id: AdId): boolean {
-    return this.computerLevel >= (adById(id)?.computer ?? Infinity);
-  }
-
-  get advertising(): boolean {
-    return this.time < this.adUntil;
-  }
-
-  /** La campagne en cours. */
-  get ad(): AdDef | null {
-    return this.advertising ? adById(this.adId) ?? null : null;
-  }
-
-  /** La meilleure campagne débloquée. */
-  get bestAd(): AdDef {
-    return [...ADS].reverse().find((a) => this.adUnlocked(a.id)) ?? ADS[0]!;
-  }
-
-  /**
-   * Lance une campagne (une seule à la fois) : toute la gamme gagne en popularité, des lettres arrivent tout de suite
-   * selon la campagne, puis plus souvent jusqu'à la fin, et mieux payées pour les plus grosses.
-   */
-  advertise(id: AdId = 'flyers'): CommandResult {
-    const ad = adById(id);
-    if (!ad) return { ok: false, reason: tl('Campagne inconnue') };
-    if (!this.adUnlocked(id)) return { ok: false, reason: tl('Il faut d\'abord : {0}', COMPUTERS[ad.computer - 1]?.name) };
-    if (this.advertising) return { ok: false, reason: tl('Une campagne est déjà en cours') };
-    const cost = this.adCost(id);
-    if (this.money < cost) return { ok: false, reason: tl('Pas assez d\'argent') };
-    this.money -= cost;
-    this.adId = id;
-    this.adUntil = this.time + ad.duration;
-    this.adPrestige = ad.prestige;
-    this.syncSlots();
-    // des lettres tout de suite : les emplacements libres les plus proches (au moins un, dans la minute)
-    const order = this.orderWaits.map((w, i) => [w, i] as const).sort((a, b) => a[0] - b[0]);
-    order.slice(0, Math.max(1, Math.min(ad.letters, order.length))).forEach(([w, i]) => (this.orderWaits[i] = Math.min(w, ad.letters ? 1 : 60)));
-    return { ok: true };
-  }
-
-  /** Prolonge la campagne en cours de quelques heures, en diamants (jusqu'à 24 h d'avance). */
-  extendAd(): CommandResult {
-    if (!this.advertising) return { ok: false, reason: tl('Aucune campagne en cours') };
-    if (this.adUntil - this.time + AD_EXTEND.hours * 3600 > AD_EXTEND.maxAhead) return { ok: false, reason: tl('Pas plus de 24 h d\'avance') };
-    if (this.gems < AD_EXTEND.gems) return { ok: false, reason: tl('Pas assez de diamants') };
-    this.gems -= AD_EXTEND.gems;
-    this.adUntil += AD_EXTEND.hours * 3600;
-    return { ok: true };
-  }
-
   /** Le bar a quelque chose à servir. */
   get barServing(): boolean {
     return this.flowing.length > 0;
@@ -1376,10 +1260,10 @@ export class Game {
     return b.week.reduce((a, x) => a + x, 0);
   }
 
-  /** D'où vient la popularité d'une bière : qualité, tendances, ventes sur 7 jours, et la pub en cours. */
+  /** D'où vient la popularité d'une bière : qualité et ventes sur 7 jours (plus la visibilité d'un partenariat). */
   popBreakdown(b: Beer): PopBreakdown {
     const liters = this.weekLiters(b);
-    return { ...popParts(b.tasting, this.trends, liters, this.ad?.stars ?? 0, this.partnerVisibility(b) / 20), next: nextSalesStep(liters) };
+    return { ...popParts(b.tasting, liters, this.partnerVisibility(b) / 20), next: nextSalesStep(liters) };
   }
 
   /** Compte une vente pour la popularité ; `weight` > 1 quand elle fait davantage parler (événement du bar, prestige). */
@@ -1399,10 +1283,9 @@ export class Game {
     }
   }
 
-  /** La popularité suit la qualité, les tendances, les ventes de la semaine et la pub en cours. */
+  /** La popularité suit la qualité et les ventes de la semaine. */
   private updatePop(): void {
-    const ad = this.ad?.stars ?? 0;
-    for (const b of this.beers) b.pop = popParts(b.tasting, this.trends, this.weekLiters(b), ad, this.partnerVisibility(b) / 20).total / 5;
+    for (const b of this.beers) b.pop = popParts(b.tasting, this.weekLiters(b), this.partnerVisibility(b) / 20).total / 5;
   }
 
   /** Bonus de notoriété d'une bière médaillée (prix et ventes), de 0 à 0,5. */
@@ -1519,7 +1402,7 @@ export class Game {
   partnerChecks(p: PartnerDef): ContestCheck[] {
     const out: ContestCheck[] = [
       { ok: this.breweryLevel >= p.level, text: tl('Brasserie : {0}', BREWERY_NAMES[p.level - 1]) },
-      { ok: popScore(this.brandBase) >= p.brand, text: tl('Marque à {0} / 100 au moins (sans la pub)', p.brand) },
+      { ok: popScore(this.brandBase) >= p.brand, text: tl('Marque à {0} / 100 au moins', p.brand) },
     ];
     if (p.medal) out.push({ ok: this.beers.some((b) => b.medals?.some((m) => m.tier === 2)), text: tl('Une médaille au concours international') });
     return out;
@@ -1758,9 +1641,7 @@ export class Game {
   }
 
   /** Les tendances que suit une bière. */
-  trendsOf(b: Beer) {
-    return trendsOf(b.tasting, this.trends);
-  }
+  
 
   upgradeBar(): CommandResult {
     const next = BAR[this.barLevel];
@@ -1885,22 +1766,14 @@ export class Game {
     return this.orders.filter((o) => this.quote(o, this.autoPick(o)).ok);
   }
 
-  /** Litres que le grossiste reprend à plein prix chaque jour (selon le niveau de la brasserie). */
-  get wholesaleFull(): number {
-    return WHOLESALE.full[this.breweryLevel - 1] ?? WHOLESALE.full[WHOLESALE.full.length - 1]!;
-  }
-
-  /** Prix actuel du grossiste, en part du plein prix (1 tant qu'il n'en a pas trop ; le boost « prix fort » le garde à 1). */
+  /** Prix du grossiste, en part du plein prix (fixe, selon le niveau de la brasserie). */
   get wholesaleRate(): number {
-    if (this.boostOf('wholesale')?.id === 'openGate') return 1;
-    return wholesaleFactor(this.wsToday, this.wholesaleFull);
+    return wholesaleRateAt(this.breweryLevel);
   }
 
-  /** Ce que rapporteraient `liters` litres de cette bière chez le grossiste, maintenant (le prix baisse en cours de vente). */
+  /** Ce que rapporteraient `liters` litres de cette bière chez le grossiste. */
   wholesaleQuote(beer: Beer, liters: number): number {
-    const perL = (wholesalePrice(beer.tasting) / BOTTLE_L) * this.boostMult('wholesale') * (1 + this.medalBonus(beer));
-    const share = this.boostOf('wholesale')?.id === 'openGate' ? liters : wholesaleValue(this.wsToday, this.wsToday + liters, this.wholesaleFull);
-    return perL * share;
+    return (wholesalePrice(beer.tasting) / BOTTLE_L) * this.wholesaleRate * (1 + this.medalBonus(beer)) * liters;
   }
 
   /** Bouteilles ou fûts que le grossiste peut reprendre : tout ce qui se boit. */
@@ -1910,8 +1783,8 @@ export class Game {
   }
 
   /**
-   * Le grossiste reprend bouteilles et fûts à tout moment, sans limite, mais de moins en moins cher au fil de la
-   * journée. Il ne fait pas connaître les bières : ses ventes ne comptent pas pour la popularité.
+   * Le grossiste reprend bouteilles et fûts, sans limite, à prix fixe. Il ne fait pas connaître les bières :
+   * ses ventes ne comptent pas pour la popularité.
    */
   sellWholesale(beerId: number, n: number, format: Format = 'bottle'): CommandResult & { amount?: number; sold?: number } {
     const beer = this.beer(beerId);
@@ -1927,7 +1800,6 @@ export class Game {
       liters = beer.kegs.splice(0, n).reduce((s, g) => s + g * GLASS_L, 0);
     }
     const amount = this.wholesaleQuote(beer, liters);
-    this.wsToday += liters;
     beer.sold += n;
     beer.liters += liters;
     beer.revenue += amount;
@@ -1940,14 +1812,6 @@ export class Game {
     this.money += amount;
     this.events.emit({ type: 'sale', amount });
     return { ok: true, amount, sold: n };
-  }
-
-  /** Le grossiste se remet à plein prix au premier passage après minuit. */
-  private refillQuota(): void {
-    const day = localDay(this.wall);
-    if (day === this.quotaDay) return;
-    this.quotaDay = day;
-    this.wsToday = 0;
   }
 
   /**
@@ -2028,7 +1892,6 @@ export class Game {
   step(dt = TICK_DT): void {
     this.time += dt;
     this.wall += dt * 1000;
-    this.refillQuota();
     // De l'aval vers l'amont : un appareil se libère avant que le lot précédent n'y entre.
     const sorted = [...this.batches].sort((a, b) => b.stage - a.stage);
     for (const b of sorted) this.advance(b, dt);
@@ -2055,7 +1918,6 @@ export class Game {
       this.wholesaleClock = 0;
       this.sellWhenFull();
     }
-    this.tickTrends();
     this.tickContests();
     this.tickPartner(dt);
     this.tickFeatures(dt);
@@ -2200,23 +2062,23 @@ export class Game {
    * qui coulent, attiré par les plus populaires et celles dans la tendance. Chaque verre fait connaître la bière.
    */
   private sellBar(dt: number): void {
-    if (this.partying || this.barmanOn) this.refillTaps();
+    if (this.partying || this.autoTaps) this.refillTaps();
     if (!this.barServing) return;
     this.barDemand = Math.min(this.partying ? 200 : 2, this.barDemand + (this.barRate / 60) * dt);
     let earned = 0;
     while (this.barDemand >= 1) {
-      if ((this.partying || this.barmanOn) && this.taps.some((t) => t.glasses <= 0)) this.refillTaps();
+      if ((this.partying || this.autoTaps) && this.taps.some((t) => t.glasses <= 0)) this.refillTaps();
       const flowing = this.flowing;
       if (!flowing.length) break;
       const weight = (t: Tap) => {
         const b = this.beer(t.beerId)!;
-        return (0.2 + b.pop) * trendFactor(b.tasting, this.trends) * (1 + this.medalBonus(b));
+        return (0.2 + b.pop) * (1 + this.medalBonus(b));
       };
       let pick = this.rng.next() * flowing.reduce((s, t) => s + weight(t), 0);
       let tap = flowing[0]!;
       for (const t of flowing) if ((pick -= weight(t)) <= 0) { tap = t; break; }
       const beer = this.beer(tap.beerId)!;
-      const price = glassPrice(this.barLevel, beer.tasting, this.trendsOf(beer).length) * (this.partying ? this.barEvent.priceMult : 1) * this.barPriceMult * (1 + this.medalBonus(beer));
+      const price = glassPrice(this.barLevel, beer.tasting) * (this.partying ? this.barEvent.priceMult : 1) * this.barPriceMult * (1 + this.medalBonus(beer));
       tap.glasses--;
       beer.sold++;
       beer.liters += GLASS_L;
@@ -2262,21 +2124,6 @@ export class Game {
   /** Recettes de la dernière heure de jeu. */
   get revenueLastHour(): number {
     return this.salesMinutes().reduce((s, x) => s + x.bar + x.orders + x.wholesale, 0);
-  }
-
-  /** Les tendances passent ; de nouvelles les remplacent (jamais deux fois la même en même temps). */
-  private tickTrends(): void {
-    if (this.trends.length >= TREND_COUNT && this.trends.every((t) => t.until > this.time)) return;
-    const first = this.trends.length === 0;
-    this.trends = this.trends.filter((t) => t.until > this.time);
-    while (this.trends.length < TREND_COUNT) {
-      const pool = TRENDS.filter((d) => !this.trends.some((t) => t.id === d.id));
-      const d = pool[Math.floor(this.rng.next() * pool.length)]!;
-      const life = TREND_MIN_S + (TREND_MAX_S - TREND_MIN_S) * this.rng.next();
-      // au tout début, les tendances sont décalées pour ne pas changer toutes en même temps
-      this.trends.push({ id: d.id, until: this.time + (first ? life * (0.35 + 0.65 * (this.trends.length / TREND_COUNT)) : life) });
-      if (!first) this.events.emit({ type: 'trend', id: d.id });
-    }
   }
 
   /**
@@ -2350,8 +2197,7 @@ export class Game {
 
   /** Temps réel restant (s de jeu) avant la lettre de chaque emplacement libre, du plus proche au plus lointain. */
   get slotWaits(): number[] {
-    const speed = this.ad?.orderBoost ?? 1;
-    return [...this.orderWaits].sort((a, b) => a - b).map((w) => Math.max(0, w / speed));
+    return [...this.orderWaits].sort((a, b) => a - b).map((w) => Math.max(0, w));
   }
 
   /**
@@ -2369,20 +2215,14 @@ export class Game {
       this.orders = this.orders.filter((o) => o.expires > this.time);
     }
     this.syncSlots();
-    const step = dt * (this.ad?.orderBoost ?? 1);
-    for (let i = 0; i < this.orderWaits.length; i++) this.orderWaits[i]! -= step;
+    for (let i = 0; i < this.orderWaits.length; i++) this.orderWaits[i]! -= dt;
     while (this.orderWaits.some((w) => w <= 0)) {
       this.orderWaits.splice(this.orderWaits.findIndex((w) => w <= 0), 1);
       const o = drawOrder(this.nextId++, {
         rng: this.rng, time: this.time, breweryLevel: this.breweryLevel, brand: this.brand, beers: this.beers.length,
-        storageCap: this.storageCap, kegLiters: kegLiters(this.batchLiters), trends: this.trends,
+        storageCap: this.storageCap, kegLiters: kegLiters(this.batchLiters),
         starter: this.ordersDone + this.orders.length < STARTER_ORDERS,
-        kind: this.adPrestige && this.advertising && this.beers.some((b) => b.tasting.quality >= PRESTIGE_QUALITY) ? 'prestige' : undefined,
       });
-      if (o.kind === 'prestige') this.adPrestige = false;
-      // une commande reçue pendant une grosse campagne est mieux payée
-      const ad = this.ad;
-      if (ad && ad.pay !== 1) o.reward = Math.round(o.reward * ad.pay);
       this.orders.push(o);
       this.events.emit({ type: 'order', client: o.client });
     }
@@ -2403,8 +2243,8 @@ export class Game {
     return {
       version: 7, time: this.time, money: this.money, gems: this.gems, rng: this.rng.state, stations: this.stations, recipe: this.recipe,
       selectedBeer: this.selectedBeer, batches: this.batches, trial: this.trial, beers: this.beers,
-      queued: this.queued, rangeSlots: this.rangeSlots, storageLevel: this.storageLevel, storageStep: this.storageStep, planExtra: this.planExtra, barLevel: this.barLevel, taps: this.taps, barDemand: this.barDemand, trends: this.trends, plan: this.plan, format: this.format,
-      barSold: this.barSold, barRevenue: this.barRevenue, orders: this.orders, expiredAt: this.expiredAt, orderWaits: this.orderWaits, tanks: this.tanks, partyUntil: this.partyUntil, eventReadyAt: this.eventReadyAt, eventId: this.eventId, owned: this.owned, barmanUntil: this.barmanUntil, barMessage: this.barMessage, adUntil: this.adUntil, adId: this.adId, adPrestige: this.adPrestige, boosts: this.boosts, purchases: this.purchases, packsBought: this.packsBought, staffUntil: this.staffUntil, furniture: this.furniture, unlocked: this.unlocked, lastPlan: this.lastPlan, ordersDone: this.ordersDone, computerLevel: this.computerLevel, wholesaleLiters: this.wholesaleLiters, autoWholesale: this.autoWholesale, wall: this.wall, quotaDay: this.quotaDay, wsToday: this.wsToday, adViews: this.adViews, doubleOfferAt: this.doubleOfferAt, totalSold: this.totalSold, totalLiters: this.totalLiters, totalRevenue: this.totalRevenue, ordersRevenue: this.ordersRevenue, wholesaleRevenue: this.wholesaleRevenue, salesHistory: this.salesHistory, batchesDone: this.batchesDone,
+      queued: this.queued, rangeSlots: this.rangeSlots, storageLevel: this.storageLevel, storageStep: this.storageStep, planExtra: this.planExtra, barLevel: this.barLevel, taps: this.taps, barDemand: this.barDemand, plan: this.plan, format: this.format,
+      barSold: this.barSold, barRevenue: this.barRevenue, orders: this.orders, expiredAt: this.expiredAt, orderWaits: this.orderWaits, tanks: this.tanks, partyUntil: this.partyUntil, eventReadyAt: this.eventReadyAt, eventId: this.eventId, owned: this.owned, barMessage: this.barMessage, boosts: this.boosts, purchases: this.purchases, packsBought: this.packsBought, staffUntil: this.staffUntil, furniture: this.furniture, unlocked: this.unlocked, lastPlan: this.lastPlan, ordersDone: this.ordersDone, computerLevel: this.computerLevel, wholesaleLiters: this.wholesaleLiters, autoWholesale: this.autoWholesale, wall: this.wall, adViews: this.adViews, doubleOfferAt: this.doubleOfferAt, totalSold: this.totalSold, totalLiters: this.totalLiters, totalRevenue: this.totalRevenue, ordersRevenue: this.ordersRevenue, wholesaleRevenue: this.wholesaleRevenue, salesHistory: this.salesHistory, batchesDone: this.batchesDone,
       nextId: this.nextId, tips: this.tips, giftTaken: this.giftTaken, welcomeGems: this.welcomeGems, lessonsDone: this.lessonsDone, lesson: this.lesson, tour: true, offline: this.offline, announced: [...this.announced],
       contests: this.contests, contestNexts: this.contestNexts, contestResults: this.contestResults, salesSlot: this.salesSlot, features: this.features, featuresSeen: this.featuresSeen, missionIndex: this.missionIndex, partners: this.partners, partnersDone: this.partnersDone,
     };
@@ -2443,7 +2283,6 @@ export class Game {
     }
     g.taps ??= [];
     while (g.taps.length < g.barTaps) g.taps.push({ beerId: null, glasses: 0, capacity: 0 });
-    g.trends ??= [];
     g.plan ??= [];
     // avant les groupes, chaque brassin programmé était une ligne
     for (const p of g.plan) p.count ??= 1;
@@ -2466,9 +2305,10 @@ export class Game {
       b.liters ??= b.sold * BOTTLE_L;
       delete (b as { wsToday?: unknown }).wsToday; // le quota par bière a laissé place au prix dégressif
     }
-    g.wsToday ??= 0;
     g.wall ??= 0;
-    g.quotaDay ??= localDay(g.wall);
+    // le grossiste a un prix fixe : plus de quota du jour
+    delete (g as unknown as { wsToday?: unknown }).wsToday;
+    delete (g as unknown as { quotaDay?: unknown }).quotaDay;
     g.adViews ??= { day: 0, double: 0, prospect: 0 };
     // l'ancien tuto s'arrêtait à 4 : une partie qui l'avait fini n'a pas à refaire la nouvelle visite
     if ((g.tips ?? 0) >= 4 && g.tips < TUTO_DONE && !(s as { tour?: boolean }).tour) g.tips = TUTO_DONE;
@@ -2493,23 +2333,30 @@ export class Game {
     g.eventReadyAt ??= {};
     if (oldReady > 0) g.eventReadyAt[g.eventId] ??= oldReady;
     g.owned ??= [];
-    g.barmanUntil ??= 0;
+    // plus de barman : les fûts se rebranchent tout seuls ; un contrat en cours rend ses diamants (3 💎 les 8 h entamées)
+    const barman = (g as unknown as { barmanUntil?: number }).barmanUntil ?? 0;
+    if (barman > g.time) g.gems += BARMAN_GEMS * Math.ceil((barman - g.time) / (8 * 3600));
+    delete (g as unknown as { barmanUntil?: unknown }).barmanUntil;
     g.barMessage ??= BAR_MESSAGE;
     // la fête demande désormais une boule à facettes : qui en a déjà organisé une la garde
     if (oldReady > 0 && !g.owned.includes('disco')) g.owned.push('disco');
-    g.adUntil ??= 0;
-    g.adId ??= 'paper'; // les campagnes d'avant les types de pub ressemblaient à l'annonce dans le journal
-    g.adPrestige ??= false;
+    // plus de tendances ni de campagnes de pub : une campagne en cours est remboursée (en moyenne 8 % d'une journée de revenus)
+    const oldAd = g as unknown as { trends?: unknown; adUntil?: number; adId?: unknown; adPrestige?: unknown };
+    if ((oldAd.adUntil ?? 0) > g.time) g.money += Math.round((AD_REF[g.breweryLevel - 1] ?? AD_REF[0]) * 0.08);
+    delete oldAd.trends;
+    delete oldAd.adUntil;
+    delete oldAd.adId;
+    delete oldAd.adPrestige;
     // les lettres d'avant les pourboires : une commande simple gardait son diamant affiché
     for (const o of g.orders) if (o.tip == null && (o.kind === 'classic' || o.kind === 'keg')) o.tip = true;
     g.boosts ??= {};
     g.purchases ??= [];
     g.packsBought ??= [];
-    // le grossiste sans limite avait son propre poste avant d'être rangé avec le grossiste
-    const gate = (g.boosts as Record<string, { id: BoostId; until: number } | undefined>).quota;
-    if (gate) {
-      if (!g.boosts.wholesale || g.boosts.wholesale.until < g.time) g.boosts.wholesale = gate;
-      delete (g.boosts as Record<string, unknown>).quota;
+    // les boosts du grossiste ont disparu (son prix est fixe) : un boost en cours rend ses diamants
+    for (const k of ['quota', 'wholesale']) {
+      const old = (g.boosts as Record<string, { id: string; until: number } | undefined>)[k];
+      if (old && old.until > g.time) g.gems += old.id === 'openGate' ? 50 : 8;
+      delete (g.boosts as Record<string, unknown>)[k];
     }
     // la monnaie premium s'appelait « capsules » : elles deviennent des diamants, à nombre égal
     const oldCaps = (g as unknown as { caps?: number }).caps;
@@ -2543,6 +2390,9 @@ export class Game {
     delete (g as unknown as { contestNext?: unknown }).contestNext;
     delete (g as unknown as { contestCount?: unknown }).contestCount;
     g.contestResults ??= [];
+    // les applications Tendances et Marketing ont disparu
+    g.features = (g.features ?? []).filter((f) => FEATURES.some((d) => d.id === f));
+    g.featuresSeen = (g.featuresSeen ?? []).filter((f) => FEATURES.some((d) => d.id === f));
     // avant l'ouverture progressive : tout ce qui est déjà accessible est ouvert, sans annonce
     if (!(s as { features?: unknown }).features) {
       g.features = [];
@@ -2553,8 +2403,8 @@ export class Game {
     if ((s as { salesSlot?: number }).salesSlot == null) {
       g.salesSlot = Math.floor(g.time / SALES_SLOT_S);
       for (const b of g.beers) {
-        const parts = popParts(b.tasting, g.trends, 0);
-        const per = litersForSales(b.pop * 5 - parts.quality - parts.trends) / SALES_SLOTS;
+        const parts = popParts(b.tasting, 0);
+        const per = litersForSales(b.pop * 5 - parts.quality) / SALES_SLOTS;
         b.week = new Array(SALES_SLOTS).fill(per);
       }
     }

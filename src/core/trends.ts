@@ -3,9 +3,8 @@ import { clamp01 } from './math';
 import { tl } from '../i18n';
 
 /**
- * Tendances du moment : ce que les buveurs recherchent (un style ou un caractère).
- * Une bière dans la tendance gagne plus vite en popularité et se vend mieux au bar.
- * Elles changent au fil du temps et s'affichent dans l'onglet « Tendances » de l'ordinateur.
+ * Les styles et caractères que recherchent les clients (commandes « style recherché ») et les catégories des concours.
+ * (Les tendances du moment, qui tournaient et donnaient de la popularité, ont disparu pour simplifier le jeu.)
  */
 export interface TrendDef {
   id: string;
@@ -33,41 +32,19 @@ export const TRENDS: readonly TrendDef[] = [
   { id: 'dark', text: tl('Les ambrées et cuivrées reviennent'), short: tl('Ambrée'), test: (t) => t.color !== 'Blonde' },
 ];
 
-export interface Trend {
-  id: string;
-  /** Fin de la tendance (s de jeu). */
-  until: number;
-}
-
-/** Tendances actives en même temps. */
-export const TREND_COUNT = 3;
-/** Durée d'une tendance (s de jeu) : de 8 à 16 h. */
-export const TREND_MIN_S = 8 * 3600;
-export const TREND_MAX_S = 16 * 3600;
-
 export const trendById = (id: string) => TRENDS.find((t) => t.id === id);
-
-/** Tendances que suit une bière. */
-export function trendsOf(t: Tasting, active: readonly Trend[]): TrendDef[] {
-  return active.map((a) => trendById(a.id)).filter((d): d is TrendDef => !!d && d.test(t));
-}
-
-/** Facteur de tendance d'une bière : +30 % par tendance suivie. */
-export const trendFactor = (t: Tasting, active: readonly Trend[]) => 1 + 0.3 * trendsOf(t, active).length;
 
 // ------------------------------------------------------------------ popularité
 
 /**
- * Popularité d'une bière, en étoiles (0 à 5), la somme de trois parts lisibles :
+ * Popularité d'une bière, en étoiles (0 à 5), la somme de deux parts lisibles :
  * - **la qualité** : jusqu'à 2,5 ★ (Correcte ½ ★, Bonne 1¼ ★, Excellente 2 ★, parfaite 2,5 ★) ;
- * - **les tendances** : +½ ★ par tendance suivie ;
- * - **les ventes des 7 derniers jours** (bar, commandes, grossiste, en litres) : jusqu'à 2,5 ★, par paliers
+ * - **les ventes des 7 derniers jours** (bar, commandes, partenaires, en litres) : jusqu'à 2,5 ★, par paliers
  *   (`SALES_STEPS`) calés sur ce que vend une bière à chaque stade de la partie.
- * Une campagne de pub ajoute ses étoiles tant qu'elle dure. Le total ne dépasse pas 5 ★.
+ * La bière officielle d'un partenariat gagne en plus sa visibilité. Le total ne dépasse pas 5 ★.
  */
 export const QUALITY_STARS_MAX = 2.5;
 export const SALES_STARS_MAX = 2.5;
-export const TREND_STARS = 0.5;
 
 /** Étoiles de la qualité : rien sous 0,5 (Médiocre), 2,5 ★ pour une bière parfaite. */
 export const qualityStars = (quality: number) => clamp01((quality - 0.5) / 0.5) * QUALITY_STARS_MAX;
@@ -119,26 +96,19 @@ export const SALES_SLOTS = 28;
 
 export interface PopParts {
   quality: number;
-  trends: number;
-  /** Tendances suivies. */
-  trendCount: number;
   sales: number;
   /** Litres vendus sur 7 jours. */
   liters: number;
-  /** Bonus de la campagne de pub en cours. */
-  ad: number;
   /** Visibilité de la bière officielle d'un partenariat. */
   partner: number;
   /** Total, plafonné à 5 ★. */
   total: number;
 }
 
-export function popParts(t: Tasting, active: readonly Trend[], liters: number, ad = 0, partner = 0): PopParts {
+export function popParts(t: Tasting, liters: number, partner = 0): PopParts {
   const quality = qualityStars(t.quality);
-  const trendCount = trendsOf(t, active).length;
-  const trends = trendCount * TREND_STARS;
   const sales = salesStars(liters);
-  return { quality, trends, trendCount, sales, liters, ad, partner, total: Math.min(5, quality + trends + sales + ad + partner) };
+  return { quality, sales, liters, partner, total: Math.min(5, quality + sales + partner) };
 }
 
 /**

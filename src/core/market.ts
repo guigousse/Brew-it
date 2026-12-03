@@ -60,8 +60,8 @@ export const VARIETY = 0.25;
 export const variety = (beers: number) => (beers <= 0 ? 0 : 1 + VARIETY * (beers - 1));
 
 /** Prix d'un verre servi au bar (la tendance le rend plus cher : +15 % par tendance suivie). */
-export function glassPrice(level: number, t: Tasting, trends = 0): number {
-  return GLASS_PRICE * qualityFactor(t) * (BAR[level - 1]?.priceMult ?? 1) * (1 + 0.15 * trends);
+export function glassPrice(level: number, t: Tasting): number {
+  return GLASS_PRICE * qualityFactor(t) * (BAR[level - 1]?.priceMult ?? 1);
 }
 
 // ------------------------------------------------------------------ fêtes, publicité
@@ -74,11 +74,6 @@ export const PARTY = { mult: 60, duration: 45 * 60, cooldown: 6 * 3600 } as cons
 /** Prix de référence des événements (une soirée foot), selon le niveau du bar. */
 export const PARTY_COST = [80, 450, 2000, 4000, 12000] as const;
 
-/**
- * Barman en renfort : pendant 8 h, il rebranche tout seul les fûts vides avec ceux du stockage (même pendant l'absence).
- * On le réembauche régulièrement ; on peut prolonger d'avance, jusqu'à 24 h. Prix selon le niveau du bar.
- */
-export const BARMAN = { duration: 8 * 3600, maxAhead: 24 * 3600 } as const;
 
 /**
  * Objets à acheter au magasin pour débloquer les événements du bar. Ils font partie de la décoration :
@@ -122,45 +117,5 @@ export const BAR_EVENTS: readonly BarEvent[] = [
 ];
 export const barEventById = (id: string) => BAR_EVENTS.find((e) => e.id === id);
 
-/**
- * Campagnes de pub. Chaque niveau de l'ordinateur en débloque une nouvelle, plus chère mais plus rentable.
- * Une seule campagne à la fois. Pendant la campagne, les lettres arrivent plus vite (orderBoost) et
- * toute la gamme gagne des étoiles de popularité (stars) ; au lancement, des lettres arrivent tout de suite (letters : nombre d'emplacements
- * libres remplis, Infinity = tous). Les commandes reçues pendant la campagne sont mieux payées (pay) ; la télé fait
- * venir une commande de prestige ; la campagne nationale amène aussi du monde au bar (bar).
- */
-export type AdId = 'flyers' | 'paper' | 'radio' | 'tv' | 'national';
-export interface AdDef {
-  id: AdId;
-  name: string;
-  /** Niveau de l'ordinateur qui la débloque. */
-  computer: number;
-  duration: number;
-  orderBoost: number;
-  /** Étoiles de popularité en plus pour toute la gamme, tant que la campagne dure. */
-  stars: number;
-  letters: number;
-  pay: number;
-  prestige: boolean;
-  bar: number;
-  /** Prix : part d'une journée de revenus typique au niveau de la brasserie (AD_REF). */
-  share: number;
-}
-export const ADS: readonly AdDef[] = [
-  { id: 'flyers', name: tl('Affiches au marché'), computer: 1, duration: 3 * 3600, orderBoost: 1.5, stars: 0.5, letters: 0, pay: 1, prestige: false, bar: 1, share: 0.04 },
-  { id: 'paper', name: tl('Annonce dans le journal'), computer: 2, duration: 6 * 3600, orderBoost: 2, stars: 0.5, letters: 1, pay: 1, prestige: false, bar: 1, share: 0.06 },
-  { id: 'radio', name: tl('Spot à la radio'), computer: 3, duration: 6 * 3600, orderBoost: 2, stars: 1, letters: Infinity, pay: 1.1, prestige: false, bar: 1, share: 0.08 },
-  { id: 'tv', name: tl('Pub télé'), computer: 4, duration: 8 * 3600, orderBoost: 2.5, stars: 1, letters: Infinity, pay: 1.2, prestige: true, bar: 1, share: 0.1 },
-  { id: 'national', name: tl('Campagne nationale'), computer: 5, duration: 12 * 3600, orderBoost: 3, stars: 1.5, letters: Infinity, pay: 1.3, prestige: false, bar: 1.5, share: 0.13 },
-];
-export const adById = (id: string) => ADS.find((a) => a.id === id);
-/** Revenu d'une journée typique selon le niveau de la brasserie (mesuré par le joueur simulé) : la base du prix des campagnes. */
+/** Revenu d'une journée typique selon le niveau de la brasserie (mesuré par le joueur simulé) : sert d'échelle aux prix. */
 export const AD_REF = [1500, 12000, 90000, 500000, 1800000] as const;
-/** Prix d'une campagne au niveau de brasserie donné, arrondi à deux chiffres significatifs. */
-export function adCost(ad: AdDef, breweryLevel: number): number {
-  const raw = (AD_REF[breweryLevel - 1] ?? AD_REF[0]) * ad.share;
-  const p = 10 ** Math.max(0, Math.floor(Math.log10(raw)) - 1);
-  return Math.round(raw / p) * p;
-}
-/** Prolonger la campagne en cours : des heures en plus, payées en diamants, jusqu'à 24 h d'avance. */
-export const AD_EXTEND = { hours: 3, gems: 5, maxAhead: 24 * 3600 } as const;

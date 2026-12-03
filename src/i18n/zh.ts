@@ -1170,5 +1170,17 @@ const dict: Record<string, string> = {
   "Ta cible de fléchettes est installée ! Allons au bar.": "飞镖靶装好了！去酒吧吧。",
   "Lance un tournoi ici : beaucoup plus de clients pendant une heure. Prévois des fûts d'avance !": "在这里办一场比赛：一小时内客人大增。提前备好酒桶！",
   "Passer": "跳过",
+  "Marque à {0} / 100 au moins": "品牌至少 {0} / 100",
+  "Envoie seul les commandes prêtes, même pendant ton absence.": "自动发出备好的订单，你不在时也照样送。",
+  "La file est pleine ({0} brassins). Elle s'allonge quand la brasserie grandit.": "排产队列已满（{0} 批）。酿酒厂升级后会变长。",
+  "Gaston : « Une bière parfaite atteint les 100 points : soigne encore la recette. »": "Gaston：「完美的啤酒能到 100 分：继续打磨配方。」",
+  "Un fût vide se rebranche tout seul avec un fût plein du stockage, même pendant ton absence.": "空酒桶会自动换上仓库里的满桶，你不在时也一样。",
+  "Gaston : bienvenue au bureau ! Les commandes et les nouvelles de la brasserie arrivent ici.": "Gaston：欢迎来到办公室！订单和酿酒厂的消息都会发到这里。",
+  "Il lui manque {0} points : vends-en davantage ({1} sur 7 jours donnent {2} / 50).": "还差 {0} 分：多卖一些（7 天卖出 {1} 可得 {2} / 50）。",
+  "Il lui manque {0} points : améliore la qualité.": "还差 {0} 分：提高品质。",
+  "Gaston : « {0} »": "Gaston：「{0}」",
+  "Gaston : « Rien à redire, bravo ! »": "Gaston：「无可挑剔，干得好！」",
+  "Voir le détail ▾": "查看详情 ▾",
+  "Parfait ! Dès qu'un fût sort, il se branche tout seul au bar. Quand il se vide, le suivant prend sa place.": "完美！酒桶一出来就会自动接到酒吧。喝空了，下一桶自动补上。",
 };
 export default dict;

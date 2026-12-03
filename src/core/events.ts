@@ -6,7 +6,6 @@ export type GameEvent =
   | { type: 'clientAvailable'; id: string }
   | { type: 'order'; client: string }
   | { type: 'orderExpired'; client: string }
-  | { type: 'trend'; id: string }
   | { type: 'upgraded'; station: string; level: number }
   | { type: 'breweryLevel'; level: number }
   | { type: 'batchRuined'; beerId: number }

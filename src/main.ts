@@ -3,7 +3,6 @@ import { FixedStepLoop, Game, simulateOffline } from './core/game';
 import { SaveManager } from './core/save';
 import { clientTypeById } from './core/orders';
 import { GEM_PACKS } from './core/shop';
-import { TRENDS } from './core/trends';
 import { onAppLifecycle, tapFeedback } from './platform/lifecycle';
 import { createGemStore, type Purchase } from './platform/purchases';
 import { createStorage } from './platform/storage';
@@ -89,12 +88,6 @@ async function boot() {
       if (muted) return; // rattrapage hors-ligne : pas de rafale de notifications
       const beerName = (id: number | null) => (id == null ? tl('Essai') : game.beers.find((b) => b.id === id)?.name ?? tl('Essai'));
       if (e.type === 'stage') app.scene.onStage(e.stage, performance.now() / 1000);
-      if (e.type === 'trend') {
-        const tr = TRENDS.find((t) => t.id === e.id);
-        sfx.play('newspaper');
-        app.toast(tl('Tendance : {0}', tr?.short), 'info');
-        app.log(tl('Nouvelle tendance : {0}', tr?.text ?? tr?.short), 'info', 'trend');
-      }
       if (e.type === 'batchRuined') {
         sfx.play('break');
         app.toast(tl('Lot de « {0} » raté', beerName(e.beerId)), 'bad');

@@ -2,10 +2,10 @@ import { tl } from '../i18n';
 
 /**
  * Ouverture progressive : les applications de l'ordinateur apparaissent une à une, au fil de la progression, chacune
- * présentée par Gaston en une phrase. Au début, on ne voit que l'essentiel (tableau de bord, messages, commandes) ; le reste arrive
+ * présentée par Gaston en une phrase. Au début, on ne voit que l'essentiel (messages, commandes) ; le reste arrive
  * quand il devient utile. Une application ouverte le reste pour toujours.
  */
-export type FeatureId = 'trends' | 'marketing' | 'contests' | 'partners';
+export type FeatureId = 'contests' | 'partners';
 
 /** Ce que le jeu sait de la partie pour décider (sans dépendre de toute la classe Game). */
 export interface FeatureState {
@@ -25,8 +25,6 @@ export interface FeatureDef {
 }
 
 export const FEATURES: readonly FeatureDef[] = [
-  { id: 'trends', intro: tl('Gaston : « Les Tendances : ce que les gens veulent boire en ce moment. Suis-les, ta bière gagne en popularité. »'), when: (s) => s.breweryLevel >= 2 },
-  { id: 'marketing', intro: tl('Gaston : « Le Marketing : une campagne de pub fait connaître toute ta gamme et fait venir les commandes. »'), when: (s) => s.breweryLevel >= 2 && s.beers >= 2 },
   { id: 'partners', intro: tl('Gaston : « Un club veut ta bière ! Les Partenariats écoulent de gros volumes, bien payés. »'), when: (s) => s.partnerOpen },
   { id: 'contests', intro: tl('Gaston : « Les Concours sont ouverts : une médaille fait vendre ta bière plus cher. »'), when: (s) => s.breweryLevel >= 3 },
 ];

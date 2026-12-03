@@ -34,14 +34,6 @@ describe('visite et leçons de Gaston', () => {
     expect(due(g)).toContain('storage');
   });
 
-  it('brancher un fût vient après la leçon du bar, quand un fût attend', () => {
-    const g = ready();
-    g.beers[0]!.kegs.push(5);
-    expect(due(g)).not.toContain('plug');
-    g.lessonsDone.push('bar');
-    expect(due(g)).toContain('plug');
-  });
-
   it('une ancienne partie, déjà finie, n\'a pas de leçon à rattraper', () => {
     const raw = JSON.parse(JSON.stringify(ready()));
     delete raw.lessonsDone;

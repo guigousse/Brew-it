@@ -1,9 +1,9 @@
 import { DRINKABLE_MIN, verdictOf, type Tasting } from '../core/brewing/model';
 import { STRAINS, type StrainId } from '../core/brewing/strains';
-import { AD_DAILY, PLAN_CAP, PLAN_EXTRA, TUTO_DONE, BAR_MESSAGE, BAR_MESSAGE_MAX, BOTTLE_L, MAX_TANKS, SALE_SOURCES, TANK_STAGES, type Beer, type Format, type Game, type Order, type SaleSource } from '../core/game';
-import { AD_EXTEND, ADS, BAR, BAR_EVENTS, BARMAN, GLASS_L, kegGlasses, kegLiters, PARTY, SHOP_ITEMS, type AdDef, type AdId, type BarEventId, type ShopItemId } from '../core/market';
+import { AD_DAILY, TUTO_DONE, BAR_MESSAGE, BAR_MESSAGE_MAX, BOTTLE_L, MAX_TANKS, SALE_SOURCES, TANK_STAGES, type Beer, type Format, type Game, type Order, type SaleSource } from '../core/game';
+import { BAR, BAR_EVENTS, GLASS_L, kegGlasses, kegLiters, PARTY, SHOP_ITEMS, type BarEventId, type ShopItemId } from '../core/market';
 import { WHOLESALE, CLIENT_TYPES, COMPUTERS, KIND_LABEL, orderAsk, orderGems, wholesalePrice } from '../core/orders';
-import { popScore, SALES_STEPS, stars, trendById, trendsOf } from '../core/trends';
+import { popScore, SALES_STEPS, stars, trendById } from '../core/trends';
 import { BREWERY_NAMES, MAX_LEVEL, precisionPct, speedFactor, STATION_ORDER, STATIONS, STEPS_PER_TIER, upgradeCost, type StationId } from '../core/stations';
 import { SCENE_H, SCENE_W, Scene } from '../render/scene';
 import { stationCanvas } from '../render/sprites';
@@ -61,24 +61,6 @@ function fab(icon: IconId, label: string): HTMLButtonElement {
   return b;
 }
 
-/** Icône de chaque campagne de pub. */
-const AD_ICON: Record<AdId, IconId> = { flyers: 'poster', paper: 'clipboard', radio: 'bubble', tv: 'tv', national: 'trend' };
-
-/** Ce que fait une campagne, en phrases simples, une par effet. */
-export function adPerks(ad: AdDef): string[] {
-  const fr = (x: number) => x.toLocaleString(locale);
-  const out = [
-    tl('Toute ta gamme : +{0} points de popularité', Math.round(ad.stars * 20)),
-    tl('Les commandes arrivent {0} fois plus vite', fr(ad.orderBoost)),
-  ];
-  if (ad.letters === 1) out.push(tl('Une commande arrive tout de suite'));
-  else if (ad.letters > 1) out.push(tl('Chaque place libre du tableau reçoit une commande tout de suite'));
-  if (ad.pay !== 1) out.push(tl('Les commandes reçues sont payées {0} % de plus', Math.round((ad.pay - 1) * 100)));
-  if (ad.prestige) out.push(tl('Une commande de prestige (s\'il y a une bière Excellente)'));
-  if (ad.bar !== 1) out.push(tl('{0} % de clients en plus au bar', Math.round((ad.bar - 1) * 100)));
-  return out;
-}
-
 /** Nom de la pièce en haut à gauche : un bouton qui ouvre son amélioration. Quand on peut se l'offrir,
  *  il clignote et une flèche verte apparaît juste après le texte, dans le même cadre. */
 function roomPlaque(): HTMLButtonElement {
@@ -113,12 +95,12 @@ const SHOP_TABS: readonly { id: ShopTab; name: string; icon: IconId }[] = [
   { id: 'gems', name: tl('Diamants'), icon: 'gem' },
 ];
 /** Icône de chaque effet (poste de boost), en haut à droite de l'écran quand il est actif : la marmite des machines… */
-const EFFECT_ICON: Record<BoostChannel, IconId> = { brew: 'brew', yeast: 'flask', bar: 'mug', wholesale: 'truck' };
+const EFFECT_ICON: Record<BoostChannel, IconId> = { brew: 'brew', yeast: 'flask', bar: 'mug' };
 /** Le nom de chaque effet, pour la lecture d'écran. */
-const EFFECT_NAME: Record<BoostChannel, string> = { brew: tl('Machines'), yeast: tl('Fermentation et garde'), bar: tl('Clients du bar'), wholesale: tl('Grossiste') };
+const EFFECT_NAME: Record<BoostChannel, string> = { brew: tl('Machines'), yeast: tl('Fermentation et garde'), bar: tl('Clients du bar') };
 /** Icône de chaque boost, dans le magasin. */
 const BOOST_ICON: Record<BoostId, IconId> = {
-  rush: 'flame', cadence: 'fast2', nightShift: 'moon', fullSpeed: 'fast3', yeast: 'yeast', happyHour: 'mug', buzz: 'bubble', broker: 'truck', openGate: 'crate', prospect: 'envelope',
+  rush: 'flame', cadence: 'fast2', nightShift: 'moon', fullSpeed: 'fast3', yeast: 'yeast', happyHour: 'mug', buzz: 'bubble', prospect: 'envelope',
 };
 /** L'événement qu'ouvre chaque objet d'événement de la décoration. */
 const DECOR_EVENT: Partial<Record<DecorId, 'darts' | 'foot' | 'party'>> = { darts: 'darts', tv: 'foot', disco: 'party' };
@@ -144,8 +126,6 @@ function boostShort(b: BoostDef): string {
   const dur = b.minutes >= 60 ? `${b.minutes / 60} h` : tl('{0} min', b.minutes);
   if (!b.channel) return tl('immédiat');
   if (b.channel === 'bar') return tl('clients ×{0}{1} · {2}', n(b.mult), b.priceMult ? tl(' · verres −{0} %', Math.round((1 - b.priceMult) * 100)) : '', dur);
-  if (b.channel === 'wholesale') return tl('prix ×{0} · {1}', n(b.mult), dur);
-  if (b.id === 'openGate') return tl('plein prix toute la journée · {0}', dur);
   return tl('×{0} · {1}', n(b.mult), dur);
 }
 
@@ -224,24 +204,17 @@ const SOURCE: Record<SaleSource, { name: string; color: string }> = {
 };
 
 /** Les applications de l'ordinateur du bureau, dans l'ordre du menu. */
-export type PcApp = 'dashboard' | 'messages' | 'orders' | 'staff' | 'trends' | 'marketing' | 'contests';
+export type PcApp = 'messages' | 'orders' | 'contests';
 
 const PC_APPS: readonly { id: PcApp; name: string; icon: IconId }[] = [
-  { id: 'dashboard', name: tl('Tableau de bord'), icon: 'chart' },
   { id: 'messages', name: tl('Messages'), icon: 'bubble' },
   { id: 'orders', name: tl('Commandes'), icon: 'clipboard' },
-  { id: 'staff', name: tl('Personnel'), icon: 'staff' },
-  { id: 'trends', name: tl('Tendances'), icon: 'trend' },
-  { id: 'marketing', name: tl('Marketing'), icon: 'megaphone' },
   { id: 'contests', name: tl('Concours'), icon: 'trophy' },
 ];
 /** L'application où se trouve une fonction : les partenariats vivent dans Commandes. */
-const featureApp = (id: FeatureId): PcApp => (id === 'partners' ? 'orders' : id);
-/** Le personnel qu'on embauche depuis l'ordinateur (l'apprenti, lui, travaille d'office après la visite). */
-const HIRED: readonly { id: 'barman' | 'courier'; icon: IconId; name: string; idle: string; busy: string }[] = [
-  { id: 'barman', icon: 'barman', name: tl('Barman'), idle: tl('Rebranche les fûts vides avec ceux du stockage, même pendant ton absence.'), busy: tl('Au comptoir encore {0}.') },
-  { id: 'courier', icon: 'courier', name: tl('Livreur'), idle: tl('Envoie seul les commandes prêtes.'), busy: tl('En tournée encore {0}.') },
-];
+const featureApp = (id: FeatureId): PcApp => (id === 'partners' ? 'orders' : 'contests');
+/** Le livreur, qu'on loue en diamants en haut de l'application Commandes. */
+const COURIER = { id: 'courier' as const, icon: 'courier' as IconId, name: tl('Livreur'), idle: tl('Envoie seul les commandes prêtes, même pendant ton absence.'), busy: tl('En tournée encore {0}.') };
 /** Un message reçu au bureau (commandes, tendances, brassins…), daté en temps de jeu. */
 interface Message { at: number; text: string; kind: 'good' | 'bad' | 'info'; icon: IconId; read: boolean }
 const MAX_MESSAGES = 60;
@@ -355,10 +328,6 @@ export class App {
   private room: RoomId = 'workshop';
   private view: View = 'workshop';
   private navTabs = new Map<View, { btn: HTMLButtonElement; badge: HTMLElement }>();
-  /** Dernière seconde où le tableau de bord de l'ordinateur a été redessiné. */
-  private dashAt = -1;
-  /** Minute survolée dans le graphique des ventes (index dans les 60 dernières). */
-  private dashPick: number | null = null;
   private track = h('div', 'rooms-track');
   private wraps: HTMLElement[] = [];
   /** Écran de chaque pièce : le canvas le remplit entièrement, le plan de la pièce (et ses zones tactiles) au centre. */
@@ -384,7 +353,7 @@ export class App {
   private editing = new Set<number>();
   private picks = new Map<number, number[]>();
   /** Onglet ouvert dans Commandes : les commandes ou les grands partenaires. */
-  private ordersView: 'orders' | 'partners' | 'wholesale' = 'orders';
+  private ordersView: 'orders' | 'partners' = 'orders';
   /** Bières dont le détail de popularité est déplié. */
   private popOpen = new Set<number>();
   /** Bière choisie pour le concours en cours. */
@@ -865,7 +834,7 @@ export class App {
     this.root.style.setProperty('--toast-bottom', sheetTop ? `${Math.round(window.innerHeight - sheetTop)}px` : 'var(--bottom-h, 70px)');
     // le tutoriel montre le bouton dont il parle
     setPlaque(this.plaque, `★ ${g.breweryLevel} · ${g.breweryName}`, stationUp, tl('amélioration'));
-    setPlaque(this.storagePlaque, `▣ ${STORAGE[g.storageLevel - 1]!.name}`, (!!nextStore && g.money >= nextStore.cost) || g.money >= (g.storageStepCost ?? Infinity), 'agrandissement');
+    setPlaque(this.storagePlaque, `▣ ${STORAGE[g.storageLevel - 1]!.name}`, (!!nextStore && g.money >= nextStore.cost), 'agrandissement');
     setPlaque(this.officePlaque, `▣ ${COMPUTERS[g.computerLevel - 1]!.name}`, !!nextPc && g.money >= nextPc.cost, tl('amélioration'));
     setPlaque(this.barPlaque, `★ ${g.barLevel} · ${g.bar.name}`, !!nextBar && g.money >= nextBar.cost, 'agrandissement');
     // pastilles des onglets de pièces
@@ -927,8 +896,8 @@ export class App {
     if (!s) return;
     const key = JSON.stringify([
       s, g.levelNumber(s.kind === 'station' ? s.id : 'mill'), s.kind === 'station' ? g.tankCount(s.id) : 0, g.beers.map((b) => [b.id, b.stock, b.name]), g.tastable?.id ?? 0, g.selectedBeer,
-      g.batchLiters, s.kind === 'brew' ? [g.canBrew().ok, g.roomForBatch, g.queued, g.broke] : 0, s.kind === 'bar' || s.kind === 'barUp' ? [g.taps, g.beers.map((b) => [b.kegs.length, Math.round(b.pop * 100)]), g.barLevel, g.staffOn('barman'), Math.ceil((g.staffEnd('barman') - g.time) / 600), g.gems >= g.barmanCost] : 0, s.kind === 'brew' ? [g.plan, g.planCap, this.wiz, g.selectedBeer, g.beers.map((b) => b.kegs.length), this.planStatus(g)] : 0,
-      s.kind === 'storage' || s.kind === 'storageUp' ? [Math.round(g.productionRate()), g.beers.map((b) => b.kegs.length)] : 0, s.kind === 'range' ? g.beers.map((b) => Math.round(b.pop * 20)) : 0, g.rangeSlots, g.storageLevel, g.storageStep, g.planExtra, g.money >= (g.storageStepCost ?? Infinity), g.money >= g.planExtraCost, g.bottlingBlocked, this.shelfSel,
+      g.batchLiters, s.kind === 'brew' ? [g.canBrew().ok, g.roomForBatch, g.queued, g.broke] : 0, s.kind === 'bar' || s.kind === 'barUp' ? [g.taps, g.beers.map((b) => [b.kegs.length, Math.round(b.pop * 100)]), g.barLevel] : 0, s.kind === 'brew' ? [g.plan, g.planCap, this.wiz, g.selectedBeer, g.beers.map((b) => b.kegs.length), this.planStatus(g)] : 0,
+      s.kind === 'storage' || s.kind === 'storageUp' ? [Math.round(g.productionRate()), g.beers.map((b) => b.kegs.length)] : 0, s.kind === 'range' ? g.beers.map((b) => Math.round(b.pop * 20)) : 0, g.rangeSlots, g.storageLevel, g.storageStep, g.planExtra, g.bottlingBlocked, this.shelfSel,
     ]);
     if (key === this.sheetKey) return this.refreshLive();
     this.sheetKey = key;
@@ -1221,17 +1190,6 @@ export class App {
     fill.style.width = `${Math.min(100, (g.planned / g.planCap) * 100)}%`;
     bar.append(fill);
     body.append(head, bar);
-    // allonger la file : +25 % de la file de base, de plus en plus cher
-    const planCost = g.planExtraCost;
-    const longer = this.btn('btn small plan-grow', tl('Allonger la file : +{0} · {1}', Math.round((PLAN_CAP[g.breweryLevel - 1] ?? 50) * PLAN_EXTRA.gain), moneyShort(planCost)), () => {
-      const r = g.growPlan();
-      if (!r.ok) return this.toast(r.reason!, 'bad');
-      sfx.play('upgrade');
-      this.toast(tl('File de brassins : {0} places', g.planCap), 'good');
-      this.sheetKey = '';
-    });
-    this.costGate(longer, planCost);
-    body.append(longer);
     // temps de production restant : les brassins sur la ligne, puis toute la file
     const fc = this.forecast(g);
     const inLine = g.batches.filter((b) => b.beerId != null).length;
@@ -1388,7 +1346,7 @@ export class App {
     body.append(go);
     if (!room) body.append(h('p', 'note bad', g.planRoom
       ? tl('Plus de place au stockage (en comptant les brassins déjà programmés). {0}, ou agrandis le stockage.', f === 'keg' ? tl('Sers des fûts au bar, livre des commandes de fûts, vends-en au grossiste') : tl('Livre des commandes, vends au grossiste'))
-      : tl('La file est pleine ({0} brassins). Allonge-la dans Brasser, ou fais grandir la brasserie.', g.planCap)));
+      : tl('La file est pleine ({0} brassins). Elle s\'allonge quand la brasserie grandit.', g.planCap)));
   }
 
   /** Un essai : les réglages actuels des machines ; on goûtera la première bouteille. */
@@ -1601,26 +1559,9 @@ export class App {
     const up = h('div', 'card upgrade');
     const levels = h('div', 'storage-levels');
     const cur = h('div', 'storage-level done');
-    const steps = g.storageStep ? tl(' · +{0}', g.storageStep) : '';
-    cur.append(h('span', 'level-name', `${tl('Actuel')} : ${lvl.name}${steps}`), h('span', 'level-perk', tl('{0} caisses', count(g.storageCap / CRATE))));
+    cur.append(h('span', 'level-name', `${tl('Actuel')} : ${lvl.name}`), h('span', 'level-perk', tl('{0} caisses', count(g.storageCap / CRATE))));
     levels.append(cur);
     up.append(levels);
-    // +15 % : les agrandissements du palier
-    const stepCost = g.storageStepCost;
-    if (stepCost != null) {
-      const more = storageCrates(g.storageLevel, g.storageStep + 1) - storageCrates(g.storageLevel, g.storageStep);
-      const last = STORAGE.length === g.storageLevel;
-      up.append(h('p', 'hint', last ? tl('Agrandissement {0} : +{1} caisses', g.storageStep + 1, count(more)) : tl('Agrandissement {0}/{1} : +{2} caisses', g.storageStep + 1, STORAGE_STEPS, count(more))));
-      const b = this.btn('btn', tl('+15 % · {0}', moneyShort(stepCost)), () => {
-        const r = g.growStorage();
-        if (!r.ok) return this.toast(r.reason!, 'bad');
-        sfx.play('upgrade');
-        this.toast(tl('Stockage agrandi : {0} caisses', count(g.storageCap / CRATE)), 'good');
-        this.sheetKey = '';
-      });
-      this.costGate(b, stepCost);
-      up.append(b);
-    }
     // le palier suivant
     const next = STORAGE[g.storageLevel];
     if (next) {
@@ -1654,7 +1595,6 @@ export class App {
       this.sheetKey = '';
     }));
     actions.append(this.btn('btn small', tl('Fiche'), () => this.openTastingView(b.name, t)));
-    if (g.wholesaleSellable(b, 'bottle') + g.wholesaleSellable(b, 'keg') > 0) actions.append(this.btn('btn small', tl('Vendre'), () => this.openWholesale(b)));
     actions.append(this.btn('btn small', tl('Étiquette'), () => this.openLabelEditor(b.name, b.label, (name, label) => {
       b.name = name.trim() || b.name;
       g.setLabel(b.id, label);
@@ -1685,7 +1625,7 @@ export class App {
     // la jauge sur 5 ★ : une couleur par part
     const gauge = h('div', 'pop-gauge');
     let room = 5; // le total ne dépasse pas 5 ★ : la dernière part s'arrête au bout
-    for (const [cls, v] of [['q', p.quality], ['t', p.trends], ['s', p.sales], ['a', p.ad + p.partner]] as const) {
+    for (const [cls, v] of [['q', p.quality], ['s', p.sales], ['a', p.partner]] as const) {
       const w = Math.min(v, room);
       room -= w;
       const seg = h('div', `pop-seg ${cls}`);
@@ -1709,10 +1649,7 @@ export class App {
     // chaque part en points : 1 ★ = 20 points
     const pts = (x: number) => Math.round(x * 20);
     row('q', tl('Qualité {0}', tl(verdictOf(b.tasting.quality))), `${pts(p.quality)} / 50`);
-    const followed = trendsOf(b.tasting, g.trends).map((t) => t.short);
-    row('t', followed.length ? tl('Tendances : {0}', followed.join(', ')) : tl('Aucune tendance suivie'), `+${pts(p.trends)}`);
     row('s', tl('Ventes sur 7 jours : {0}', liters(p.liters)), `${pts(p.sales)} / 50`);
-    if (p.ad) row('a', tl('Campagne de pub en cours'), `+${pts(p.ad)}`);
     if (p.partner) row('a', tl('Bière officielle : {0}', g.partners.filter((x) => x.beerId === b.id).map((x) => partnerById(x.id)?.name).join(', ')), `+${pts(p.partner)}`);
     if (open) box.append(why);
     if (open && p.next) {
@@ -1731,7 +1668,7 @@ export class App {
     const tip = p.total >= 5 ? ''
       : p.quality < 1.25 ? tl('Gaston : « Une meilleure bière, c\'est jusqu\'à 50 points : soigne la recette et le matériel. »')
         : p.next ? tl('Gaston : « Fais-la connaître : le bar, les commandes et les partenariats comptent, pas le grossiste. »')
-          : tl('Gaston : « Suis une tendance : +10 points par tendance. »');
+          : tl('Gaston : « Une bière parfaite atteint les 100 points : soigne encore la recette. »');
     if (tip) box.append(h('p', 'hint pop-tip', tip));
     box.append(more);
     return box;
@@ -1756,8 +1693,7 @@ export class App {
     });
     body.append(list);
     if (!g.beers.some((b) => b.kegs.length)) body.append(h('p', 'hint', tl('Aucun fût plein : brasse en « Fûts » à l\'atelier.')));
-    // sans barman, les fûts vides attendent qu'on les rebranche : on peut l'embaucher d'ici (aussi dans Personnel)
-    body.append(this.staffLine(g, HIRED[0]!));
+    body.append(h('p', 'hint', tl('Un fût vide se rebranche tout seul avec un fût plein du stockage, même pendant ton absence.')));
   }
 
   /** Changer le fût d'une tireuse : on prend un fût plein au stockage. */
@@ -1925,18 +1861,16 @@ export class App {
   /** Nouvelle partie : la boîte de réception repart de zéro, avec un mot de Gaston. */
   resetMessages(): void {
     this.messages = [];
-    this.log(tl('Gaston : bienvenue au bureau ! Les commandes, les tendances et les nouvelles de la brasserie arrivent ici.'), 'info', 'bubble');
+    this.log(tl('Gaston : bienvenue au bureau ! Les commandes et les nouvelles de la brasserie arrivent ici.'), 'info', 'bubble');
   }
 
   private computerKey(g: Game): string {
     const app = this.computer?.app;
     return JSON.stringify([app, g.computerLevel, g.orders.map((o) => o.id), g.readyOrders.length, this.messages.length, this.unread,
-      app === 'orders' ? [this.ordersView, g.staffOn('courier'), Math.ceil((g.staffEnd('courier') - g.time) / 600), g.gems >= g.staffCost('courier'), Math.round(g.wholesaleRate * 20), g.hasFeature('partners'),
+      app === 'orders' ? [this.ordersView, g.staffOn('courier'), Math.ceil((g.staffEnd('courier') - g.time) / 600), g.gems >= g.staffCost('courier'), g.hasFeature('partners'),
         g.beers.map((b) => [b.id, Math.round(b.pop * 100), b.stock > 0]), g.partnerSlots, g.partners.map((x) => [x.id, x.beerId, x.deliveries, g.partnerWait(x) > 0, Math.floor(g.partnerGauge(x) / 100)]), PARTNERS.map((p) => [g.partnerChecks(p).map((c) => c.ok), g.money >= p.fee]), popScore(g.brandBase)] : 0,
-      0 ? [g.beers.map((b) => [b.id, Math.round(b.pop * 100), b.stock > 0]), g.partnerSlots, g.partners.map((x) => [x.id, x.beerId, x.deliveries, g.partnerWait(x) > 0, Math.floor(g.partnerGauge(x) / 100)]), PARTNERS.map((p) => [g.partnerChecks(p).map((c) => c.ok), g.money >= p.fee]), popScore(g.brandBase)] : 0,
-      app === 'staff' ? HIRED.map((x) => [g.staffOn(x.id), Math.ceil((g.staffEnd(x.id) - g.time) / 600), g.gems >= g.staffCost(x.id)]) : 0,
       app === 'contests' ? [g.contests, g.contestNexts.map((t) => (t > g.time ? Math.ceil((t - g.time) / 60) : 0)), this.contestTier, g.breweryLevel, [0, 1, 2].map((t) => g.money >= g.contestFee(t as ContestTier)), g.beers.map((b) => [b.id, b.stock >= CONTEST_BOTTLES, Math.round(b.pop * 10), Math.round(b.tasting.quality * 200), b.medals?.length ?? 0]), this.contestPick] : 0,
-      app === 'trends' || app === 'marketing' || app === 'orders' ? [g.adId, g.advertising, ADS.map((a) => g.money >= g.adCost(a.id)), g.gems >= AD_EXTEND.gems, g.computerLevel, g.money >= (COMPUTERS[g.computerLevel]?.cost ?? Infinity), g.trends, g.beers.map((b) => [b.id, b.stock, b.kegs.length, Math.round(b.pop * 10), Math.round(g.wsToday / 100)]), [...this.picks]] : 0]);
+      app === 'orders' ? [g.computerLevel, g.money >= (COMPUTERS[g.computerLevel]?.cost ?? Infinity), g.beers.map((b) => [b.id, b.stock, b.kegs.length, Math.round(b.pop * 10)]), [...this.picks]] : 0]);
   }
 
   /** Reconstruit l'écran quand une commande arrive, expire, ou que le stock change ; le tableau de bord vit en direct. */
@@ -1948,14 +1882,6 @@ export class App {
     if (this.computerKey(g) !== st.key) return this.renderComputer();
     const pcClock = st.ui.querySelector('.pc-clock');
     if (pcClock) pcClock.textContent = gameClock(g.time);
-    if (st.app === 'dashboard') {
-      const now = Math.floor(performance.now() / 1000);
-      const body = st.ui.querySelector<HTMLElement>('.pc-body');
-      if (body && now !== this.dashAt) {
-        this.dashAt = now;
-        this.dashboardPage(g, body);
-      }
-    }
     st.ui.querySelectorAll<HTMLElement>('[data-expires]').forEach((el) => {
       if (el.classList.contains('timer')) this.paintTimer(el, g.time);
       else el.textContent = `⏳ ${duration(Number(el.dataset.expires) - g.time)}`;
@@ -1997,15 +1923,8 @@ export class App {
     body.setAttribute('data-app', st.app);
     win.append(head, body);
     ui.append(win);
-    if (st.app === 'dashboard') {
-      this.dashAt = Math.floor(performance.now() / 1000);
-      this.dashPick = null;
-      this.dashboardPage(g, body);
-    } else if (st.app === 'messages') this.messagesTab(g, body);
+    if (st.app === 'messages') this.messagesTab(g, body);
     else if (st.app === 'orders') this.ordersTab(g, body);
-    else if (st.app === 'staff') this.staffTab(g, body);
-    else if (st.app === 'trends') this.trendsTab(g, body);
-    else if (st.app === 'marketing') this.marketingTab(g, body);
     else this.contestsTab(g, body);
     body.scrollTop = scroll;
   }
@@ -2015,17 +1934,8 @@ export class App {
     const home = h('div', 'pc-home');
     const ready = g.readyOrders.length;
     const badge: Record<PcApp, { text: string; hot: boolean }> = {
-      dashboard: { text: '', hot: false },
       messages: { text: this.unread ? String(this.unread) : '', hot: false },
       orders: { text: g.orders.length ? String(g.orders.length) : '', hot: ready > 0 },
-      // le nombre d'employés en service ; « ! » quand une tireuse attend un fût et que personne n'est au comptoir
-      staff: (() => {
-        const on = HIRED.filter((x) => g.staffOn(x.id)).length;
-        const tapWaits = !g.barmanOn && g.taps.some((t) => t.glasses <= 0) && g.beers.some((b) => b.kegs.length > 0);
-        return { text: on ? String(on) : tapWaits ? '!' : '', hot: tapWaits };
-      })(),
-      trends: { text: '', hot: false },
-      marketing: { text: g.advertising ? '●' : '', hot: false },
       contests: (() => {
         const open = ([0, 1, 2] as ContestTier[]).filter((t) => g.contestOf(t) && !g.contestOf(t)!.entry);
         return { text: open.length ? '!' : '', hot: open.some((t) => g.beers.some((b) => g.contestChecks(t, b).every((x) => x.ok))) };
@@ -2118,13 +2028,14 @@ export class App {
     for (const id of this.picks.keys()) if (!g.orders.some((o) => o.id === id)) this.picks.delete(id);
     const ready = new Set(g.readyOrders.map((o) => o.id));
     const sorted = [...g.orders].sort((a, b) => Number(ready.has(b.id)) - Number(ready.has(a.id)) || a.expires - b.expires);
-    // les onglets : les commandes, les grands partenaires (une fois ouverts), le grossiste
-    {
-      const partners = g.hasFeature('partners');
-      if (!partners && this.ordersView === 'partners') this.ordersView = 'orders';
+    // le livreur, en haut ; puis les onglets : les commandes, et les grands partenaires une fois ouverts
+    card.append(this.staffLine(g, COURIER));
+    const partners = g.hasFeature('partners');
+    if (!partners) this.ordersView = 'orders';
+    if (partners) {
       const tabs = h('div', 'contest-tabs');
-      tabs.style.gridTemplateColumns = `repeat(${partners ? 3 : 2}, 1fr)`;
-      const tab = (id: 'orders' | 'partners' | 'wholesale', name: string, state: string, hot: boolean) => {
+      tabs.style.gridTemplateColumns = 'repeat(2, 1fr)';
+      const tab = (id: 'orders' | 'partners', name: string, state: string, hot: boolean) => {
         const t = this.btn(`contest-tab${this.ordersView === id ? ' active' : ''}${hot ? ' hot' : ''}`, '', () => {
           this.ordersView = id;
           this.renderComputer();
@@ -2133,11 +2044,9 @@ export class App {
         tabs.append(t);
       };
       tab('orders', tl('Commandes'), ready.size ? tl('{0} à livrer', ready.size) : String(g.orders.length), ready.size > 0 && this.ordersView !== 'orders');
-      if (partners) tab('partners', tl('Partenaires'), `${g.partners.length} / ${g.partnerSlots}`, false);
-      tab('wholesale', tl('Grossiste'), tl('stock {0} %', Math.round((g.stored / g.storageCap) * 100)), g.storageFull && this.ordersView !== 'wholesale');
+      tab('partners', tl('Partenaires'), `${g.partners.length} / ${g.partnerSlots}`, false);
       card.append(tabs);
       if (this.ordersView === 'partners') return this.partnersTab(g, card);
-      if (this.ordersView === 'wholesale') return this.wholesaleTab(g, card);
     }
     for (const o of sorted) card.append(this.orderCard(g, o));
     g.slotWaits.forEach((w, i) => card.append(this.emptySlot(g, w, i)));
@@ -2160,98 +2069,8 @@ export class App {
     card.append(foot);
   }
 
-  /**
-   * Le grossiste : il reprend tout seul le surplus quand le stockage est plein, et on peut lui vendre à la main pour
-   * faire de la place. Le remplissage du stockage, le prix du jour, puis chaque bière avec « 1 caisse », « Moitié », « Tout ».
-   */
-  private wholesaleTab(g: Game, card: HTMLElement): void {
-    card.append(h('p', 'hint', tl('Il vide seul le surplus quand le stockage est plein. Son prix baisse dans la journée et revient à minuit.')));
-    const gauge = (label: string, value: string, pct: number, cls: string) => {
-      const box = h('div', 'ws-price');
-      const head = h('div', 'stock-line');
-      head.append(h('span', 'stock-name', label), h('span', `ws-quota ${cls}`, value));
-      const bar = h('div', 'ws-bar');
-      const fill = h('div', `ws-fill ${cls}`);
-      fill.style.width = `${Math.round(Math.max(0, Math.min(1, pct)) * 100)}%`;
-      bar.append(fill);
-      box.append(head, bar);
-      return box;
-    };
-    const fillPct = g.stored / g.storageCap;
-    card.append(gauge(tl('Stockage'), tl('{0} / {1} btl', count(g.stored), count(g.storageCap)), fillPct, fillPct >= 0.9 ? 'full' : ''));
-    const rate = g.wholesaleRate;
-    card.append(gauge(tl('Prix du jour'), `${Math.round(rate * 100)} %`, rate, rate < 0.999 ? 'low' : ''));
-    const beers = g.beers.filter((b) => g.wholesaleSellable(b, 'bottle') + g.wholesaleSellable(b, 'keg') > 0);
-    if (!beers.length) card.append(h('p', 'hint', tl('Rien en stock.')));
-    for (const b of beers) card.append(this.wholesaleBeer(g, b, () => {
-      this.computer!.key = '';
-      this.refreshComputer();
-    }));
-  }
-
-  /** Une bière chez le grossiste : son prix au litre du moment, et de quoi vendre une caisse, la moitié ou tout. */
-  private wholesaleBeer(g: Game, b: Beer, after: () => void): HTMLElement {
-    const box = h('div', 'ws-beer');
-    const head = h('div', 'stock-line');
-    const thumb = h('canvas', 'label-thumb');
-    drawLabel(thumb, b.label, b.name);
-    head.append(thumb, h('span', 'stock-name', b.name), h('span', 'ws-quota', tl('{0} le litre', money(Math.round(g.wholesaleQuote(b, 1) * 100) / 100))));
-    box.append(head);
-    const row = (format: Format, have: number, what: string, one: string, litersOf: (n: number) => number) => {
-      if (have <= 0) return;
-      const el = h('div', 'ws-row');
-      el.append(h('span', 'ws-have', what));
-      const sell = (n: number, label: string) => {
-        const btn = this.btn('btn small ws-sell', '', () => {
-          const r = g.sellWholesale(b.id, n, format);
-          if (!r.ok) return this.toast(r.reason!, 'bad');
-          sfx.play('cash');
-          this.gainToast(r.amount!);
-          this.sheetKey = '';
-          after();
-        });
-        btn.append(h('span', 'ws-sell-what', label), h('span', 'ws-sell-gain', moneyShort(g.wholesaleQuote(b, litersOf(n)))));
-        el.append(btn);
-      };
-      const unit = format === 'bottle' ? CRATE : 1;
-      if (have > unit) sell(unit, one);
-      else el.append(h('span'));
-      if (Math.floor(have / 2) > unit) sell(Math.floor(have / 2), tl('Moitié'));
-      else el.append(h('span'));
-      sell(have, tl('Tout'));
-      box.append(el);
-    };
-    row('bottle', g.wholesaleSellable(b, 'bottle'), tl('{0} btl', count(b.stock)), tl('1 caisse'), (n) => n * BOTTLE_L);
-    const kegL = b.kegs.length ? (b.kegs.reduce((s2, k) => s2 + k, 0) * GLASS_L) / b.kegs.length : 0;
-    row('keg', g.wholesaleSellable(b, 'keg'), tl('{0} fût{1}', b.kegs.length, b.kegs.length > 1 ? 's' : ''), tl('1 fût'), (n) => n * kegL);
-    return box;
-  }
-
-  /** Vendre une bière au grossiste depuis sa fiche, sans passer par le bureau. */
-  private openWholesale(b: Beer): void {
-    const g = this.game();
-    const card = this.modalCard(tl('Vendre au grossiste'));
-    const fill = () => {
-      card.querySelector('.ws-beer, .ws-empty')?.remove();
-      const cur = g.beer(b.id);
-      const has = cur && g.wholesaleSellable(cur, 'bottle') + g.wholesaleSellable(cur, 'keg') > 0;
-      const el = has ? this.wholesaleBeer(g, cur, fill) : h('p', 'hint ws-empty', tl('Rien en stock.'));
-      card.insertBefore(el, card.querySelector('.ws-close'));
-    };
-    card.append(h('p', 'hint', tl('Prix du jour : {0} %. Il baisse au fil de la journée et revient à minuit.', Math.round(g.wholesaleRate * 100))));
-    const close = this.btn('btn ws-close', tl('Fermer'), () => this.closeModal());
-    card.append(close);
-    fill();
-  }
-
-  /** Personnel (application de l'ordinateur) : le barman et le livreur, des contrats de 8 h payés en diamants. */
-  private staffTab(g: Game, card: HTMLElement): void {
-    card.append(h('p', 'hint', tl('Chaque contrat dure 8 h et se prolonge jusqu\'à 24 h d\'avance. Ils travaillent même pendant ton absence.')));
-    for (const x of HIRED) card.append(this.staffLine(g, x));
-  }
-
   /** Un employé : ce qu'il fait (ou le temps qui lui reste), et son contrat de 8 h en diamants. */
-  private staffLine(g: Game, x: (typeof HIRED)[number]): HTMLElement {
+  private staffLine(g: Game, x: typeof COURIER): HTMLElement {
     const on = g.staffOn(x.id);
     const left = g.staffEnd(x.id) - g.time;
     const el = h('div', `courier-line${on ? ' on' : ''}`);
@@ -2476,106 +2295,6 @@ export class App {
       void to.offsetWidth;
       to.classList.add('bump');
     }, 700);
-  }
-
-  /** Les campagnes de pub : une par niveau de l'ordinateur, une seule à la fois ; celle en cours se prolonge en diamants. */
-  /**
-   * Les campagnes de pub : une phrase qui dit à quoi elles servent, la campagne en cours (ce qu'elle fait, le temps
-   * qui reste, la prolonger), puis chaque campagne avec sa durée, son prix et ses effets, une ligne par effet.
-   */
-  private adsBox(g: Game): HTMLElement {
-    const cur = g.ad;
-    const box = h('div', `post${cur ? ' live' : ''}`);
-    const head = h('div', 'post-head');
-    head.append(h('span', 'post-name', tl('Campagnes de pub')));
-    box.append(head);
-    box.append(h('p', 'hint ad-intro', tl('Une seule à la fois. Tant qu\'elle dure, ta gamme est plus populaire et les commandes arrivent plus vite. Le prix suit la taille de ta brasserie.')));
-    const perks = (ad: AdDef) => {
-      const list = h('ul', 'ad-perks');
-      for (const p of adPerks(ad)) list.append(h('li', '', p));
-      return list;
-    };
-    // la campagne en cours d'abord
-    for (const ad of [...ADS].sort((a, b) => Number(b.id === cur?.id) - Number(a.id === cur?.id))) {
-      const mine = cur?.id === ad.id;
-      const row = h('div', `boost-row ad-row${mine ? ' mine' : ''}${g.adUnlocked(ad.id) ? '' : ' locked'}`);
-      const icon = h('div', 'boost-icon');
-      icon.append(iconCanvas(AD_ICON[ad.id], 2));
-      const text = h('div', 'boost-text');
-      const when = mine ? h('span', 'ad-left') : h('span', 'ad-duration', tl('pendant {0} h', ad.duration / 3600));
-      if (mine) {
-        when.dataset.expires = String(g.adUntil);
-        when.textContent = `⏳ ${duration(g.adUntil - g.time)}`;
-      }
-      const title = h('div', 'ad-title');
-      title.append(h('span', 'boost-name', mine ? tl('En cours : {0}', ad.name) : ad.name), when);
-      text.append(title, perks(ad));
-      const cost = g.adCost(ad.id);
-      let b: HTMLElement;
-      if (!g.adUnlocked(ad.id)) {
-        b = h('span', 'ad-note', tl('🔒 avec l\'ordinateur « {0} »', COMPUTERS[ad.computer - 1]!.name));
-      } else if (mine) {
-        b = this.gemsBtn(tl('Prolonger de {0} h', AD_EXTEND.hours), AD_EXTEND.gems, () => {
-          const r = g.extendAd();
-          if (!r.ok) return this.toast(r.reason!, 'bad');
-          sfx.play('newspaper');
-          this.toast(tl('{0} : prolongée de {1} h', ad.name, AD_EXTEND.hours), 'good');
-          this.onSent?.();
-          this.computer!.key = '';
-          this.refreshComputer();
-        });
-        b.setAttribute('aria-label', tl('Prolonger {0} de {1} heures : {2}', ad.name, AD_EXTEND.hours, gemsText(AD_EXTEND.gems)));
-      } else if (cur) {
-        b = h('span', 'ad-note', tl('Disponible après la campagne en cours · {0}', moneyShort(cost)));
-      } else {
-        const go = this.btn('btn primary price', tl('Lancer · {0}', moneyShort(cost)), () => {
-          const r = g.advertise(ad.id);
-          if (!r.ok) return this.toast(r.reason!, 'bad');
-          sfx.play('newspaper');
-          this.toast(tl('{0} : ta gamme fait parler d\'elle', ad.name), 'good');
-          this.computer!.key = '';
-          this.refreshComputer();
-        });
-        go.setAttribute('aria-label', tl('Lancer {0} : {1}', ad.name, moneyInt(cost)));
-        this.costGate(go, cost);
-        b = go;
-      }
-      row.append(icon, text, b);
-      box.append(row);
-    }
-    return box;
-  }
-
-  /** Le marketing : la popularité de la marque et les campagnes de pub. */
-  private marketingTab(g: Game, card: HTMLElement): void {
-    card.append(h('div', 'stats-line strong', tl('Ta marque : {0} · {1} / 100', starText(g.brand), popScore(g.brand))));
-    card.append(this.adsBox(g));
-  }
-
-  /** La popularité de la marque et les tendances du moment. */
-  private trendsTab(g: Game, card: HTMLElement): void {
-    card.append(h('div', 'stats-line strong', tl('Ta marque : {0} · {1} / 100', starText(g.brand), popScore(g.brand))));
-    for (const tr of g.trends) {
-      const def = trendById(tr.id);
-      if (!def) continue;
-      const el = h('div', 'card');
-      const head = h('div', 'beer-head');
-      const left = h('span', 'order-time');
-      left.dataset.expires = String(tr.until);
-      left.textContent = `⏳ ${duration(tr.until - g.time)}`;
-      head.append(h('span', 'beer-name', def.text), left);
-      el.append(head);
-      const fans = g.beers.filter((b) => def.test(b.tasting));
-      if (fans.length) el.append(h('div', 'note', `✓ ${fans.map((b) => b.name).join(', ')}`));
-      card.append(el);
-    }
-    for (const b of g.beers) {
-      const el = h('div', 'stock-line');
-      const thumb = h('canvas', 'label-thumb');
-      drawLabel(thumb, b.label, b.name);
-      el.append(thumb, h('span', 'stock-name', b.name), h('span', 'pop-stars', starText(b.pop)));
-      card.append(el);
-    }
   }
 
   /**
@@ -2940,8 +2659,8 @@ export class App {
     if (k === 1) {
       const p = g.popBreakdown(b);
       const missing = Math.max(1, CONTEST_TIERS[tier]!.points - popScore(b.pop));
-      if (p.next) return tl('Il lui manque {0} points : vends-en davantage ({1} sur 7 jours donnent {2} / 50) ou suis une tendance (+10).', missing, liters(p.next.liters), Math.round(p.next.stars * 20));
-      return tl('Il lui manque {0} points : suis une tendance (+10) ou améliore la qualité.', missing);
+      if (p.next) return tl('Il lui manque {0} points : vends-en davantage ({1} sur 7 jours donnent {2} / 50).', missing, liters(p.next.liters), Math.round(p.next.stars * 20));
+      return tl('Il lui manque {0} points : améliore la qualité.', missing);
     }
     return tl('Programme un brassin en bouteilles.');
   }
@@ -3235,6 +2954,11 @@ export class App {
   private tastingBody(card: HTMLElement, t: Tasting): void {
     const v = verdictOf(t.quality);
     card.append(h('div', `verdict big ${VERDICT_CLASS[v]}`, tl(v)), h('div', 'score', tl('{0} · note {1}/20', tl(t.style), Math.round(t.quality * 20))));
+    // un seul conseil de Gaston : le premier défaut, sinon la piste de finesse la plus utile
+    const advice = t.defects[0]?.label ?? (t.quality >= 0.6 ? t.tips?.[0] : undefined);
+    card.append(h('p', 'hint tasting-advice', advice ? tl('Gaston : « {0} »', advice) : tl('Gaston : « Rien à redire, bravo ! »')));
+    // le détail, replié : les caractéristiques, tous les défauts, les pistes de finesse
+    const detail = h('div', 'tasting-detail hidden');
     const stats = h('div', 'tasting-stats');
     const lab = (x: number, a: string, b: string, c: string) => (x > 0.66 ? a : x > 0.33 ? b : c);
     for (const [k, val] of [
@@ -3245,20 +2969,24 @@ export class App {
       c.append(h('div', 'section-title', k), h('div', 'stat-value', val));
       stats.append(c);
     }
-    card.append(stats);
+    detail.append(stats);
     if (t.defects.length) {
-      card.append(h('div', 'section-title', tl('Ce qui ne va pas')));
+      detail.append(h('div', 'section-title', tl('Ce qui ne va pas')));
       const ul = h('ul', 'defects');
       for (const d of t.defects) ul.append(h('li', '', d.label));
-      card.append(ul);
-    } else card.append(h('p', 'note', tl('Aucun défaut')));
-    // au-delà des défauts : ce qui manque pour une grande bière
+      detail.append(ul);
+    } else detail.append(h('p', 'note', tl('Aucun défaut')));
     if (t.tips?.length && t.quality >= 0.6) {
-      card.append(h('div', 'section-title', tl('Pour plus de finesse')));
+      detail.append(h('div', 'section-title', tl('Pour plus de finesse')));
       const ul = h('ul', 'defects tips');
       for (const tip of t.tips.slice(0, 3)) ul.append(h('li', '', tip));
-      card.append(ul);
+      detail.append(ul);
     }
+    const more = this.btn('pop-more', tl('Voir le détail ▾'), () => {
+      const open = detail.classList.toggle('hidden');
+      more.textContent = open ? tl('Voir le détail ▾') : tl('Masquer le détail ▴');
+    });
+    card.append(more, detail);
   }
 
   /** La bourse pour laquelle le doublement a déjà été proposé (une nouvelle absence en crée une autre). */
@@ -3566,189 +3294,6 @@ export class App {
 
   // ------------------------------------------------------------------ pages
 
-  /** Tableau de bord (application de l'ordinateur) : un aperçu en direct des ventes et de la brasserie. */
-  private dashboardPage(g: Game, page: HTMLElement): void {
-    const scroll = page.scrollTop;
-    page.replaceChildren();
-    // chiffres clés
-    const kpis = h('div', 'kpis');
-    const kpi = (label: string, value: string, sub?: string) => {
-      const c = h('div', 'kpi');
-      c.append(h('div', 'section-title', label), h('div', 'kpi-value', value));
-      if (sub) c.append(h('div', 'kpi-sub', sub));
-      kpis.append(c);
-    };
-    const minutes = g.salesMinutes();
-    const hour = g.revenueLastHour;
-    const last5 = minutes.slice(-5).reduce((s, m) => s + m.bar + m.orders + m.wholesale, 0);
-    kpi(tl('Dernière heure'), moneyShort(hour), tl('{0}/min ces 5 min', moneyInt(last5 / 5)));
-    kpi(tl('Recettes totales'), moneyShort(g.totalRevenue), tl('{0} vendus', liters(g.totalLiters)));
-    kpi(tl('Marque'), starText(g.brand), tl('{0} clients/h au bar', fmtRate(g.barRate * 60)));
-    kpi(tl('Brassins'), String(g.batchesDone), tl('{0} en cours', g.batches.length));
-    page.append(kpis);
-
-    // ventes minute par minute
-    const chart = h('div', 'card dash-chart');
-    chart.append(h('div', 'section-title', tl('Ventes · 60 dernières minutes')));
-    const legend = h('div', 'legend');
-    for (const src of SALE_SOURCES) {
-      const it = h('span', 'legend-item');
-      const sw = h('span', 'legend-swatch');
-      sw.style.background = SOURCE[src].color;
-      it.append(sw, h('span', '', SOURCE[src].name));
-      legend.append(it);
-    }
-    const tip = h('div', 'chart-tip');
-    const canvas = h('canvas', 'sales-canvas');
-    canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', tl('Ventes de la dernière heure : {0}', moneyInt(hour)));
-    const axis = h('div', 'chart-axis');
-    axis.append(h('span', '', tl('−60 min')), h('span', '', '−30'), h('span', '', 'maintenant'));
-    chart.append(legend, tip, canvas, axis);
-    page.append(chart);
-    const showTip = () => {
-      const i = this.dashPick;
-      const m = i != null ? minutes[i] : undefined;
-      if (!m) {
-        tip.textContent = hour ? tl('Touche une barre pour le détail') : tl('Pas encore de vente cette heure-ci');
-        tip.classList.add('dim');
-        return;
-      }
-      tip.classList.remove('dim');
-      const ago = minutes.length - 1 - i!;
-      const parts = SALE_SOURCES.filter((s) => m[s] > 0).map((s) => `${SOURCE[s].name} ${moneyInt(m[s])}`);
-      tip.textContent = `${ago ? tl('Il y a {0} min', ago) : tl('Cette minute')} : ${moneyInt(m.bar + m.orders + m.wholesale)}${parts.length ? ` · ${parts.join(' · ')}` : ''}`;
-    };
-    const draw = () => this.drawSales(canvas, minutes);
-    const pick = (e: PointerEvent) => {
-      const r = canvas.getBoundingClientRect();
-      const i = Math.floor(((e.clientX - r.left) / r.width) * minutes.length);
-      this.dashPick = Math.max(0, Math.min(minutes.length - 1, i));
-      showTip();
-      draw();
-    };
-    canvas.addEventListener('pointerdown', pick);
-    canvas.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && pick(e));
-    canvas.addEventListener('pointerleave', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      this.dashPick = null;
-      showTip();
-      draw();
-    });
-    showTip();
-    requestAnimationFrame(draw); // il faut la taille réelle du canevas
-
-    // d'où vient l'argent (depuis le début)
-    const split = h('div', 'card');
-    split.append(h('div', 'section-title', tl('Répartition des recettes')));
-    const totals: Record<SaleSource, number> = { bar: g.barRevenue, orders: g.ordersRevenue, wholesale: g.wholesaleRevenue };
-    const sum = Math.max(1e-9, totals.bar + totals.orders + totals.wholesale);
-    for (const src of SALE_SOURCES) {
-      const row = h('div', 'split-row');
-      const bar = h('div', 'split-bar');
-      const fill = h('div', 'split-fill');
-      fill.style.width = `${(totals[src] / sum) * 100}%`;
-      fill.style.background = SOURCE[src].color;
-      bar.append(fill);
-      row.append(h('span', 'split-name', SOURCE[src].name), bar, h('span', 'split-value', moneyShort(totals[src])));
-      split.append(row);
-    }
-    page.append(split);
-
-    // la brasserie en direct
-    const live = h('div', 'card');
-    live.append(h('div', 'section-title', tl('En direct')));
-    const line = (k: string, v: string, cls = '') => {
-      const r = h('div', `live-row ${cls}`);
-      r.append(h('span', '', k), h('span', 'live-value', v));
-      live.append(r);
-    };
-    const sorted = [...g.batches].sort((a, b) => b.stage - a.stage);
-    if (!sorted.length) line(tl('Atelier'), tl('à l\'arrêt'), 'dim');
-    for (const b of sorted) {
-      const id = STATION_ORDER[b.stage]!;
-      const name = g.beer(b.beerId)?.name ?? tl('Essai');
-      line(`${name} · ${STATIONS[id].step}`, b.waiting ? '⏸' : clock(b.duration - b.elapsed));
-    }
-    if (g.tastable) line(tl('Essai'), tl('à goûter 🍺'));
-    line(tl('Stockage'), g.storageFull ? tl('plein !') : `${Math.round((g.stored / g.storageCap) * 100)} %`, g.storageFull ? 'bad' : '');
-    const taps = g.taps.filter((t) => t.glasses > 0).length;
-    line(tl('Bar'), tl('{0}/{1} tireuses · {2} verres', taps, g.taps.length, g.glassesLeft));
-    if (g.partying) line(tl('Fête'), `🎉 ${clock(g.partyUntil - g.time)}`);
-    if (g.ad) line(g.ad.name, `📣 ${clock(g.adUntil - g.time)}`);
-    const fc = this.forecast(g);
-    if (fc) line(tl('File de brassins'), `${g.planned} · ${fc.res.done ? tl('fin dans {0}', clock(fc.at + fc.res.total - g.time)) : BLOCKED_TEXT[fc.res.blocked ?? 'slow']}`, fc.res.done ? '' : 'bad');
-    else line(tl('File de brassins'), 'vide');
-    line(tl('Commandes'), g.orders.length ? tl('{0} en attente{1}', g.orders.length, g.readyOrders.length ? tl(' · {0} prête{1}', g.readyOrders.length, g.readyOrders.length > 1 ? 's' : '') : '') : 'aucune');
-    page.append(live);
-
-    // les bières qui rapportent le plus
-    if (g.beers.length) {
-      const top = h('div', 'card');
-      top.append(h('div', 'section-title', tl('Ma gamme')));
-      const list = h('div', 'stock-list');
-      for (const b of [...g.beers].sort((a, c) => c.revenue - a.revenue)) {
-        const el = h('div', 'stock-line');
-        const thumb = h('canvas', 'label-thumb');
-        drawLabel(thumb, b.label, b.name);
-        // deux lignes : le nom et les étoiles, puis les litres vendus et la recette (rien ne dépasse sur un petit écran)
-        const info = h('div', 'dash-beer-info');
-        const top1 = h('div', 'dash-beer-top');
-        top1.append(h('span', 'stock-name', b.name), h('span', 'pop-stars', starText(b.pop)));
-        info.append(top1, h('span', 'stock-qty', `${liters(b.liters)} · ${moneyShort(b.revenue)}`));
-        el.append(thumb, info);
-        list.append(el);
-      }
-      top.append(list);
-      page.append(top);
-    }
-    page.scrollTop = scroll;
-  }
-
-  /** Barres empilées par source, une par minute ; la minute touchée est mise en avant. */
-  private drawSales(canvas: HTMLCanvasElement, minutes: ReturnType<Game['salesMinutes']>): void {
-    const dpr = window.devicePixelRatio || 1;
-    const w = Math.max(1, canvas.clientWidth);
-    const hh = Math.max(1, canvas.clientHeight);
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(hh * dpr);
-    const ctx = canvas.getContext('2d')!;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, hh);
-    const max = Math.max(1, ...minutes.map((m) => m.bar + m.orders + m.wholesale));
-    const top = 14;
-    const base = hh - 1;
-    // graduation discrète : le maximum de l'heure
-    ctx.fillStyle = '#5c4a6e';
-    ctx.fillRect(0, top, w, 1);
-    ctx.fillRect(0, base, w, 1);
-    ctx.font = '14px VT323, monospace';
-    ctx.fillStyle = '#bcaecb';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText(moneyInt(max), 0, top - 1);
-    const slot = w / minutes.length;
-    const bw = Math.max(1, slot - 1);
-    minutes.forEach((m, i) => {
-      let y = base;
-      const x = i * slot;
-      const dim = this.dashPick != null && this.dashPick !== i;
-      ctx.globalAlpha = dim ? 0.45 : 1;
-      for (const src of SALE_SOURCES) {
-        const v = m[src];
-        if (v <= 0) continue;
-        const bh = Math.max(1, ((base - top) * v) / max);
-        ctx.fillStyle = SOURCE[src].color;
-        ctx.fillRect(x, y - bh, bw, bh - (y < base ? 1 : 0)); // 1 px de fond entre deux segments
-        y -= bh;
-      }
-    });
-    ctx.globalAlpha = 1;
-    if (this.dashPick != null) {
-      ctx.fillStyle = '#f6ecd6';
-      ctx.fillRect(this.dashPick * slot, base - 1, bw, 2);
-    }
-  }
-
   // ------------------------------------------------------------------ magasin
 
   /** Les trois onglets du magasin ; le rayon s'affiche dessous. */
@@ -3818,10 +3363,8 @@ export class App {
         // un cadran qui se vide en balayant au fil du boost, et le temps qui reste au centre
         const el = h('button', `boost-chip effect-${b.ch}`);
         const face = h('span', 'boost-chip-face');
-        // le grossiste sans limite : une caisse marquée « ∞ »
-        const gate = b.id === 'openGate';
-        face.append(h('span', 'boost-chip-dial'), iconCanvas(gate ? 'crate' : EFFECT_ICON[b.ch], 2), h('span', 'boost-chip-time'));
-        el.append(face, h('span', 'boost-chip-mult', gate ? '100%' : tl('×{0}', mult(b.id).toLocaleString(locale))));
+        face.append(h('span', 'boost-chip-dial'), iconCanvas(EFFECT_ICON[b.ch], 2), h('span', 'boost-chip-time'));
+        el.append(face, h('span', 'boost-chip-mult', tl('×{0}', mult(b.id).toLocaleString(locale))));
         el.onclick = () => this.openShop('boosts');
         this.boostHud.append(el);
       }
@@ -3882,7 +3425,7 @@ export class App {
       const t = dialTime(left);
       const span = el.querySelector('.boost-chip-time')!;
       if (span.textContent !== t) span.textContent = t;
-      el.setAttribute('aria-label', tl('{0} : encore {1}', b.id === 'openGate' ? tl('Grossiste au prix fort') : tl('{0} ×{1}', EFFECT_NAME[b.ch], mult(b.id).toLocaleString(locale)), duration(left)));
+      el.setAttribute('aria-label', tl('{0} : encore {1}', tl('{0} ×{1}', EFFECT_NAME[b.ch], mult(b.id).toLocaleString(locale)), duration(left)));
     });
   }
 

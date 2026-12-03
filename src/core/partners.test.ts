@@ -35,15 +35,11 @@ describe('partenariats', () => {
     expect(g.partnerLock(games)).not.toBeNull(); // marque trop faible sans ventes
   });
 
-  it('paliers de popularité : la marque doit être assez connue, la pub en cours ne compte pas', () => {
+  it('paliers de popularité : la marque doit être assez connue', () => {
     const { g, b } = setup(3);
-    b.week.fill(0); // qualité seule : 37,5 points (+10 par tendance)
+    b.week.fill(0); // qualité seule
     const rock = partnerById('rock')!;
-    if (g.brandBase * 100 < 50) {
-      expect(g.partnerLock(rock)).toContain('50');
-      g.advertise('flyers'); // +10 points tant qu'elle dure, sans effet sur les paliers
-      expect(g.partnerLock(rock)).not.toBeNull();
-    }
+    if (g.brandBase * 100 < 50) expect(g.partnerLock(rock)).toContain('50');
     b.week.fill(10_000 / 28); // 30 points de ventes
     expect(g.partnerLock(rock)).toBeNull();
     expect(g.partnerChecks(rock).every((c) => c.ok)).toBe(true);
