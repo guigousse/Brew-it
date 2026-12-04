@@ -1214,11 +1214,6 @@ const dict: Record<string, string> = {
   "Un essai avec tes propres réglages : touche une machine de l'atelier pour les changer.": "A trial with your own settings: tap a workshop machine to change them.",
   "Touche « Brasser », puis « Nouvel essai ».": "Tap “Brew”, then “New trial”.",
   "Choisis un style : je règle les machines pour toi. Malt, houblon et levure de qualité améliorent sa recette. Tu préfères tout régler toi-même ? Le mode expert est en bas.": "Pick a style: I'll set up the machines for you. Quality malt, hops and yeast improve its recipe. Prefer to set everything yourself? Expert mode is at the bottom.",
-  "Tableau des commandes": "Order board",
-  "Ordinateur : messages et concours": "Computer: messages and contests",
-  "Tableau : {0} emplacements": "Board: {0} slots",
-  "Une lettre arrive… Les clients épinglent leurs commandes au tableau du bureau.": "A letter is coming… Customers pin their orders to the office board.",
-  "Une lettre vient d'arriver : un client veut ta bière ! Touche le tableau des commandes.": "A letter just arrived: a customer wants your beer! Tap the order board.",
-  "Première commande livrée ! Les commandes paient bien mieux que le grossiste : surveille ton tableau.": "First order delivered! Orders pay much better than the wholesaler: keep an eye on your board.",
+  "Statistiques": "Statistics",
 };
 export default dict;

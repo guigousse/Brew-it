@@ -205,11 +205,12 @@ const SOURCE: Record<SaleSource, { name: string; color: string }> = {
 };
 
 /** Les applications de l'ordinateur du bureau, dans l'ordre du menu. */
-export type PcApp = 'messages' | 'orders' | 'contests';
+export type PcApp = 'messages' | 'orders' | 'stats' | 'contests';
 
 const PC_APPS: readonly { id: PcApp; name: string; icon: IconId }[] = [
   { id: 'messages', name: tl('Messages'), icon: 'bubble' },
   { id: 'orders', name: tl('Commandes'), icon: 'clipboard' },
+  { id: 'stats', name: tl('Statistiques'), icon: 'chart' },
   { id: 'contests', name: tl('Concours'), icon: 'trophy' },
 ];
 /** L'application où se trouve une fonction : les partenariats vivent dans Commandes. */
@@ -329,6 +330,10 @@ export class App {
   private room: RoomId = 'workshop';
   private view: View = 'workshop';
   private navTabs = new Map<View, { btn: HTMLButtonElement; badge: HTMLElement }>();
+  /** Dernière seconde où les statistiques de l'ordinateur ont été redessinées. */
+  private dashAt = -1;
+  /** Minute survolée dans le graphique des ventes (index dans les 60 dernières). */
+  private dashPick: number | null = null;
   private track = h('div', 'rooms-track');
   private wraps: HTMLElement[] = [];
   /** Écran de chaque pièce : le canvas le remplit entièrement, le plan de la pièce (et ses zones tactiles) au centre. */
@@ -345,7 +350,7 @@ export class App {
   private swallowClick = false;
   private roomsDrawUntil = 0;
   /** Ordinateur allumé : l'application ouverte (null : le menu), et l'écran où elle s'affiche. */
-  private computer: { app: PcApp; key: string; ui: HTMLElement } | null = null;
+  private computer: { app: PcApp | null; key: string; ui: HTMLElement } | null = null;
   /** Boîte de réception du bureau, la plus récente en premier. */
   private messages: Message[] = [];
   /** Zones tactiles des fûts de la cave (leur nombre suit celui des tireuses). */
@@ -436,9 +441,9 @@ export class App {
     this.officeWrap.append(this.officeRoom.canvas);
     const OFFICE_HITS = {
       window: { label: tl('Fenêtre : aller à l\'atelier'), run: () => this.goView('workshop') },
-      board: { label: tl('Tableau des commandes'), run: () => this.openComputer('orders') },
+      board: { label: tl('Panneau des commandes'), run: () => this.openComputer('orders') },
       display: { label: tl('Présentoir : ma gamme'), run: () => this.open({ kind: 'range' }) },
-      computer: { label: tl('Ordinateur : messages et concours'), run: () => this.openComputer() },
+      computer: { label: tl('Ordinateur'), run: () => this.openComputer() },
     };
     for (const hit of this.officeRoom.hits()) {
       const el = h('button', 'station-hit');
@@ -560,8 +565,8 @@ export class App {
       tapLine: () => this.sheet.querySelector<HTMLElement>('.tap-line'),
       kegBeer: () => this.modal.querySelector<HTMLElement>('.keg-swap .tap-line:not(:disabled)'),
       // à l'ordinateur : l'application Commandes, puis la lettre qu'on peut envoyer
+      pcOrders: () => this.modal.querySelector<HTMLElement>('.pc-app[data-app="orders"]'),
       orderSend: () => this.modal.querySelector<HTMLElement>('.order-send:not(:disabled)'),
-      board: () => this.roomHits.find((x) => x.el.dataset.hit === 'board')?.el,
     };
     this.tour = new Tour({
       game: () => this.game(),
@@ -669,10 +674,7 @@ export class App {
     // l'atelier se voit aussi par la fenêtre du bureau
     if (!all && this.view !== 'workshop' && this.view !== 'office') return;
     this.scene.draw(g, t);
-    if (all || this.view === 'office') {
-      this.officeRoom.mail = this.unread;
-      this.officeRoom.draw(g, t, this.scene);
-    }
+    if (all || this.view === 'office') this.officeRoom.draw(g, t, this.scene);
     // étiquettes des appareils
     for (const id of STATION_ORDER) {
       const o = this.overlays.get(id)!;
@@ -1870,21 +1872,6 @@ export class App {
     this.modal.replaceChildren();
     this.modal.classList.remove('hidden');
     const g = this.game();
-    if (app === 'orders') {
-      // les commandes : le tableau de liège du bureau, avec ses lettres épinglées
-      const board = h('div', 'board-panel');
-      board.setAttribute('role', 'dialog');
-      board.setAttribute('aria-label', tl('Tableau des commandes'));
-      const ui = h('div', 'board-ui');
-      board.append(ui);
-      this.modal.append(board);
-      this.ordersView = toPartners ? 'partners' : 'orders';
-      this.computer = { app, key: '', ui };
-      this.renderComputer();
-      return;
-    }
-    // l'ordinateur : la boîte de réception (et les concours, une fois ouverts)
-    app ??= 'messages';
     const pc = h('div', `pc computer pc-lv${Math.min(5, g.computerLevel)}`);
     pc.setAttribute('role', 'dialog');
     pc.setAttribute('aria-label', tl('Ordinateur'));
@@ -1902,6 +1889,7 @@ export class App {
     chin.lastElementChild!.setAttribute('aria-label', tl('Éteindre l\'ordinateur'));
     pc.append(screen, chin);
     this.modal.append(pc);
+    if (app === 'orders') this.ordersView = toPartners ? 'partners' : 'orders';
     this.computer = { app, key: '', ui };
     this.renderComputer();
   }
@@ -1946,6 +1934,15 @@ export class App {
     if (this.computerKey(g) !== st.key) return this.renderComputer();
     const pcClock = st.ui.querySelector('.pc-clock');
     if (pcClock) pcClock.textContent = gameClock(g.time);
+    // les statistiques vivent en direct : redessinées chaque seconde
+    if (st.app === 'stats') {
+      const now = Math.floor(performance.now() / 1000);
+      const body = st.ui.querySelector<HTMLElement>('.pc-body');
+      if (body && now !== this.dashAt) {
+        this.dashAt = now;
+        this.dashboardPage(g, body);
+      }
+    }
     st.ui.querySelectorAll<HTMLElement>('[data-expires]').forEach((el) => {
       if (el.classList.contains('timer')) this.paintTimer(el, g.time);
       else el.textContent = `⏳ ${duration(Number(el.dataset.expires) - g.time)}`;
@@ -1962,53 +1959,91 @@ export class App {
     const scroll = oldBody && oldBody.getAttribute('data-app') === st.app ? oldBody.scrollTop : 0;
     st.key = this.computerKey(g);
     ui.replaceChildren();
-    if (st.app === 'orders') {
-      // le tableau des commandes : un titre, la croix, et les lettres
-      const head = h('div', 'board-head');
-      const x = this.btn('pc-x', '✕', () => this.closeModal());
-      x.setAttribute('aria-label', tl('Fermer'));
-      head.append(h('span', 'board-title', tl('Tableau des commandes')), x);
-      const body = h('div', 'pc-body board-body');
-      body.setAttribute('data-app', st.app);
-      ui.append(head, body);
-      this.ordersTab(g, body);
-      body.scrollTop = scroll;
-      return;
-    }
     // barre du haut : le système, l'heure du jeu
     const bar = h('div', 'pc-bar');
     bar.append(h('span', 'pc-os', tl('BREW OS')), h('span', 'pc-clock', gameClock(g.time)));
     ui.append(bar);
+    if (!st.app) {
+      ui.append(this.pcHome(g));
+      return;
+    }
+    const def = PC_APPS.find((a) => a.id === st.app)!;
     const win = h('div', 'pc-window');
     const head = h('div', 'pc-win-head');
-    // deux onglets : la boîte de réception, et les concours une fois ouverts
-    const tabs = h('div', 'pc-tabs');
-    for (const a of PC_APPS) {
-      if (a.id === 'orders') continue;
-      const feature = featureById(a.id);
-      if (feature && !g.hasFeature(feature.id)) continue;
-      const fresh = !!feature && !g.featuresSeen.includes(feature.id);
-      const t = this.btn(`pc-tab${st.app === a.id ? ' active' : ''}${fresh ? ' fresh' : ''}`, '', () => {
-        if (feature) g.seeFeature(feature.id);
-        st.app = a.id;
-        this.renderComputer();
-      });
-      t.append(iconCanvas(a.icon, 1, 'pc-win-icon'), h('span', '', a.name));
-      const n = a.id === 'messages' ? this.unread : 0;
-      if (n) t.append(h('span', 'room-badge pc-badge', String(n)));
-      if (fresh) t.append(h('span', 'pc-new', tl('Nouveau')));
-      tabs.append(t);
-    }
+    const back = this.btn('pc-back', '‹', () => {
+      st.app = null;
+      this.renderComputer();
+    });
+    back.setAttribute('aria-label', tl('Retour au menu'));
+    const title = h('span', 'pc-win-title');
+    title.append(iconCanvas(def.icon, 1, 'pc-win-icon'), h('span', '', def.name));
     const x = this.btn('pc-x', '✕', () => this.closeModal());
     x.setAttribute('aria-label', tl('Éteindre l\'ordinateur'));
-    head.append(tabs, x);
+    head.append(back, title, x);
     const body = h('div', 'pc-body');
     body.setAttribute('data-app', st.app);
     win.append(head, body);
     ui.append(win);
-    if (st.app === 'messages') this.messagesTab(g, body);
+    if (st.app === 'stats') {
+      this.dashAt = Math.floor(performance.now() / 1000);
+      this.dashPick = null;
+      this.dashboardPage(g, body);
+    } else if (st.app === 'messages') this.messagesTab(g, body);
+    else if (st.app === 'orders') this.ordersTab(g, body);
     else this.contestsTab(g, body);
     body.scrollTop = scroll;
+  }
+
+  /** Le menu : une icône par application, avec ce qui attend dedans. */
+  private pcHome(g: Game): HTMLElement {
+    const home = h('div', 'pc-home');
+    const ready = g.readyOrders.length;
+    const badge: Record<PcApp, { text: string; hot: boolean }> = {
+      messages: { text: this.unread ? String(this.unread) : '', hot: false },
+      stats: { text: '', hot: false },
+      orders: { text: g.orders.length ? String(g.orders.length) : '', hot: ready > 0 },
+      contests: (() => {
+        const open = ([0, 1, 2] as ContestTier[]).filter((t) => g.contestOf(t) && !g.contestOf(t)!.entry);
+        return { text: open.length ? '!' : '', hot: open.some((t) => g.beers.some((b) => g.contestChecks(t, b).every((x) => x.ok))) };
+      })(),
+    };
+    const grid = h('div', 'pc-apps');
+    // ouverture progressive : une application n'apparaît qu'une fois ouverte, avec « Nouveau » tant qu'on ne l'a pas vue
+    for (const a of PC_APPS) {
+      const feature = featureById(a.id);
+      if (feature && !g.hasFeature(feature.id)) continue;
+      // une fonction qui s'ouvre dans cette application (les partenariats dans Commandes) l'allume aussi
+      const inside = FEATURES.filter((f) => featureApp(f.id) === a.id && g.hasFeature(f.id));
+      const fresh = inside.some((f) => !g.featuresSeen.includes(f.id));
+      const b = h('button', `pc-app${fresh ? ' fresh' : ''}`);
+      b.dataset.app = a.id;
+      const icon = h('span', 'pc-app-icon');
+      icon.append(iconCanvas(a.icon, 3));
+      b.append(icon, h('span', 'pc-app-name', a.name));
+      const bd = badge[a.id];
+      if (fresh) b.append(h('span', 'pc-new', tl('Nouveau')));
+      else if (bd.text) b.append(h('span', `room-badge pc-badge${bd.hot ? ' hot' : ''}`, bd.text));
+      b.setAttribute('aria-label', `${a.name}${bd.text ? ` (${bd.text})` : ''}`);
+      b.onclick = () => {
+        for (const f of inside) g.seeFeature(f.id);
+        this.computer!.app = a.id;
+        this.renderComputer();
+      };
+      grid.append(b);
+    }
+    home.append(grid);
+    // la dernière nouvelle, en bas de l'écran
+    const last = this.messages[0];
+    if (last) {
+      const n = h('button', `pc-notif${last.read ? '' : ' unread'}`);
+      n.append(iconCanvas(last.icon, 1, 'pc-notif-icon'), h('span', 'pc-notif-text', last.text));
+      n.onclick = () => {
+        this.computer!.app = 'messages';
+        this.renderComputer();
+      };
+      home.append(n);
+    }
+    return home;
   }
 
   /** La boîte de réception : tout ce qui s'est passé à la brasserie ; l'ouvrir marque tout comme lu. */
@@ -2084,7 +2119,7 @@ export class App {
     // l'ordinateur : une place de plus au tableau à chaque niveau
     const next = COMPUTERS[g.computerLevel];
     const foot = h('div', 'pc-foot');
-    foot.append(h('span', 'hint', tl('Tableau : {0} emplacements', g.boardSlots)));
+    foot.append(h('span', 'hint', tl('{0} · {1} emplacements', COMPUTERS[g.computerLevel - 1]!.name, g.boardSlots)));
     if (next) {
       const b = this.btn('btn small', tl('+1 place · {0}', moneyShort(next.cost)), () => {
         const r = g.upgradeComputer();
@@ -3307,6 +3342,188 @@ export class App {
   }
 
   // ------------------------------------------------------------------ pages
+
+  /** Statistiques (application de l'ordinateur) : un aperçu en direct des ventes et de la brasserie. */
+  private dashboardPage(g: Game, page: HTMLElement): void {
+    const scroll = page.scrollTop;
+    page.replaceChildren();
+    // chiffres clés
+    const kpis = h('div', 'kpis');
+    const kpi = (label: string, value: string, sub?: string) => {
+      const c = h('div', 'kpi');
+      c.append(h('div', 'section-title', label), h('div', 'kpi-value', value));
+      if (sub) c.append(h('div', 'kpi-sub', sub));
+      kpis.append(c);
+    };
+    const minutes = g.salesMinutes();
+    const hour = g.revenueLastHour;
+    const last5 = minutes.slice(-5).reduce((s, m) => s + m.bar + m.orders + m.wholesale, 0);
+    kpi(tl('Dernière heure'), moneyShort(hour), tl('{0}/min ces 5 min', moneyInt(last5 / 5)));
+    kpi(tl('Recettes totales'), moneyShort(g.totalRevenue), tl('{0} vendus', liters(g.totalLiters)));
+    kpi(tl('Marque'), starText(g.brand), tl('{0} clients/h au bar', fmtRate(g.barRate * 60)));
+    kpi(tl('Brassins'), String(g.batchesDone), tl('{0} en cours', g.batches.length));
+    page.append(kpis);
+
+    // ventes minute par minute
+    const chart = h('div', 'card dash-chart');
+    chart.append(h('div', 'section-title', tl('Ventes · 60 dernières minutes')));
+    const legend = h('div', 'legend');
+    for (const src of SALE_SOURCES) {
+      const it = h('span', 'legend-item');
+      const sw = h('span', 'legend-swatch');
+      sw.style.background = SOURCE[src].color;
+      it.append(sw, h('span', '', SOURCE[src].name));
+      legend.append(it);
+    }
+    const tip = h('div', 'chart-tip');
+    const canvas = h('canvas', 'sales-canvas');
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', tl('Ventes de la dernière heure : {0}', moneyInt(hour)));
+    const axis = h('div', 'chart-axis');
+    axis.append(h('span', '', tl('−60 min')), h('span', '', '−30'), h('span', '', 'maintenant'));
+    chart.append(legend, tip, canvas, axis);
+    page.append(chart);
+    const showTip = () => {
+      const i = this.dashPick;
+      const m = i != null ? minutes[i] : undefined;
+      if (!m) {
+        tip.textContent = hour ? tl('Touche une barre pour le détail') : tl('Pas encore de vente cette heure-ci');
+        tip.classList.add('dim');
+        return;
+      }
+      tip.classList.remove('dim');
+      const ago = minutes.length - 1 - i!;
+      const parts = SALE_SOURCES.filter((s) => m[s] > 0).map((s) => `${SOURCE[s].name} ${moneyInt(m[s])}`);
+      tip.textContent = `${ago ? tl('Il y a {0} min', ago) : tl('Cette minute')} : ${moneyInt(m.bar + m.orders + m.wholesale)}${parts.length ? ` · ${parts.join(' · ')}` : ''}`;
+    };
+    const draw = () => this.drawSales(canvas, minutes);
+    const pick = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect();
+      const i = Math.floor(((e.clientX - r.left) / r.width) * minutes.length);
+      this.dashPick = Math.max(0, Math.min(minutes.length - 1, i));
+      showTip();
+      draw();
+    };
+    canvas.addEventListener('pointerdown', pick);
+    canvas.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && pick(e));
+    canvas.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      this.dashPick = null;
+      showTip();
+      draw();
+    });
+    showTip();
+    requestAnimationFrame(draw); // il faut la taille réelle du canevas
+
+    // d'où vient l'argent (depuis le début)
+    const split = h('div', 'card');
+    split.append(h('div', 'section-title', tl('Répartition des recettes')));
+    const totals: Record<SaleSource, number> = { bar: g.barRevenue, orders: g.ordersRevenue, wholesale: g.wholesaleRevenue };
+    const sum = Math.max(1e-9, totals.bar + totals.orders + totals.wholesale);
+    for (const src of SALE_SOURCES) {
+      const row = h('div', 'split-row');
+      const bar = h('div', 'split-bar');
+      const fill = h('div', 'split-fill');
+      fill.style.width = `${(totals[src] / sum) * 100}%`;
+      fill.style.background = SOURCE[src].color;
+      bar.append(fill);
+      row.append(h('span', 'split-name', SOURCE[src].name), bar, h('span', 'split-value', moneyShort(totals[src])));
+      split.append(row);
+    }
+    page.append(split);
+
+    // la brasserie en direct
+    const live = h('div', 'card');
+    live.append(h('div', 'section-title', tl('En direct')));
+    const line = (k: string, v: string, cls = '') => {
+      const r = h('div', `live-row ${cls}`);
+      r.append(h('span', '', k), h('span', 'live-value', v));
+      live.append(r);
+    };
+    const sorted = [...g.batches].sort((a, b) => b.stage - a.stage);
+    if (!sorted.length) line(tl('Atelier'), tl('à l\'arrêt'), 'dim');
+    for (const b of sorted) {
+      const id = STATION_ORDER[b.stage]!;
+      const name = g.beer(b.beerId)?.name ?? tl('Essai');
+      line(`${name} · ${STATIONS[id].step}`, b.waiting ? '⏸' : clock(b.duration - b.elapsed));
+    }
+    if (g.tastable) line(tl('Essai'), tl('à goûter 🍺'));
+    line(tl('Stockage'), g.storageFull ? tl('plein !') : `${Math.round((g.stored / g.storageCap) * 100)} %`, g.storageFull ? 'bad' : '');
+    const taps = g.taps.filter((t) => t.glasses > 0).length;
+    line(tl('Bar'), tl('{0}/{1} tireuses · {2} verres', taps, g.taps.length, g.glassesLeft));
+    if (g.partying) line(tl('Fête'), `🎉 ${clock(g.partyUntil - g.time)}`);
+    const fc = this.forecast(g);
+    if (fc) line(tl('File de brassins'), `${g.planned} · ${fc.res.done ? tl('fin dans {0}', clock(fc.at + fc.res.total - g.time)) : BLOCKED_TEXT[fc.res.blocked ?? 'slow']}`, fc.res.done ? '' : 'bad');
+    else line(tl('File de brassins'), 'vide');
+    line(tl('Commandes'), g.orders.length ? tl('{0} en attente{1}', g.orders.length, g.readyOrders.length ? tl(' · {0} prête{1}', g.readyOrders.length, g.readyOrders.length > 1 ? 's' : '') : '') : 'aucune');
+    page.append(live);
+
+    // les bières qui rapportent le plus
+    if (g.beers.length) {
+      const top = h('div', 'card');
+      top.append(h('div', 'section-title', tl('Ma gamme')));
+      const list = h('div', 'stock-list');
+      for (const b of [...g.beers].sort((a, c) => c.revenue - a.revenue)) {
+        const el = h('div', 'stock-line');
+        const thumb = h('canvas', 'label-thumb');
+        drawLabel(thumb, b.label, b.name);
+        // deux lignes : le nom et les étoiles, puis les litres vendus et la recette (rien ne dépasse sur un petit écran)
+        const info = h('div', 'dash-beer-info');
+        const top1 = h('div', 'dash-beer-top');
+        top1.append(h('span', 'stock-name', b.name), h('span', 'pop-stars', starText(b.pop)));
+        info.append(top1, h('span', 'stock-qty', `${liters(b.liters)} · ${moneyShort(b.revenue)}`));
+        el.append(thumb, info);
+        list.append(el);
+      }
+      top.append(list);
+      page.append(top);
+    }
+    page.scrollTop = scroll;
+  }
+
+  /** Barres empilées par source, une par minute ; la minute touchée est mise en avant. */
+  private drawSales(canvas: HTMLCanvasElement, minutes: ReturnType<Game['salesMinutes']>): void {
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(1, canvas.clientWidth);
+    const hh = Math.max(1, canvas.clientHeight);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(hh * dpr);
+    const ctx = canvas.getContext('2d')!;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, hh);
+    const max = Math.max(1, ...minutes.map((m) => m.bar + m.orders + m.wholesale));
+    const top = 14;
+    const base = hh - 1;
+    // graduation discrète : le maximum de l'heure
+    ctx.fillStyle = '#5c4a6e';
+    ctx.fillRect(0, top, w, 1);
+    ctx.fillRect(0, base, w, 1);
+    ctx.font = '14px VT323, monospace';
+    ctx.fillStyle = '#bcaecb';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(moneyInt(max), 0, top - 1);
+    const slot = w / minutes.length;
+    const bw = Math.max(1, slot - 1);
+    minutes.forEach((m, i) => {
+      let y = base;
+      const x = i * slot;
+      const dim = this.dashPick != null && this.dashPick !== i;
+      ctx.globalAlpha = dim ? 0.45 : 1;
+      for (const src of SALE_SOURCES) {
+        const v = m[src];
+        if (v <= 0) continue;
+        const bh = Math.max(1, ((base - top) * v) / max);
+        ctx.fillStyle = SOURCE[src].color;
+        ctx.fillRect(x, y - bh, bw, bh - (y < base ? 1 : 0)); // 1 px de fond entre deux segments
+        y -= bh;
+      }
+    });
+    ctx.globalAlpha = 1;
+    if (this.dashPick != null) {
+      ctx.fillStyle = '#f6ecd6';
+      ctx.fillRect(this.dashPick * slot, base - 1, bw, 2);
+    }
+  }
 
   // ------------------------------------------------------------------ magasin
 

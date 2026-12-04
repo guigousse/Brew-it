@@ -1214,11 +1214,6 @@ const dict: Record<string, string> = {
   "Un essai avec tes propres réglages : touche une machine de l'atelier pour les changer.": "Una prueba con tus propios ajustes: toca una máquina del taller para cambiarlos.",
   "Touche « Brasser », puis « Nouvel essai ».": "Toca «Elaborar» y luego «Nueva prueba».",
   "Choisis un style : je règle les machines pour toi. Malt, houblon et levure de qualité améliorent sa recette. Tu préfères tout régler toi-même ? Le mode expert est en bas.": "Elige un estilo: yo ajusto las máquinas. Malta, lúpulo y levadura de calidad mejoran su receta. ¿Prefieres ajustarlo todo tú? El modo experto está abajo.",
-  "Tableau des commandes": "Tablón de pedidos",
-  "Ordinateur : messages et concours": "Ordenador: mensajes y concursos",
-  "Tableau : {0} emplacements": "Tablón: {0} espacios",
-  "Une lettre arrive… Les clients épinglent leurs commandes au tableau du bureau.": "Llega una carta… Los clientes clavan sus pedidos en el tablón de la oficina.",
-  "Une lettre vient d'arriver : un client veut ta bière ! Touche le tableau des commandes.": "Acaba de llegar una carta: ¡un cliente quiere tu cerveza! Toca el tablón de pedidos.",
-  "Première commande livrée ! Les commandes paient bien mieux que le grossiste : surveille ton tableau.": "¡Primer pedido entregado! Los pedidos pagan mucho mejor que el mayorista: vigila tu tablón.",
+  "Statistiques": "Estadísticas",
 };
 export default dict;

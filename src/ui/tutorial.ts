@@ -6,14 +6,14 @@
  * Gaston offre un boost des machines au premier brassin, et donne un coup de main (×4) aux brassins de la visite :
  * on goûte, puis on branche son premier fût, sans longue attente.
  *
- * Une lettre arrive au bureau : on livre sa première commande depuis le tableau des commandes.
+ * Pendant que les fûts se remplissent, une lettre arrive au bureau : on livre sa première commande depuis l'ordinateur.
  * À la fin (ou si on passe la visite), Gaston offre 25 diamants : le joueur part de zéro.
  *
  * Seul l'élément montré (et la bulle de Gaston) répond au doigt : des caches transparents couvrent le reste de
  * l'écran, pour que le joueur ne se perde pas en touchant n'importe où.
  *
  * Une étape se cache quand une fiche ou une fenêtre s'ouvre, sauf celles qu'elle guide (`sheets`, `modals`) :
- * l'assistant « Brasser », le tableau des commandes et le changement de fût sont guidés de l'intérieur.
+ * l'assistant « Brasser », l'ordinateur et le changement de fût sont guidés de l'intérieur.
  *
  * L'étape en cours est `game.tips` (sauvegardée) ; TUTO_DONE quand la visite est finie ou passée.
  */
@@ -27,7 +27,7 @@ export type TourView = 'office' | 'workshop' | 'storage' | 'bar' | 'shop';
 export type TourTarget =
   | 'computer' | 'display' | 'officePlaque' | 'mill' | 'mash' | 'brewBtn' | 'racks' | 'counter' | 'barBtns'
   | 'money' | 'taste' | 'boost' | 'planAdd' | 'planList' | 'wizBeer' | 'wizKeg' | 'wizBack' | 'wizPlus' | 'wizGo'
-  | 'tapLine' | 'kegBeer' | 'board' | 'orderSend' | 'trialGo' | 'tasteKeep' | 'labelCard' | 'wizBottle' | 'cheapMachine' | 'stationUp' | 'storagePlaque' | `nav:${TourView}`;
+  | 'tapLine' | 'kegBeer' | 'pcOrders' | 'orderSend' | 'trialGo' | 'tasteKeep' | 'labelCard' | 'wizBottle' | 'cheapMachine' | 'stationUp' | 'storagePlaque' | `nav:${TourView}`;
 
 /** L'assistant « Brasser » ouvert : son étape et le format choisi. */
 export interface TourWiz { step: 'beer' | 'format' | 'count' | 'trial'; format: 'bottle' | 'keg'; count: number }
@@ -40,9 +40,9 @@ export interface TourHost {
   target(t: TourTarget): HTMLElement | HTMLElement[] | null;
   /** La fiche ouverte (« station » pour une machine, « brew », « bar »…), ou null. */
   sheet(): string | null;
-  /** La fenêtre ouverte (« kegSwap » pour le changement de fût, « computer » pour l'ordinateur ou le tableau des commandes, « other » pour les autres), ou null. */
+  /** La fenêtre ouverte (« kegSwap » pour le changement de fût, « computer » pour l'ordinateur, « other » pour les autres), ou null. */
   modal(): string | null;
-  /** Ce qu'affiche l'ordinateur (« orders » : le tableau des commandes). */
+  /** L'application ouverte sur l'ordinateur (null : le menu). */
   pcApp(): string | null;
   /** Ferme la fiche et la fenêtre ouvertes. */
   close(): void;
@@ -111,16 +111,18 @@ const planText = (g: Game, h: TourHost): string => {
   return tl('Reviens en arrière et choisis « Fûts ».');
 };
 
-/** Livrer la première commande : le tableau des commandes du bureau, puis « Envoyer ». */
+/** Livrer la première commande : l'ordinateur, l'application Commandes, puis « Envoyer ». */
 const orderTarget = (g: Game, h: TourHost): TourTarget | undefined => {
   g.tourLetter();
-  if (h.modal() !== 'computer' || h.pcApp() !== 'orders') return 'board';
+  if (h.modal() !== 'computer') return 'computer';
   if (!g.orders.length) return undefined;
+  if (h.pcApp() !== 'orders') return 'pcOrders';
   return g.readyOrders.length ? 'orderSend' : undefined;
 };
 const orderText = (g: Game, h: TourHost): string => {
-  if (!g.orders.length) return tl('Une lettre arrive… Les clients épinglent leurs commandes au tableau du bureau.');
-  if (h.modal() !== 'computer' || h.pcApp() !== 'orders') return tl('Une lettre vient d\'arriver : un client veut ta bière ! Touche le tableau des commandes.');
+  if (!g.orders.length) return tl('Une lettre arrive… Les clients écrivent à l\'ordinateur du bureau.');
+  if (h.modal() !== 'computer') return tl('Une lettre vient d\'arriver : un client veut ta bière ! Touche l\'ordinateur.');
+  if (h.pcApp() !== 'orders') return tl('Ouvre « Commandes ».');
   if (!g.readyOrders.length) return tl('Tes bouteilles finissent d\'arriver au stockage… encore un instant.');
   return tl('Ta bière convient : touche « Envoyer ». Le client paie tout de suite.');
 };
@@ -184,7 +186,7 @@ export const TOUR: readonly Step[] = [
   { target: 'nav:office', text: (g) => { g.tourLetter(); return tl('Bravo ! Un client t\'a déjà écrit : allons au bureau.'); }, done: (_, h) => h.view() === 'office' },
   { view: 'office', target: orderTarget, text: orderText, modals: ['computer'], done: (g) => g.ordersDone > 0 },
   {
-    modals: ['computer'], text: tl('Première commande livrée ! Les commandes paient bien mieux que le grossiste : surveille ton tableau.'),
+    modals: ['computer'], text: tl('Première commande livrée ! Les commandes paient bien mieux que le grossiste : surveille ton ordinateur.'),
     next: tl('Suivant'), action: (_, h) => h.close(),
   },
   {
