@@ -2253,7 +2253,7 @@ export class App {
     box.checked = g.autoWholesale;
     box.onchange = () => (g.autoWholesale = box.checked);
     auto.append(box, h('span', '', tl('Vendre automatiquement quand le stockage est plein')));
-    card.append(auto, h('p', 'hint', tl('Il reprend tout, bouteilles et fûts, sans limite, à peine plus cher que ce qu\'ils t\'ont coûté : de quoi toujours pouvoir rebrasser. Pour gagner de l\'argent, livre des commandes.')));
+    card.append(auto, h('p', 'hint', tl('Il reprend tout, bouteilles et fûts, sans limite, un peu plus cher que ce qu\'ils t\'ont coûté : de quoi toujours pouvoir rebrasser. Les commandes et le bar paient bien mieux.')));
     const beers = g.beers.filter((b) => (b.stock > 0 || b.kegs.length > 0) && b.tasting.quality >= DRINKABLE_MIN);
     if (!beers.length) card.append(h('p', 'hint', tl('Rien en stock.')));
     for (const b of beers) {

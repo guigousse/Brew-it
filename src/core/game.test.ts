@@ -1,5 +1,5 @@
 import { GASTON_RECIPE, verdictOf } from './brewing/model';
-import { BAR_MESSAGE, BAR_MESSAGE_MAX, doubleMinimum, Game, simulateOffline, TUTO_DONE } from './game';
+import { BAR_MESSAGE, BAR_MESSAGE_MAX, doubleMinimum, Game, simulateOffline, TUTO_DONE, WHOLESALE_MARGIN } from './game';
 import { DEFAULT_LABEL } from './label';
 import { AD_EXTEND, adCost, ADS, BAR, kegSpace, PARTY } from './market';
 import { COMPUTERS, WHOLESALE_PRICE, drawOrder, orderGems, FIRST_ORDER_S, openTypes, ORDER_LIFE_MAX_S, STARTER_MAX_BOTTLES, fits, type Order } from './orders';
@@ -324,7 +324,7 @@ describe('jeu', () => {
     expect(back.gems).toBe(g.gems + 50);
     expect(back.boostOf('wholesale')).toBeNull();
   });
-  it('le grossiste reprend tout, sans quota, au coût de production plus 10 %', () => {
+  it('le grossiste reprend tout, sans quota, au coût de production × WHOLESALE_MARGIN', () => {
     const g = withBeer(0);
     g.autoWholesale = false;
     const beer = g.beers[0]!;
@@ -332,7 +332,7 @@ describe('jeu', () => {
     const cost = g.brewCost(beer.recipe, g.batchLiters, 'bottle') / g.batchLiters; // au litre
     const r = g.sellWholesale(beer.id, 10_000);
     expect(r.sold).toBe(10_000); // pas de quota
-    expect(r.amount!).toBeCloseTo(10_000 * 0.33 * cost * 1.1, 5);
+    expect(r.amount!).toBeCloseTo(10_000 * 0.33 * cost * WHOLESALE_MARGIN, 5);
     expect(r.amount! / (10_000 * 0.33)).toBeGreaterThan(cost); // toujours un peu plus que ce qu'elle a coûté
     // les fûts aussi
     beer.kegs = [20, 20, 20];
@@ -342,7 +342,7 @@ describe('jeu', () => {
     beer.stock = 100;
     g.gems = 50;
     expect(g.buyBoost('broker').ok).toBe(true);
-    expect(g.sellWholesale(beer.id, 100).amount!).toBeCloseTo(100 * 0.33 * cost * 1.1 * 1.5, 5);
+    expect(g.sellWholesale(beer.id, 100).amount!).toBeCloseTo(100 * 0.33 * cost * WHOLESALE_MARGIN * 1.5, 5);
   });
   it('vente automatique : seulement quand le stockage plein bloque la production', () => {
     const g = withBeer(1e5);

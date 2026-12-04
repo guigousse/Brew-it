@@ -952,7 +952,7 @@ const dict: Record<string, string> = {
   "{0} : voir ses réglages": "{0}: ver sus ajustes",
   "Améliorer {0} : {1}": "Mejorar {0}: {1}",
   "★{0} {1} quand toutes les machines sont au niveau {0}.": "★{0} {1} cuando todas las máquinas estén en el nivel {0}.",
-  'Il reprend tout, bouteilles et fûts, sans limite, à peine plus cher que ce qu\'ils t\'ont coûté : de quoi toujours pouvoir rebrasser. Pour gagner de l\'argent, livre des commandes.': 'Se lo lleva todo, botellas y barriles, sin límite, por apenas un poco más de lo que te costaron: lo justo para poder volver a elaborar siempre. Para ganar dinero, entrega pedidos.',
+  'Il reprend tout, bouteilles et fûts, sans limite, un peu plus cher que ce qu\'ils t\'ont coûté : de quoi toujours pouvoir rebrasser. Les commandes et le bar paient bien mieux.': 'Se lo lleva todo, botellas y barriles, sin límite, por un poco más de lo que te costaron: lo justo para poder volver a elaborar siempre. Los pedidos y el bar pagan mucho mejor.',
   '{0} la bouteille': '{0} la botella',
 };
 export default dict;

@@ -34,8 +34,8 @@ export const TICK_RATE = 20;
 export const TICK_DT = 1 / TICK_RATE;
 export const BOTTLE_L = 0.33;
 
-/** Le grossiste paie le coût de production plus 10 % : un filet de sécurité, pas une source de profit. */
-export const WHOLESALE_MARGIN = 1.1;
+/** Le grossiste paie le coût de production × 1,75 : on ne manque jamais de fonds, et la partie garde sa durée (~J31). */
+export const WHOLESALE_MARGIN = 1.75;
 /** Pubs vidéo récompensées : chaque usage est limité à 3 par jour (jour local). */
 export type AdReward = 'double' | 'prospect';
 export const AD_DAILY = 3;
@@ -1384,7 +1384,7 @@ export class Game {
   }
 
   /**
-   * Le grossiste reprend bouteilles et fûts à tout moment, sans quota, à peine plus cher que leur coût de production.
+   * Le grossiste reprend bouteilles et fûts à tout moment, sans quota, un peu plus cher que leur coût de production (× 1,75).
    */
   sellWholesale(beerId: number, n: number, format: Format = 'bottle'): CommandResult & { amount?: number; sold?: number } {
     const beer = this.beer(beerId);

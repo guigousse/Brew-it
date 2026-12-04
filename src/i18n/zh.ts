@@ -952,7 +952,7 @@ const dict: Record<string, string> = {
   "{0} : voir ses réglages": "{0}：查看设置",
   "Améliorer {0} : {1}": "升级{0}：{1}",
   "★{0} {1} quand toutes les machines sont au niveau {0}.": "所有机器达到 {0} 级时，升为 ★{0} {1}。",
-  'Il reprend tout, bouteilles et fûts, sans limite, à peine plus cher que ce qu\'ils t\'ont coûté : de quoi toujours pouvoir rebrasser. Pour gagner de l\'argent, livre des commandes.': '他什么都收，瓶装和桶装，不限数量，价格只比你的成本略高一点：足够让你一直有钱继续酿造。想赚钱，就去完成订单。',
+  'Il reprend tout, bouteilles et fûts, sans limite, un peu plus cher que ce qu\'ils t\'ont coûté : de quoi toujours pouvoir rebrasser. Les commandes et le bar paient bien mieux.': '他什么都收，瓶装和桶装，不限数量，价格比你的成本高一点：足够让你一直有钱继续酿造。订单和酒吧赚得多得多。',
   '{0} la bouteille': '每瓶 {0}',
 };
 export default dict;
