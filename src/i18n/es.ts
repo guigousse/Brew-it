@@ -944,5 +944,13 @@ const dict: Record<string, string> = {
   "‹ Précédent": "‹ Anterior",
   "Suivant ›": "Siguiente ›",
   "Valider maintenant": "Validar ahora",
+  "Améliorer les machines": "Mejorar las máquinas",
+  "{0} amélioration{1} possible{1} maintenant": "{0} mejora{1} posible{1} ahora",
+  "Aucune amélioration abordable pour l'instant : livre des commandes !": "Ninguna mejora asequible por ahora: ¡entrega pedidos!",
+  "Niv. {0} · max": "Nv. {0} · máx.",
+  "Niv. {0} → {1}": "Nv. {0} → {1}",
+  "{0} : voir ses réglages": "{0}: ver sus ajustes",
+  "Améliorer {0} : {1}": "Mejorar {0}: {1}",
+  "★{0} {1} quand toutes les machines sont au niveau {0}.": "★{0} {1} cuando todas las máquinas estén en el nivel {0}.",
 };
 export default dict;

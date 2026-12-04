@@ -944,5 +944,13 @@ const dict: Record<string, string> = {
   "‹ Précédent": "‹ 上一步",
   "Suivant ›": "下一步 ›",
   "Valider maintenant": "现在确认",
+  "Améliorer les machines": "升级机器",
+  "{0} amélioration{1} possible{1} maintenant": "现在可以升级 {0} 台",
+  "Aucune amélioration abordable pour l'instant : livre des commandes !": "暂时没有买得起的升级：去送订单吧！",
+  "Niv. {0} · max": "{0} 级 · 满级",
+  "Niv. {0} → {1}": "{0} 级 → {1} 级",
+  "{0} : voir ses réglages": "{0}：查看设置",
+  "Améliorer {0} : {1}": "升级{0}：{1}",
+  "★{0} {1} quand toutes les machines sont au niveau {0}.": "所有机器达到 {0} 级时，升为 ★{0} {1}。",
 };
 export default dict;

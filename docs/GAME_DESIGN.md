@@ -338,3 +338,8 @@ Si le joueur n'a plus d'argent et que rien ne peut en rapporter (aucun brassin e
 
 ## Éditeur d'étiquette
 **Étape par étape** : l'aperçu reste en haut (l'étiquette en grand et la bouteille, mis à jour à chaque choix), puis un élément à la fois, avec « Étape 2/7 · Bouteille », une phrase, et des pastilles pour sauter à une étape : **Nom**, **Bouteille**, **Forme**, **Fond**, **Motif** (et sa couleur), **Emblème** (et la pierre du diamant), **Texte** (police et couleur). « ‹ Précédent » / « Suivant › », « Valider l'étiquette » à la dernière étape, et « Valider maintenant » à tout moment. Ce qui n'est pas débloqué porte un cadenas et renvoie au magasin.
+
+## Fiche de la brasserie (toucher le titre de l'atelier)
+Le niveau de la brasserie, puis **« Améliorer les machines »** : « 3 améliorations possibles maintenant », et une ligne par machine avec son dessin, son nom, **« Niv. 1 → 2 »** et un bouton au prix de l'amélioration, qui l'achète tout de suite. Les améliorations abordables passent en tête, encadrées d'or (bouton doré) ; les autres gardent leur prix en grisé ; une machine au maximum affiche « Niv. 5 · max ». Toucher le nom ouvre les réglages de la machine. En bas : le niveau suivant (« ★2 Garage quand toutes les machines sont au niveau 2 ») et ce qu'il débloque.
+
+Le **tout premier brassin**, guidé par Gaston, plafonne à « Bonne » (15,6/20) : le joueur voit qu'il peut faire mieux.

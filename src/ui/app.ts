@@ -2723,7 +2723,11 @@ export class App {
     this.onSent?.();
   }
 
-  /** Fiche de la brasserie : son niveau, ce qui manque pour le suivant et ce qu'il débloque. */
+  /**
+   * Fiche de la brasserie : son niveau, puis chaque machine avec « Niv. 1 → 2 » et le bouton qui l'améliore tout de
+   * suite. Les améliorations abordables passent en tête, encadrées d'or ; ce qui manque pour le niveau suivant et ce
+   * qu'il débloque viennent ensuite.
+   */
   openBrewery(levelUp = false): void {
     const g = this.game();
     const lv = g.breweryLevel;
@@ -2731,25 +2735,53 @@ export class App {
     card.append(h('div', 'verdict big v-top', `★ ${lv} · ${g.breweryName}`));
     const opened = CLIENT_TYPES.filter((d) => d.level === lv && d.level > 1);
     if (levelUp && opened.length) card.append(h('p', 'note', tl('Nouveaux clients : {0}', opened.map((d) => d.label).join(', '))));
-    if (lv < MAX_LEVEL) {
-      card.append(h('div', 'section-title', tl('Prochain : ★{0} {1}', lv + 1, BREWERY_NAMES[lv])));
-      const list = h('div', 'brewery-list');
-      for (const id of STATION_ORDER) {
-        const ok = g.level(id) > lv;
-        const row = h('div', `brewery-row${ok ? ' ok' : ''}`);
-        row.append(img(stationCanvas(id, g.level(id)), 'pix brewery-pic'), h('span', '', STATIONS[id].step), h('span', 'brewery-state', ok ? '✓' : tl('niv. {0}', g.level(id))));
-        row.onclick = () => {
-          this.closeModal();
-          this.goRoom('workshop');
-          this.open({ kind: 'station', id });
-        };
-        list.append(row);
+    // les machines : les améliorations abordables d'abord
+    const can = (id: StationId) => g.level(id) < MAX_LEVEL && g.money >= g.upgradeCost(id);
+    const ids = [...STATION_ORDER].sort((x, y) => Number(can(y)) - Number(can(x)));
+    const n = ids.filter(can).length;
+    card.append(h('div', 'section-title', tl('Améliorer les machines')));
+    card.append(h('p', n ? 'note' : 'hint', n ? tl('{0} amélioration{1} possible{1} maintenant', n, n > 1 ? 's' : '') : tl('Aucune amélioration abordable pour l\'instant : livre des commandes !')));
+    const list = h('div', 'brewery-list');
+    for (const id of ids) {
+      const cur = g.level(id);
+      const max = cur >= MAX_LEVEL;
+      const row = h('div', `brewery-row${can(id) ? ' ready' : ''}${max ? ' ok' : ''}`);
+      const info = h('button', 'brewery-info');
+      info.append(h('span', 'brewery-name', STATIONS[id].step), h('span', 'brewery-level', max ? tl('Niv. {0} · max', cur) : tl('Niv. {0} → {1}', cur, cur + 1)));
+      info.setAttribute('aria-label', tl('{0} : voir ses réglages', STATIONS[id].step));
+      info.onclick = () => {
+        this.closeModal();
+        this.goRoom('workshop');
+        this.open({ kind: 'station', id });
+      };
+      row.append(img(stationCanvas(id, cur), 'pix brewery-pic'), info);
+      if (max) row.append(h('span', 'brewery-state', '✓'));
+      else {
+        const cost = g.upgradeCost(id);
+        const b = this.btn('btn small brewery-up', moneyShort(cost), () => {
+          const before = g.breweryLevel;
+          const r = g.upgrade(id);
+          if (!r.ok) return this.toast(r.reason!, 'bad');
+          sfx.play('upgrade');
+          this.toast(tl('{0} installé !', STATIONS[id].names[cur]), 'good');
+          this.sheetKey = '';
+          // la brasserie a grandi : l'événement ouvre la fiche « Ta brasserie grandit ! » ; sinon, on la redessine
+          if (g.breweryLevel === before) this.openBrewery();
+        });
+        b.setAttribute('aria-label', tl('Améliorer {0} : {1}', STATIONS[id].step, moneyInt(cost)));
+        b.classList.toggle('primary', can(id));
+        this.costGate(b, cost);
+        row.append(b);
       }
+      list.append(row);
+    }
+    card.append(list);
+    if (lv < MAX_LEVEL) {
       const next = CLIENT_TYPES.filter((d) => d.level === lv + 1);
-      card.append(list);
-      if (next.length) card.append(h('p', 'hint', tl('Débloque : {0}', next.map((d) => d.label).join(', '))));
+      card.append(h('p', 'hint', tl('★{0} {1} quand toutes les machines sont au niveau {0}.', lv + 1, BREWERY_NAMES[lv])
+        + (next.length ? ` ${tl('Débloque : {0}', next.map((d) => d.label).join(', '))}` : '')));
     } else card.append(h('p', 'note', tl('Niveau maximal')));
-    card.append(this.btn('btn primary', tl('Fermer'), () => this.closeModal()));
+    card.append(this.btn('btn', tl('Fermer'), () => this.closeModal()));
   }
 
   private openOptions(): void {

@@ -1,4 +1,4 @@
-import { GASTON_RECIPE } from './brewing/model';
+import { GASTON_RECIPE, verdictOf } from './brewing/model';
 import { BAR_MESSAGE, BAR_MESSAGE_MAX, doubleMinimum, Game, simulateOffline, TUTO_DONE } from './game';
 import { DEFAULT_LABEL } from './label';
 import { AD_EXTEND, adCost, ADS, BAR, kegSpace, PARTY } from './market';
@@ -49,7 +49,7 @@ describe('jeu', () => {
     const b = g.tastable!;
     expect(b.bottles).toBe(15);
     expect(b.elapsed).toBeLessThan(b.duration / 5); // dès la première bouteille
-    expect(b.tasting!.quality).toBeGreaterThan(0.85);
+    expect(verdictOf(b.tasting!.quality)).toBe("Bonne"); // le premier brassin de Gaston : bon, pas excellent
   });
 
   it('un essai ne remplit qu\'une bouteille puis attend la dégustation ; recommencer le jette', () => {

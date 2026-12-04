@@ -41,6 +41,8 @@ export type AdReward = 'double' | 'prospect';
 export const AD_DAILY = 3;
 /** `tips` vaut TUTO_DONE quand la visite guidée de Gaston est finie (ou passée). En dessous : l'étape en cours. */
 export const TUTO_DONE = 100;
+/** Le premier brassin de Gaston plafonne à « Bonne » (15,6/20) : on fera mieux avec un meilleur matériel. */
+export const FIRST_BREW_QUALITY = 0.78;
 /**
  * Contre le spam de la proposition « Doubler tes gains ? » : il faut une absence d'au moins 15 min, et 30 min
  * depuis la dernière proposition (regardée, refusée ou fermée). Le plafond de 3 pubs par jour s'y ajoute.
@@ -1586,6 +1588,8 @@ export class Game {
     b.waiting = false;
     if (id === 'bottling') {
       b.tasting = brew(r, this.levels, b.actual as Actual);
+      // le tout premier brassin, guidé par Gaston : une bonne bière, pas encore excellente (le joueur a de quoi progresser)
+      if ((b.actual as Actual).guided) b.tasting = { ...b.tasting, quality: Math.min(b.tasting.quality, FIRST_BREW_QUALITY) };
       if (b.format === 'keg') {
         const kl = kegLiters(b.liters);
         b.kegGlasses = kegGlasses(kl);
