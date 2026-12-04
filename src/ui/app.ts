@@ -528,14 +528,35 @@ export class App {
       barBtns: () => [this.eventsBtn, this.barmanBtn],
       money: () => [this.gemsPill, this.moneyPill],
       taste: () => (this.tasteBtn.classList.contains('hidden') ? null : this.tasteBtn),
+      trialGo: () => this.sheet.querySelector<HTMLElement>('.trial-go'),
+      tasteKeep: () => this.modal.querySelector<HTMLElement>('.taste-keep:not(:disabled)'),
+      labelCard: () => this.modal.querySelector<HTMLElement>('.label-card'),
+      pcOrders: () => this.modal.querySelector<HTMLElement>('.pc-app[data-app="orders"]'),
+      orderSend: () => this.modal.querySelector<HTMLElement>('.order-send:not(:disabled)'),
+      planAdd: () => this.sheet.querySelector<HTMLElement>('.plan-add'),
+      wizBeer: () => this.sheet.querySelector<HTMLElement>('.pick-card:not(.trial):not(.format)'),
+      wizBottle: () => this.sheet.querySelector<HTMLElement>('.pick-card[data-format="bottle"]'),
+      wizPlus: () => this.sheet.querySelector<HTMLElement>('.count-row .knob-btn:last-child'),
+      wizGo: () => this.sheet.querySelector<HTMLElement>('.plan-go'),
+      wizBack: () => this.sheet.querySelector<HTMLElement>('.wiz-back'),
     };
     this.tour = new Tour({
       game: () => this.game(),
       view: () => this.view as TourView,
       goView: (v) => this.goView(v),
       target: (t: TourTarget) => (t.startsWith('nav:') ? this.navTabs.get(t.slice(4) as View)?.btn ?? null : tourTargets[t]?.() ?? null),
-      busy: () => this.modalOpen || !!this.openSheet,
       sheet: () => this.openSheet?.kind ?? null,
+      modal: () => (!this.modalOpen ? null : this.computer ? 'computer'
+        : this.modal.querySelector('.label-card') ? 'label' : this.modal.querySelector('.taste-keep') ? 'taste' : 'other'),
+      pcApp: () => this.computer?.app ?? null,
+      wiz: () => (this.openSheet?.kind === 'brew' && this.wiz ? { step: this.wiz.step, format: this.wiz.format, count: this.wiz.count } : null),
+      close: () => {
+        if (this.modalOpen) this.closeModal();
+        if (this.openSheet) this.close();
+      },
+      finish: () => {
+        this.game().tips = TUTO_DONE;
+      },
       avatar: () => {
         const av = h('canvas', 'mentor-avatar');
         drawGaston(av);
@@ -1076,7 +1097,7 @@ export class App {
   private queueView(g: Game): void {
     const body = this.frameSheet(tl('Brasser'));
     if (g.tastable) body.append(this.btn('btn primary', tl('🍺 Un essai attend : goûter'), () => this.openTasting()));
-    body.append(this.btn('btn primary big', tl('+ Programmer des brassins'), () => this.wizGo('beer', { beerId: null, format: 'bottle', count: 1 })));
+    body.append(this.btn('btn primary big plan-add', tl('+ Programmer des brassins'), () => this.wizGo('beer', { beerId: null, format: 'bottle', count: 1 })));
     // la file et sa capacité
     const head = h('div', 'beer-head');
     head.append(h('span', 'section-title', tl('File des brassins')), h('span', 'stats-line', `${g.planned}/${g.planCap}`));
@@ -1181,6 +1202,7 @@ export class App {
     const grid = h('div', 'pick-grid');
     for (const [f, name, use] of [['bottle', tl('Bouteilles'), tl('Pour le stock et les commandes')], ['keg', tl('Fûts'), tl('Pour les tireuses du bar')]] as const) {
       const card = h('button', `card pick-card format${this.wiz?.format === f ? ' selected' : ''}`);
+      card.dataset.format = f;
       card.setAttribute('aria-label', `${name} : ${use}`);
       card.append(this.beerVisual(beer, f), h('span', 'beer-name', name));
       card.onclick = () => this.wizGo('count', { format: f, count: Math.min(this.wiz?.count ?? 1, Math.max(1, g.planLimit(f))) });
@@ -1229,7 +1251,7 @@ export class App {
     }
     sum.append(h('p', 'hint', tl('Payés au lancement de chaque brassin. Un brassin attend l\'argent et la place dont il a besoin.')));
     body.append(sum);
-    const go = this.btn('btn primary big', room ? tl('Programmer {0} brassin{1}', n, n > 1 ? 's' : '') : g.planRoom ? tl('Stockage plein') : tl('File pleine'), () => {
+    const go = this.btn('btn primary big plan-go', room ? tl('Programmer {0} brassin{1}', n, n > 1 ? 's' : '') : g.planRoom ? tl('Stockage plein') : tl('File pleine'), () => {
       const r = g.planBrew(beer.id, f, n);
       if (!r.ok) return this.toast(r.reason!, 'bad');
       sfx.play('pop');
@@ -1255,7 +1277,7 @@ export class App {
     const can = g.canBrew();
     const busy = !!g.batchAt('mill');
     const label = g.queued ? tl('En attente du moulin…') : can.ok ? (g.broke ? tl('Brasser (offert par Gaston)') : tl('Brasser l\'essai')) : busy ? tl('Brasser au prochain tour') : can.reason!;
-    const go = this.btn('btn primary big', label, () => {
+    const go = this.btn('btn primary big trial-go', label, () => {
       const r = busy ? g.queueBrew() : g.brew();
       if (!r.ok) return this.toast(r.reason!, 'bad');
       sfx.play('pop');
@@ -1810,6 +1832,7 @@ export class App {
     const grid = h('div', 'pc-apps');
     for (const a of PC_APPS) {
       const b = h('button', 'pc-app');
+      b.dataset.app = a.id;
       const icon = h('span', 'pc-app-icon');
       icon.append(iconCanvas(a.icon, 3));
       b.append(icon, h('span', 'pc-app-name', a.name));
@@ -2408,7 +2431,7 @@ export class App {
     const ok = t.quality >= DRINKABLE_MIN;
     const full = g.beers.length >= g.rangeSlots;
     const slotCost = g.nextSlotCost;
-    const keep = this.btn('btn primary big', ok ? (full ? tl('Gamme pleine') : tl('Garder cette bière')) : tl('Imbuvable'), () => {
+    const keep = this.btn('btn primary big taste-keep', ok ? (full ? tl('Gamme pleine') : tl('Garder cette bière')) : tl('Imbuvable'), () => {
       this.openLabelEditor(g.beers.length ? '' : tl('Blonde de Gaston'), { ...DEFAULT_LABEL }, (name, label) => {
         const r = g.keepTrial(name, label);
         if (!r.ok) return this.toast(r.reason!, 'bad');
@@ -2527,7 +2550,8 @@ export class App {
     card.append(stones);
     chooser(tl('Police du nom'), 'font', FONTS);
     colors(tl('Couleur du texte et du contour'), 'textColor');
-    card.append(this.btn('btn primary big', tl('Valider l\'étiquette'), () => onDone(input.value, label)));
+    card.classList.add('label-card');
+    card.append(this.btn('btn primary big label-done', tl('Valider l\'étiquette'), () => onDone(input.value, label)));
     redraw();
     void document.fonts?.ready.then(redraw);
   }

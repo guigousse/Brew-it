@@ -696,6 +696,13 @@ export class Game {
     return { ok: true };
   }
 
+  /** Pendant la visite d'accueil : la première lettre arrive tout de suite, pour apprendre à livrer une commande. */
+  tourLetter(): void {
+    if (this.tips >= TUTO_DONE || this.orders.length || this.ordersDone > 0 || !this.orderWaits.length) return;
+    const i = this.orderWaits.indexOf(Math.min(...this.orderWaits));
+    this.orderWaits[i] = 0;
+  }
+
   /** Achète une nouvelle place sur l'étagère de la gamme. */
   buySlot(): CommandResult {
     const cost = this.nextSlotCost;
@@ -1592,7 +1599,8 @@ export class Game {
       ? stationDuration(id, r, lv, (b.kegs ?? 0) * ((b.kegGlasses ?? 20) * 0.25)) * 0.5
       : stationDuration(id, r, lv, b.bottles != null ? b.bottles * BOTTLE_L : b.liters);
     // Premier brassin du tutoriel : Gaston donne un coup de main, tout va 4 fois plus vite.
-    if (this.batchesDone === 0 && this.beers.length === 0 && this.batches.length <= 1) b.duration *= 0.25;
+    // Gaston donne un coup de main au tout premier brassin ; pendant la visite d'accueil, il sort en quelques secondes
+    if (this.batchesDone === 0 && this.beers.length === 0 && this.batches.length <= 1) b.duration *= this.tips < TUTO_DONE ? 0.012 : 0.25;
     this.events.emit({ type: 'stage', batchId: b.id, stage });
   }
 

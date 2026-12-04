@@ -322,14 +322,15 @@ Aucune régie n'est encore branchée : `src/platform/ads.ts` montre une pub de t
 Voir [BALANCE.md](BALANCE.md) : l'audit, les objectifs de rythme et le joueur simulé (`npm run balance`).
 
 ## Accompagnement
-**La visite guidée** (`src/ui/tutorial.ts`). Gaston fait visiter la brasserie, pièce par pièce, en phrases courtes. Un **doigt en pixel art** se déplace jusqu'à l'élément dont il parle, mis en **surbrillance** (cadre doré, le reste de l'écran assombri) ; sa bulle se place en haut ou en bas pour ne pas le cacher.
+**La visite d'accueil** (`src/ui/tutorial.ts`) : courte (dix bulles, une trentaine de secondes pour un joueur rapide) et pensée pour la rétention : un succès immédiat, une bière à soi, de l'argent et un diamant, puis une raison de revenir.
 
-1. **Bureau** : l'ordinateur (commandes, grossiste, tendances), le présentoir (la gamme), le nom de la pièce (ses améliorations), puis « Touche Atelier ».
-2. **Atelier** : le chemin du grain de machine en machine ; toucher une machine pour voir ses réglages ; les réglages de Gaston sont gardés pour la blonde ; lancer le premier brassin (Brasser).
-3. **Stockage** (pendant que la bière descend) : les caisses arrivent sur les rayonnages, le surplus part chez le grossiste.
-4. **Bar** : le comptoir (les fûts branchés sur les tireuses), les soirées et le barman, puis l'onglet du magasin (déco, boosts, étiquettes) et, en haut, l'argent et les diamants.
-5. **Retour à l'atelier** : goûter la première bouteille dès qu'elle sort, la garder dans la gamme ; Gaston montre le bureau pour livrer les commandes.
+1. **Accueil** : « Bienvenue chez toi ! Moi c'est Gaston, vieux maître brasseur. Cette brasserie est la tienne, et on va en faire la meilleure du pays ! Touche simplement ce que je te montre du doigt. »
+2. **Premier brassin** : l'atelier, Brasser, « Brasser l'essai ». Pendant la visite, l'essai va très vite : la première bouteille sort en moins de 5 secondes.
+3. **Dégustation** : goûter, « Garder cette bière », puis **la baptiser** (nom et couleurs de l'étiquette) : le joueur s'attache à sa bière.
+4. **Première commande** : une lettre arrive tout de suite au bureau (une commande de démarrage, que la blonde suffit à remplir) ; l'ordinateur, Commandes, « Envoyer » : de l'argent, et un diamant en pourboire.
+5. **Programmer des brassins** (3 en bouteilles, guidés écran par écran dans l'assistant) : la brasserie tourne même appli fermée, il y aura des gains à récolter au retour.
+6. **Le mot de la fin** : « reviens récolter tes gains, et double-les avec une pub. Prochain objectif : améliorer tes machines (la flèche verte te prévient) » ; « À moi de jouer ! ».
 
-Certaines étapes attendent un geste (toucher un onglet, ouvrir une machine, brasser, goûter) ; les autres avancent avec « Suivant ». Hors de la pièce de l'étape, Gaston montre l'onglet pour y revenir. « Passer la visite » l'arrête. Une étape déjà accomplie passe toute seule. Les parties qui avaient fini l'ancien tuto ne refont pas la visite.
+**Seul ce que montre Gaston répond au doigt** : des caches transparents couvrent le reste de l'écran ; toucher ailleurs fait trembler la bulle et taper le doigt. Sur une étape à « Suivant », seul le bouton fait avancer. La dégustation, l'étiquette, l'ordinateur et l'assistant Brasser sont guidés de l'intérieur (la bulle passe au-dessus). « Passer la visite » reste toujours possible. Hors de la pièce de l'étape, Gaston montre l'onglet pour y revenir ; une étape déjà accomplie passe toute seule.
 
 Si le joueur n'a plus d'argent et que rien ne peut en rapporter (aucun brassin en cours, aucun fût qui coule, aucune commande remplissable avec le stock), Gaston avance les ingrédients, y compris pour les brassins programmés.
