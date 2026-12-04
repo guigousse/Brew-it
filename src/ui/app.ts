@@ -345,7 +345,7 @@ export class App {
   private swallowClick = false;
   private roomsDrawUntil = 0;
   /** Ordinateur allumé : l'application ouverte (null : le menu), et l'écran où elle s'affiche. */
-  private computer: { app: PcApp | null; key: string; ui: HTMLElement } | null = null;
+  private computer: { app: PcApp; key: string; ui: HTMLElement } | null = null;
   /** Boîte de réception du bureau, la plus récente en premier. */
   private messages: Message[] = [];
   /** Zones tactiles des fûts de la cave (leur nombre suit celui des tireuses). */
@@ -436,9 +436,9 @@ export class App {
     this.officeWrap.append(this.officeRoom.canvas);
     const OFFICE_HITS = {
       window: { label: tl('Fenêtre : aller à l\'atelier'), run: () => this.goView('workshop') },
-      board: { label: tl('Panneau des commandes'), run: () => this.openComputer('orders') },
+      board: { label: tl('Tableau des commandes'), run: () => this.openComputer('orders') },
       display: { label: tl('Présentoir : ma gamme'), run: () => this.open({ kind: 'range' }) },
-      computer: { label: tl('Ordinateur'), run: () => this.openComputer() },
+      computer: { label: tl('Ordinateur : messages et concours'), run: () => this.openComputer() },
     };
     for (const hit of this.officeRoom.hits()) {
       const el = h('button', 'station-hit');
@@ -560,8 +560,8 @@ export class App {
       tapLine: () => this.sheet.querySelector<HTMLElement>('.tap-line'),
       kegBeer: () => this.modal.querySelector<HTMLElement>('.keg-swap .tap-line:not(:disabled)'),
       // à l'ordinateur : l'application Commandes, puis la lettre qu'on peut envoyer
-      pcOrders: () => this.modal.querySelector<HTMLElement>('.pc-app[data-app="orders"]'),
       orderSend: () => this.modal.querySelector<HTMLElement>('.order-send:not(:disabled)'),
+      board: () => this.roomHits.find((x) => x.el.dataset.hit === 'board')?.el,
     };
     this.tour = new Tour({
       game: () => this.game(),
@@ -669,7 +669,10 @@ export class App {
     // l'atelier se voit aussi par la fenêtre du bureau
     if (!all && this.view !== 'workshop' && this.view !== 'office') return;
     this.scene.draw(g, t);
-    if (all || this.view === 'office') this.officeRoom.draw(g, t, this.scene);
+    if (all || this.view === 'office') {
+      this.officeRoom.mail = this.unread;
+      this.officeRoom.draw(g, t, this.scene);
+    }
     // étiquettes des appareils
     for (const id of STATION_ORDER) {
       const o = this.overlays.get(id)!;
@@ -1867,6 +1870,21 @@ export class App {
     this.modal.replaceChildren();
     this.modal.classList.remove('hidden');
     const g = this.game();
+    if (app === 'orders') {
+      // les commandes : le tableau de liège du bureau, avec ses lettres épinglées
+      const board = h('div', 'board-panel');
+      board.setAttribute('role', 'dialog');
+      board.setAttribute('aria-label', tl('Tableau des commandes'));
+      const ui = h('div', 'board-ui');
+      board.append(ui);
+      this.modal.append(board);
+      this.ordersView = toPartners ? 'partners' : 'orders';
+      this.computer = { app, key: '', ui };
+      this.renderComputer();
+      return;
+    }
+    // l'ordinateur : la boîte de réception (et les concours, une fois ouverts)
+    app ??= 'messages';
     const pc = h('div', `pc computer pc-lv${Math.min(5, g.computerLevel)}`);
     pc.setAttribute('role', 'dialog');
     pc.setAttribute('aria-label', tl('Ordinateur'));
@@ -1884,7 +1902,6 @@ export class App {
     chin.lastElementChild!.setAttribute('aria-label', tl('Éteindre l\'ordinateur'));
     pc.append(screen, chin);
     this.modal.append(pc);
-    if (app === 'orders') this.ordersView = toPartners ? 'partners' : 'orders';
     this.computer = { app, key: '', ui };
     this.renderComputer();
   }
@@ -1945,86 +1962,53 @@ export class App {
     const scroll = oldBody && oldBody.getAttribute('data-app') === st.app ? oldBody.scrollTop : 0;
     st.key = this.computerKey(g);
     ui.replaceChildren();
+    if (st.app === 'orders') {
+      // le tableau des commandes : un titre, la croix, et les lettres
+      const head = h('div', 'board-head');
+      const x = this.btn('pc-x', '✕', () => this.closeModal());
+      x.setAttribute('aria-label', tl('Fermer'));
+      head.append(h('span', 'board-title', tl('Tableau des commandes')), x);
+      const body = h('div', 'pc-body board-body');
+      body.setAttribute('data-app', st.app);
+      ui.append(head, body);
+      this.ordersTab(g, body);
+      body.scrollTop = scroll;
+      return;
+    }
     // barre du haut : le système, l'heure du jeu
     const bar = h('div', 'pc-bar');
     bar.append(h('span', 'pc-os', tl('BREW OS')), h('span', 'pc-clock', gameClock(g.time)));
     ui.append(bar);
-    if (!st.app) {
-      ui.append(this.pcHome(g));
-      return;
-    }
-    const def = PC_APPS.find((a) => a.id === st.app)!;
     const win = h('div', 'pc-window');
     const head = h('div', 'pc-win-head');
-    const back = this.btn('pc-back', '‹', () => {
-      st.app = null;
-      this.renderComputer();
-    });
-    back.setAttribute('aria-label', tl('Retour au menu'));
-    const title = h('span', 'pc-win-title');
-    title.append(iconCanvas(def.icon, 1, 'pc-win-icon'), h('span', '', def.name));
+    // deux onglets : la boîte de réception, et les concours une fois ouverts
+    const tabs = h('div', 'pc-tabs');
+    for (const a of PC_APPS) {
+      if (a.id === 'orders') continue;
+      const feature = featureById(a.id);
+      if (feature && !g.hasFeature(feature.id)) continue;
+      const fresh = !!feature && !g.featuresSeen.includes(feature.id);
+      const t = this.btn(`pc-tab${st.app === a.id ? ' active' : ''}${fresh ? ' fresh' : ''}`, '', () => {
+        if (feature) g.seeFeature(feature.id);
+        st.app = a.id;
+        this.renderComputer();
+      });
+      t.append(iconCanvas(a.icon, 1, 'pc-win-icon'), h('span', '', a.name));
+      const n = a.id === 'messages' ? this.unread : 0;
+      if (n) t.append(h('span', 'room-badge pc-badge', String(n)));
+      if (fresh) t.append(h('span', 'pc-new', tl('Nouveau')));
+      tabs.append(t);
+    }
     const x = this.btn('pc-x', '✕', () => this.closeModal());
     x.setAttribute('aria-label', tl('Éteindre l\'ordinateur'));
-    head.append(back, title, x);
+    head.append(tabs, x);
     const body = h('div', 'pc-body');
     body.setAttribute('data-app', st.app);
     win.append(head, body);
     ui.append(win);
     if (st.app === 'messages') this.messagesTab(g, body);
-    else if (st.app === 'orders') this.ordersTab(g, body);
     else this.contestsTab(g, body);
     body.scrollTop = scroll;
-  }
-
-  /** Le menu : une icône par application, avec ce qui attend dedans. */
-  private pcHome(g: Game): HTMLElement {
-    const home = h('div', 'pc-home');
-    const ready = g.readyOrders.length;
-    const badge: Record<PcApp, { text: string; hot: boolean }> = {
-      messages: { text: this.unread ? String(this.unread) : '', hot: false },
-      orders: { text: g.orders.length ? String(g.orders.length) : '', hot: ready > 0 },
-      contests: (() => {
-        const open = ([0, 1, 2] as ContestTier[]).filter((t) => g.contestOf(t) && !g.contestOf(t)!.entry);
-        return { text: open.length ? '!' : '', hot: open.some((t) => g.beers.some((b) => g.contestChecks(t, b).every((x) => x.ok))) };
-      })(),
-    };
-    const grid = h('div', 'pc-apps');
-    // ouverture progressive : une application n'apparaît qu'une fois ouverte, avec « Nouveau » tant qu'on ne l'a pas vue
-    for (const a of PC_APPS) {
-      const feature = featureById(a.id);
-      if (feature && !g.hasFeature(feature.id)) continue;
-      // une fonction qui s'ouvre dans cette application (les partenariats dans Commandes) l'allume aussi
-      const inside = FEATURES.filter((f) => featureApp(f.id) === a.id && g.hasFeature(f.id));
-      const fresh = inside.some((f) => !g.featuresSeen.includes(f.id));
-      const b = h('button', `pc-app${fresh ? ' fresh' : ''}`);
-      b.dataset.app = a.id;
-      const icon = h('span', 'pc-app-icon');
-      icon.append(iconCanvas(a.icon, 3));
-      b.append(icon, h('span', 'pc-app-name', a.name));
-      const bd = badge[a.id];
-      if (fresh) b.append(h('span', 'pc-new', tl('Nouveau')));
-      else if (bd.text) b.append(h('span', `room-badge pc-badge${bd.hot ? ' hot' : ''}`, bd.text));
-      b.setAttribute('aria-label', `${a.name}${bd.text ? ` (${bd.text})` : ''}`);
-      b.onclick = () => {
-        for (const f of inside) g.seeFeature(f.id);
-        this.computer!.app = a.id;
-        this.renderComputer();
-      };
-      grid.append(b);
-    }
-    home.append(grid);
-    // la dernière nouvelle, en bas de l'écran
-    const last = this.messages[0];
-    if (last) {
-      const n = h('button', `pc-notif${last.read ? '' : ' unread'}`);
-      n.append(iconCanvas(last.icon, 1, 'pc-notif-icon'), h('span', 'pc-notif-text', last.text));
-      n.onclick = () => {
-        this.computer!.app = 'messages';
-        this.renderComputer();
-      };
-      home.append(n);
-    }
-    return home;
   }
 
   /** La boîte de réception : tout ce qui s'est passé à la brasserie ; l'ouvrir marque tout comme lu. */
@@ -2100,7 +2084,7 @@ export class App {
     // l'ordinateur : une place de plus au tableau à chaque niveau
     const next = COMPUTERS[g.computerLevel];
     const foot = h('div', 'pc-foot');
-    foot.append(h('span', 'hint', tl('{0} · {1} emplacements', COMPUTERS[g.computerLevel - 1]!.name, g.boardSlots)));
+    foot.append(h('span', 'hint', tl('Tableau : {0} emplacements', g.boardSlots)));
     if (next) {
       const b = this.btn('btn small', tl('+1 place · {0}', moneyShort(next.cost)), () => {
         const r = g.upgradeComputer();

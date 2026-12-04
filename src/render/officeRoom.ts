@@ -47,6 +47,8 @@ export interface WorkshopView { canvas: HTMLCanvasElement; b: Bounds }
 
 export class OfficeRoom extends Room {
   readonly key = 'office' as const;
+  /** Messages non lus (l'écran de l'ordinateur les affiche ; l'interface le met à jour). */
+  mail = 0;
   hits(): { id: OfficeHit; rect: Rect }[] {
     return [
       { id: 'window', rect: WIN },
@@ -170,7 +172,8 @@ export class OfficeRoom extends Room {
       px(cx + 1, cy + 1 + tilt, pw, ph, '#00000040');
       px(cx, cy + tilt, pw, ph, o.kind === 'urgent' ? '#ffe0a0' : '#f6ecd6');
       for (let l = 0; l < 4; l++) px(cx + 2, cy + tilt + 4 + l * 3, l === 3 ? 6 : pw - 4, 1, '#8a7e62');
-      px(cx + pw / 2 - 1, cy + tilt - 1, 2, 2, o.kind === 'urgent' ? '#e8553a' : '#4ea8f0'); // punaise
+      // punaise : dorée quand la commande peut partir, rouge pour une urgente
+      px(cx + pw / 2 - 1, cy + tilt - 1, 2, 2, ready.has(o.id) ? '#f2c14e' : o.kind === 'urgent' ? '#e8553a' : '#4ea8f0');
       if (ready.has(o.id)) {
         // prête à partir : coche verte
         px(cx + pw - 6, cy + tilt + ph - 5, 1, 2, '#2c8a4a');
@@ -192,8 +195,9 @@ export class OfficeRoom extends Room {
     const px = painter(g);
     const d = DESK;
     const top = DESK_TOP + 1; // les écrans sont posés un peu en avant sur le plateau
-    const n = game.orders.length;
-    const ready = game.readyOrders.length;
+    // l'écran : l'enveloppe et le nombre de messages non lus ; elle scintille quand un concours attend une bière
+    const n = this.mail;
+    const ready = game.contest && !game.contest.entry ? 1 : 0;
     const q = (v: number) => Math.round(v * 1.2 * DESK_S); // l'ordinateur à l'échelle du bureau
     const mx = d.x + ds(16);
     const holo = lv === 5;

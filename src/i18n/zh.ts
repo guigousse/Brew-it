@@ -1214,5 +1214,11 @@ const dict: Record<string, string> = {
   "Un essai avec tes propres réglages : touche une machine de l'atelier pour les changer.": "用你自己的设置试酿：点车间里的机器来修改。",
   "Touche « Brasser », puis « Nouvel essai ».": "点「酿造」，再点「新试酿」。",
   "Choisis un style : je règle les machines pour toi. Malt, houblon et levure de qualité améliorent sa recette. Tu préfères tout régler toi-même ? Le mode expert est en bas.": "选一种风格：我来帮你调机器。优质麦芽、酒花和酵母会改进配方。想自己调？专家模式在最下面。",
+  "Tableau des commandes": "订单板",
+  "Ordinateur : messages et concours": "电脑：消息与比赛",
+  "Tableau : {0} emplacements": "订单板：{0} 个位置",
+  "Une lettre arrive… Les clients épinglent leurs commandes au tableau du bureau.": "一封信正在路上……客人会把订单钉在办公室的订单板上。",
+  "Une lettre vient d'arriver : un client veut ta bière ! Touche le tableau des commandes.": "刚到一封信：有客人想要你的啤酒！点一下订单板。",
+  "Première commande livrée ! Les commandes paient bien mieux que le grossiste : surveille ton tableau.": "第一份订单送达！订单比批发商给的钱多得多：多留意你的订单板。",
 };
 export default dict;
