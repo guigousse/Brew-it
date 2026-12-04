@@ -1,6 +1,5 @@
 import type { Tasting } from './brewing/model';
 import { DRINKABLE_MIN } from './brewing/model';
-import { tl } from '../i18n';
 
 /** Facteur de prix selon la qualité de la bière (de 0,6 à 1,4). */
 export const qualityFactor = (t: Pick<Tasting, 'quality'>) => 0.6 + 0.8 * t.quality;
@@ -26,11 +25,11 @@ export interface BarLevel {
  * un client toutes les 10 minutes. L'affluence grandit avec la popularité de la marque et le niveau du bar.
  */
 export const BAR: readonly BarLevel[] = [
-  { name: tl('Comptoir poussiéreux'), rate: 1, taps: 1, seats: 2, priceMult: 1, cost: 0 },
-  { name: tl('Bistrot de quartier'), rate: 1.5, taps: 2, seats: 4, priceMult: 1.15, cost: 400 },
-  { name: tl('Pub'), rate: 3, taps: 3, seats: 7, priceMult: 1.3, cost: 6000 },
-  { name: tl('Taproom'), rate: 5, taps: 5, seats: 10, priceMult: 1.5, cost: 120000 },
-  { name: tl('Bar du futur'), rate: 10, taps: 8, seats: 12, priceMult: 1.8, cost: 900000 },
+  { name: 'Comptoir poussiéreux', rate: 1, taps: 1, seats: 2, priceMult: 1, cost: 0 },
+  { name: 'Bistrot de quartier', rate: 1.5, taps: 2, seats: 4, priceMult: 1.15, cost: 400 },
+  { name: 'Pub', rate: 3, taps: 3, seats: 7, priceMult: 1.3, cost: 6000 },
+  { name: 'Taproom', rate: 5, taps: 5, seats: 10, priceMult: 1.5, cost: 120000 },
+  { name: 'Bar du futur', rate: 10, taps: 8, seats: 12, priceMult: 1.8, cost: 900000 },
 ];
 
 /** Part de l'affluence maximale atteinte par une marque inconnue. */
@@ -60,8 +59,8 @@ export const VARIETY = 0.25;
 export const variety = (beers: number) => (beers <= 0 ? 0 : 1 + VARIETY * (beers - 1));
 
 /** Prix d'un verre servi au bar (la tendance le rend plus cher : +15 % par tendance suivie). */
-export function glassPrice(level: number, t: Tasting): number {
-  return GLASS_PRICE * qualityFactor(t) * (BAR[level - 1]?.priceMult ?? 1);
+export function glassPrice(level: number, t: Tasting, trends = 0): number {
+  return GLASS_PRICE * qualityFactor(t) * (BAR[level - 1]?.priceMult ?? 1) * (1 + 0.15 * trends);
 }
 
 // ------------------------------------------------------------------ fêtes, publicité
@@ -74,6 +73,12 @@ export const PARTY = { mult: 60, duration: 45 * 60, cooldown: 6 * 3600 } as cons
 /** Prix de référence des événements (une soirée foot), selon le niveau du bar. */
 export const PARTY_COST = [80, 450, 2000, 4000, 12000] as const;
 
+/**
+ * Barman en renfort : pendant 8 h, il rebranche tout seul les fûts vides avec ceux du stockage (même pendant l'absence).
+ * On le réembauche régulièrement ; on peut prolonger d'avance, jusqu'à 24 h. Prix selon le niveau du bar.
+ */
+export const BARMAN = { duration: 8 * 3600, maxAhead: 24 * 3600 } as const;
+export const BARMAN_COST = [30, 150, 700, 2500, 5000] as const;
 
 /**
  * Objets à acheter au magasin pour débloquer les événements du bar. Ils font partie de la décoration :
@@ -87,9 +92,9 @@ export interface ShopItem {
   cost: number;
 }
 export const SHOP_ITEMS: readonly ShopItem[] = [
-  { id: 'darts', name: tl('Cible de fléchettes'), text: tl('Débloque le tournoi de fléchettes'), cost: 800 },
-  { id: 'tv', name: tl('Télévision'), text: tl('Débloque la soirée foot'), cost: 5000 },
-  { id: 'disco', name: tl('Boule à facettes'), text: tl('Débloque la fête : projecteurs et confettis'), cost: 60000 },
+  { id: 'darts', name: 'Cible de fléchettes', text: 'Débloque le tournoi de fléchettes', cost: 800 },
+  { id: 'tv', name: 'Télévision', text: 'Débloque la soirée foot', cost: 5000 },
+  { id: 'disco', name: 'Boule à facettes', text: 'Débloque la fête : projecteurs et confettis', cost: 60000 },
 ];
 
 /**
@@ -111,11 +116,50 @@ export interface BarEvent {
   needs: ShopItemId | null;
 }
 export const BAR_EVENTS: readonly BarEvent[] = [
-  { id: 'darts', name: tl('Tournoi de fléchettes'), text: tl('1 h : 15 fois plus de clients, verres 30 % plus chers, et ta gamme se fait 3 fois plus vite connaître.'), mult: 15, duration: 3600, priceMult: 1.3, popMult: 3, cost: 0.5, needs: 'darts' },
-  { id: 'foot', name: tl('Soirée foot'), text: tl('1 h 30 de match : 20 fois plus de clients, et les verres 50 % plus chers.'), mult: 20, duration: 90 * 60, priceMult: 1.5, popMult: 1, cost: 1, needs: 'tv' },
-  { id: 'party', name: tl('Fête'), text: tl('45 min : 60 fois plus de clients, verres 2 fois plus chers, la salle est en délire.'), mult: PARTY.mult, duration: PARTY.duration, priceMult: 2, popMult: 1.5, cost: 1.5, needs: 'disco' },
+  { id: 'darts', name: 'Tournoi de fléchettes', text: '1 h : 15 fois plus de clients, verres 30 % plus chers, et ta gamme se fait 3 fois plus vite connaître.', mult: 15, duration: 3600, priceMult: 1.3, popMult: 3, cost: 0.5, needs: 'darts' },
+  { id: 'foot', name: 'Soirée foot', text: '1 h 30 de match : 20 fois plus de clients, et les verres 50 % plus chers.', mult: 20, duration: 90 * 60, priceMult: 1.5, popMult: 1, cost: 1, needs: 'tv' },
+  { id: 'party', name: 'Fête', text: '45 min : 60 fois plus de clients, verres 2 fois plus chers, la salle est en délire.', mult: PARTY.mult, duration: PARTY.duration, priceMult: 2, popMult: 1.5, cost: 1.5, needs: 'disco' },
 ];
 export const barEventById = (id: string) => BAR_EVENTS.find((e) => e.id === id);
 
-/** Revenu d'une journée typique selon le niveau de la brasserie (mesuré par le joueur simulé) : sert d'échelle aux prix. */
+/**
+ * Campagnes de pub. Chaque niveau de l'ordinateur en débloque une nouvelle, plus chère mais plus rentable.
+ * Une seule campagne à la fois. Pendant la campagne, les lettres arrivent plus vite (orderBoost) ; au lancement,
+ * toute la gamme gagne en popularité (pop) et des lettres arrivent tout de suite (letters : nombre d'emplacements
+ * libres remplis, Infinity = tous). Les commandes reçues pendant la campagne sont mieux payées (pay) ; la télé fait
+ * venir une commande de prestige ; la campagne nationale amène aussi du monde au bar (bar).
+ */
+export type AdId = 'flyers' | 'paper' | 'radio' | 'tv' | 'national';
+export interface AdDef {
+  id: AdId;
+  name: string;
+  /** Niveau de l'ordinateur qui la débloque. */
+  computer: number;
+  duration: number;
+  orderBoost: number;
+  pop: number;
+  letters: number;
+  pay: number;
+  prestige: boolean;
+  bar: number;
+  /** Prix : part d'une journée de revenus typique au niveau de la brasserie (AD_REF). */
+  share: number;
+}
+export const ADS: readonly AdDef[] = [
+  { id: 'flyers', name: 'Affiches au marché', computer: 1, duration: 3 * 3600, orderBoost: 1.5, pop: 0.05, letters: 0, pay: 1, prestige: false, bar: 1, share: 0.04 },
+  { id: 'paper', name: 'Annonce dans le journal', computer: 2, duration: 6 * 3600, orderBoost: 2, pop: 0.1, letters: 1, pay: 1, prestige: false, bar: 1, share: 0.06 },
+  { id: 'radio', name: 'Spot à la radio', computer: 3, duration: 6 * 3600, orderBoost: 2, pop: 0.15, letters: Infinity, pay: 1.1, prestige: false, bar: 1, share: 0.08 },
+  { id: 'tv', name: 'Pub télé', computer: 4, duration: 8 * 3600, orderBoost: 2.5, pop: 0.2, letters: Infinity, pay: 1.2, prestige: true, bar: 1, share: 0.1 },
+  { id: 'national', name: 'Campagne nationale', computer: 5, duration: 12 * 3600, orderBoost: 3, pop: 0.25, letters: Infinity, pay: 1.3, prestige: false, bar: 1.5, share: 0.13 },
+];
+export const adById = (id: string) => ADS.find((a) => a.id === id);
+/** Revenu d'une journée typique selon le niveau de la brasserie (mesuré par le joueur simulé) : la base du prix des campagnes. */
 export const AD_REF = [1500, 12000, 90000, 500000, 1800000] as const;
+/** Prix d'une campagne au niveau de brasserie donné, arrondi à deux chiffres significatifs. */
+export function adCost(ad: AdDef, breweryLevel: number): number {
+  const raw = (AD_REF[breweryLevel - 1] ?? AD_REF[0]) * ad.share;
+  const p = 10 ** Math.max(0, Math.floor(Math.log10(raw)) - 1);
+  return Math.round(raw / p) * p;
+}
+/** Prolonger la campagne en cours : des heures en plus, payées en diamants, jusqu'à 24 h d'avance. */
+export const AD_EXTEND = { hours: 3, gems: 5, maxAhead: 24 * 3600 } as const;

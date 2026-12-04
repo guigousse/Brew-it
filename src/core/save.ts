@@ -16,9 +16,9 @@ export class MemoryStorage implements SaveStorage {
   }
 }
 
-/** Nouvelle version du jeu : nouvel emplacement de sauvegarde (les anciennes parties ne sont pas reprises). */
+/** Retour à la version du 10 novembre : son propre emplacement de sauvegarde (la partie de la version récente reste intacte, dans « brewit-sim-1 »). */
 export class SaveManager {
-  constructor(private storage: SaveStorage, private slot = 'brewit-sim-1') {}
+  constructor(private storage: SaveStorage, private slot = 'brewit-retour-1') {}
 
   async save(game: Game, now = Date.now()): Promise<void> {
     await this.storage.write(this.slot, JSON.stringify({ savedAt: now, game: game.toJSON() }));

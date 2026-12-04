@@ -18,7 +18,6 @@ import { clearDecorCache, decorLights, drawDecor, furnitureBox, paintDecor } fro
 import type { FurnitureId } from '../core/shop';
 import { drawBeltBand, drawBeltBottle, drawBeltKeg, LINE, lineArrived, lineItems, lineState, paintBelt } from './scene';
 import type { RoomKey } from './decorLayout';
-import { tl } from '../i18n';
 
 export const ROOM_W = 160;
 export const ROOM_H = 300;
@@ -1018,7 +1017,9 @@ export class BarRoom extends Room {
     this.decor(game, lv, t, false);
     this.drawEventItem(game, lv, t);
     const labels = game.taps.map((tp) => (tp.glasses > 0 ? game.beer(tp.beerId)?.label ?? null : null));
-    // derrière le comptoir : Gaston ; les tireuses passent devant lui
+    // derrière le comptoir : le barman en renfort (entre les deux premières tireuses, bien visible) et Gaston ;
+    // les tireuses passent devant eux
+    if (game.barmanOn) this.drawHelper(game, lv === 1 ? 44 : CT().x0 + 19, t);
     this.drawBartender(game, lv, t);
     this.drawTaps(labels, this.preview ? BAR[lv - 1]!.taps : game.taps.length, lv);
     this.drawGuests(game, lv, t);
@@ -1235,6 +1236,21 @@ export class BarRoom extends Room {
     }
   }
 
+  /** Barman embauché en renfort : gilet sombre et nœud papillon. */
+  private drawHelper(game: Game, x: number, t: number): void {
+    const px = painter(this.g);
+    const y = CT().top - 26;
+    px(x + 1, y, 8, 3, '#4a2a14');
+    px(x + 1, y + 3, 8, 7, '#c98563');
+    px(x + 2, y + 5, 1, 1, '#2b2135'); px(x + 6, y + 5, 1, 1, '#2b2135');
+    px(x - 1, y + 10, 12, 16, '#2c283a');
+    px(x + 3, y + 10, 4, 16, '#f3efe6');
+    px(x + 3, y + 10, 4, 2, '#b83a24');
+    // il essuie un verre
+    const k = Math.round(Math.sin(t * 3) * 1.5);
+    px(x + 10, y + 13 + k, 4, 5, '#c8f0e8');
+    px(x + 9, y + 15 + k, 2, 3, '#c98563');
+  }
 
   /**
    * Les clients occupent les places selon l'affluence : rares au début (un client toutes les 10 minutes),
@@ -1375,7 +1391,7 @@ export class BarRoom extends Room {
       px(sx + 1, CT().top - 8, 20, 7, '#e8dcc0');
       g.fillStyle = '#a8483a';
       g.font = '6px monospace';
-      g.fillText(tl('À SEC'), sx + 2, CT().top - 2);
+      g.fillText('À SEC', sx + 2, CT().top - 2);
     }
   }
 }

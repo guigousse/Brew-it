@@ -11,12 +11,12 @@ La barre de navigation compte cinq onglets : **Bureau · Atelier · Stockage · 
 
 **La brasserie à l'arrêt se voit partout** (après le tutoriel) : quand il n'y a plus aucun brassin sur la ligne ni dans la file, la pastille de Brasser affiche « 0 » en rouge, l'onglet Atelier porte un « ! », et une notification « La brasserie est à l'arrêt : programme des brassins » propose « Brasser », qui mène à la file. Les machines à l'arrêt ne s'animent plus.
 - **Stockage** : les rayonnages ouvrent le **stock**. Au premier plan, un diable de caisses vides, et la palette des commandes prêtes à partir.
-- **Bar** : les **fûts** de la cave (ou le comptoir) ouvrent le menu des fûts. Ils se rangent à gauche du bouton des événements, qui ne les cachent jamais, quelle que soit la taille de l'écran. Un petit bouton carré à l'étoile ouvre les **événements** (sa pastille donne le temps restant de celui en cours). Pendant un événement, son objet apparaît en haut à droite du bar, et le toucher ouvre aussi les événements.
+- **Bar** : les **fûts** de la cave (ou le comptoir) ouvrent le menu des fûts. Ils se rangent à gauche des boutons du barman et des événements, qui ne les cachent jamais, quelle que soit la taille de l'écran. Un petit bouton carré à l'étoile ouvre les **événements** (sa pastille donne le temps restant de celui en cours). Pendant un événement, son objet apparaît en haut à droite du bar, et le toucher ouvre aussi les événements.
 - **Améliorer** : dans chaque pièce, un petit bouton carré à **flèche verte** se trouve à gauche du nom de la pièce. Il ouvre l'amélioration de l'ordinateur (bureau), la fiche de la brasserie (atelier), l'agrandissement du stockage ou celui du bar. Il pulse quand on a de quoi payer une amélioration.
 
 Les boutons s'effacent quand un panneau est ouvert, et au magasin.
 
-L'onglet **Bureau** de la barre du bas affiche une **enveloppe ✉** seulement quand une lettre est arrivée (une nouvelle commande pas encore lue dans les messages) ; sinon, le nombre de commandes en attente, ou rien. Les autres nouvelles (brassins terminés, mot de bienvenue de Gaston) n'y mettent rien.
+L'onglet **Bureau** de la barre du bas affiche une **enveloppe ✉** seulement quand une lettre est arrivée (une nouvelle commande pas encore lue dans les messages) ; sinon, le nombre de commandes en attente, ou rien. Les autres nouvelles (brassins terminés, tendances, mot de bienvenue de Gaston) n'y mettent rien.
 
 **Confort et accessibilité**
 - Les notifications s'affichent en bas à gauche, au-dessus de la navigation (ou du panneau ouvert), deux au plus à la fois : elles ne cachent plus Gaston ni les titres. Les ventes rapprochées se cumulent dans une seule.
@@ -28,18 +28,19 @@ L'onglet **Bureau** de la barre du bas affiche une **enveloppe ✉** seulement q
 - Les délais avant un événement s'écrivent comme des délais, jamais comme une heure : « dans 45 s », « dans 19 min », « dans 1 h 05 » (prochaine lettre). L'heure du jeu reste réservée à l'horloge.
 - La vitesse du « mode test » n'apparaît que pendant le développement.
 
-- **L'ordinateur du bureau** : un écran de **taille fixe**, quel que soit le téléphone. Le fond d'écran (l'atelier) est **flouté** ; par-dessus, le **menu** de « Brew OS » : une icône par application (**Messages, Commandes, Statistiques, Concours**), qui apparaissent au fil de la progression (voir « Simplicité »), avec leur pastille (messages non lus, commandes en attente, dorée quand une commande peut partir). La dernière nouvelle s'affiche sous les icônes. Chaque application s'ouvre dans une fenêtre, avec « ‹ » pour revenir au menu ; le bouton ⏻ éteint l'ordinateur. Le **tableau de liège** du bureau ouvre directement les Commandes. **Statistiques** : les recettes de la dernière heure et depuis le début, la marque, les brassins, un graphique des ventes minute par minute sur 60 min (bar, commandes, grossiste), la répartition des recettes, l'état de la brasserie et la gamme classée par recettes ; il se met à jour chaque seconde.
-- **Messages** : la boîte de réception de la brasserie, la plus récente en haut (60 au plus) : commandes reçues et expirées, nouveaux clients, brassins terminés ou ratés, niveaux de la brasserie, bilan d'une absence. Les non-lus sont encadrés ; ouvrir la boîte les marque comme lus. Elle n'est pas sauvegardée : elle repart d'un mot de Gaston à chaque lancement.
-- **Le livreur** (en haut de l'app Commandes) : un contrat de **8 h** payé **4 💎**, que l'on prolonge jusqu'à 24 h d'avance ; il envoie toutes les 30 s les commandes que le stock peut remplir, même pendant l'absence. Le barman n'existe plus : les fûts se rebranchent tout seuls (voir « Le bar »).
+- **L'ordinateur du bureau** : un écran de **taille fixe**, quel que soit le téléphone. Le fond d'écran (l'atelier) est **flouté** ; par-dessus, le **menu** de « Brew OS » : une icône par application (**Tableau de bord, Messages, Commandes, Personnel, Tendances, Grossiste**), avec leur pastille (messages non lus, commandes en attente, dorée quand une commande peut partir). La dernière nouvelle s'affiche sous les icônes. Chaque application s'ouvre dans une fenêtre, avec « ‹ » pour revenir au menu ; le bouton ⏻ éteint l'ordinateur.
+- **Messages** : la boîte de réception de la brasserie, la plus récente en haut (60 au plus) : commandes reçues et expirées, tendances, nouveaux clients, brassins terminés ou ratés, niveaux de la brasserie, bilan d'une absence. Les non-lus sont encadrés ; ouvrir la boîte les marque comme lus. Elle n'est pas sauvegardée : elle repart d'un mot de Gaston à chaque lancement.
+- **Tableau de bord** (application de l'ordinateur) : un aperçu des ventes en direct. On y trouve les recettes de la dernière heure et les recettes totales, la marque et les brassins. Un graphique montre les ventes minute par minute sur 60 min, réparties entre bar, commandes et grossiste. Viennent ensuite la répartition des recettes depuis le début, l'état de la brasserie (chaque brassin avec son temps restant, le stockage, le bar, les commandes) et la gamme classée par recettes.
+- **Personnel** (application de l'ordinateur) : des postes selon le niveau de la brasserie (1 aux niveaux ★1 et ★2, 2 aux niveaux ★3 et ★4, 3 au niveau ★5). Chaque employé signe un contrat de **8 h**, que l'on prolonge jusqu'à 24 h d'avance ; un nouveau demande un poste libre. **Barman** (rebranche les fûts vides, prix selon le niveau du bar), **Livreur** (envoie toutes les 30 s les commandes que le stock peut remplir, même pendant l'absence ; 40 € à 30 k€ selon le niveau de la brasserie), **Apprenti brasseur** (quand la file est vide, il reprogramme le dernier brassin ; 30 € à 25 k€). Le bouton du barman au bar partage ces postes.
 - **Magasin** : un seul écran, sans fenêtre par-dessus, qui va du header à la barre du bas. En haut, **quatre onglets** : **Bar**, **Boosts**, **Étiquettes**, **Diamants**. L'onglet Bar porte un point doré quand la décoration suivante est abordable, l'onglet Boosts le temps restant du boost qui finit le plus tôt, l'onglet Étiquettes un point doré quand un objet est abordable. L'onglet Magasin de la barre du bas affiche « ! » quand quelque chose est devenu abordable depuis la dernière visite.
   - **Les boutons de prix** ont partout les mêmes états : doré (abordable), grisé (trop cher : le toucher dit ce qui manque), en pointillés (verrouillé : il dit ce qu'il faut d'abord), vert (acquis).
   - **Bar** : une **vitrine** montre l'objet choisi **dans le bar du joueur** (son niveau, ses meubles), cadré là où il se pose, avec ses effets en étiquettes chiffrées et son bouton de prix. Dessous, toute la **piste de la décoration** en 8 cases (4 × 2) : acquis en vert, en vente en doré, les suivants grisés avec leur prix ; un carré doré marque les objets d'événement. Toucher une case la montre dans la vitrine. Une pièce après l'autre, les meubles alternent avec les objets d'événement : Plantes vertes (400 € ; la gamme se fait connaître 20 % plus vite au bar), Cible de fléchettes (800 € ; tournoi de fléchettes), Affiches encadrées (2 500 € ; +5 % de clients), Télévision (5 000 € ; soirée foot), Enseigne lumineuse sur la façade du comptoir (12 k€ ; +15 %), Boule à facettes (60 k€ ; la fête), Banquettes derrière les tables (90 k€ ; +2 places à table, +10 %), Juke-box dans le coin (200 k€ ; verres 10 % plus chers). Chaque meuble est dessiné dans le bar aux 5 niveaux et à ses couleurs. Après l'achat, une notification propose « Voir » le bar.
-  - **Boosts**, rangés par **poste** (Machines, Fermentation, Clients du bar, Coups ponctuels). **Chaque boost a son icône** en pixel art, dans une case sombre : Coup de feu (une flamme), Cadence ×2 (deux chevrons dorés d'avance rapide), Équipe de nuit (un croissant de lune), Plein régime (trois chevrons rouges), Levure express (des cellules de levure), Happy hour (une chope), Bouche-à-oreille (une bulle), Prospection (une enveloppe). À côté, son nom et **son effet en une ligne** : « Machines 2× plus vite · 30 min » (Coup de feu, 3 💎), « · 2 h » (Cadence ×2, 10), « · 8 h » (Équipe de nuit, 30), « Machines 3× plus vite · 1 h » (Plein régime, 12), « Cuves 3× plus vite · 2 h » (Levure express, 8), « Clients ×2, verres −20 % · 2 h » (Happy hour, 6), « 50 % de clients en plus · 8 h » (Bouche-à-oreille, 15), « Le grossiste paie +50 % · 4 h » (Grossiste généreux, 8), « Le grossiste reprend tout · 4 h » (Grossiste sans limite, 50 ; même poste que le Grossiste généreux, icône de caisse), « Une commande arrive tout de suite » (Prospection, 3). **Le grossiste sans limite** lève le quota quotidien de toutes les bières pendant 4 h ; il se prolonge comme les autres boosts, jusqu'à 24 h d'avance, sans autre limite : un joueur qui veut finir vite peut le garder en continu. C'est le boost le plus fort du jeu. Il partage le poste Grossiste avec le Grossiste généreux : un seul des deux à la fois (« payer plus cher » ou « tout reprendre »). Dans les effets actifs, il apparaît comme une caisse marquée « ∞ ». Un boost acheté part tout de suite. **Un effet par poste** : un boost au même effet (même multiplicateur) s'ajoute au temps restant, jusqu'à 24 h d'avance ; un effet différent attend la fin, et sa ligne affiche « occupé ». Le poste en cours est encadré de vert et lumineux, avec son temps restant ; la ligne du boost en cours est nettement mise en avant (fond vert, liseré vert à gauche, halo, nom en vert clair) et **son icône a un cadre arc-en-ciel** qui brille, comme les effets actifs. Seules les machines accélèrent, pas le temps du jeu ; les boosts continuent pendant l'absence. Les prix sont fixes et dégressifs : quatre Coups de feu coûtent plus qu'une Cadence, quatre Cadences plus qu'une Équipe de nuit. La campagne de pub, elle, reste dans l'ordinateur (application Tendances), payée en euros.
+  - **Boosts**, rangés par **poste** (Machines, Fermentation, Clients du bar, Grossiste, Coups ponctuels). **Chaque boost a son icône** en pixel art, dans une case sombre : Coup de feu (une flamme), Cadence ×2 (deux chevrons dorés d'avance rapide), Équipe de nuit (un croissant de lune), Plein régime (trois chevrons rouges), Levure express (des cellules de levure), Happy hour (une chope), Bouche-à-oreille (une bulle), Grossiste généreux (un camion), Prospection (une enveloppe). À côté, son nom et **son effet en une ligne** : « Machines 2× plus vite · 30 min » (Coup de feu, 3 💎), « · 2 h » (Cadence ×2, 10), « · 8 h » (Équipe de nuit, 30), « Machines 3× plus vite · 1 h » (Plein régime, 12), « Cuves 3× plus vite · 2 h » (Levure express, 8), « Clients ×2, verres −20 % · 2 h » (Happy hour, 6), « 50 % de clients en plus · 8 h » (Bouche-à-oreille, 15), « Le grossiste paie +50 % · 4 h » (Grossiste généreux, 8), « Le grossiste reprend tout · 4 h » (Grossiste sans limite, 50 ; même poste que le Grossiste généreux, icône de caisse), « Une commande arrive tout de suite » (Prospection, 3). **Le grossiste sans limite** lève le quota quotidien de toutes les bières pendant 4 h ; il se prolonge comme les autres boosts, jusqu'à 24 h d'avance, sans autre limite : un joueur qui veut finir vite peut le garder en continu. C'est le boost le plus fort du jeu. Il partage le poste Grossiste avec le Grossiste généreux : un seul des deux à la fois (« payer plus cher » ou « tout reprendre »). Dans les effets actifs, il apparaît comme une caisse marquée « ∞ ». Un boost acheté part tout de suite. **Un effet par poste** : un boost au même effet (même multiplicateur) s'ajoute au temps restant, jusqu'à 24 h d'avance ; un effet différent attend la fin, et sa ligne affiche « occupé ». Le poste en cours est encadré de vert et lumineux, avec son temps restant ; la ligne du boost en cours est nettement mise en avant (fond vert, liseré vert à gauche, halo, nom en vert clair) et **son icône a un cadre arc-en-ciel** qui brille, comme les effets actifs. Seules les machines accélèrent, pas le temps du jeu ; les boosts continuent pendant l'absence. Les prix sont fixes et dégressifs : quatre Coups de feu coûtent plus qu'une Cadence, quatre Cadences plus qu'une Équipe de nuit. La campagne de pub, elle, reste dans l'ordinateur (application Tendances), payée en euros.
 
-**Effets actifs, en haut à droite de l'écran** (masqués quand un panneau, le magasin ou une fenêtre est ouvert ; le concours en cours y a aussi sa coupe dorée, voir Concours) : chaque poste boosté y a sa **petite case** (36 px) au **cadre arc-en-ciel** qui défile doucement, avec un reflet qui passe. Dedans, l'**icône de l'effet** (la marmite de cuivre pour les machines, la fiole pour la fermentation et la garde, la chope pour les clients du bar, le camion pour le grossiste, la caisse pour le grossiste sans limite), un **cadran qui se vide en balayant** dans le sens des aiguilles d'une montre (le secteur clair est la part du boost qui reste ; il repart plein quand on prolonge le boost), et **le temps qui reste au centre** : en heures au-delà d'une heure (« 3H »), puis en minutes (« 30M »), puis en secondes (« 59S »). Le **multiplicateur** est une petite étiquette verte dans le coin (« ×2 », « ×3 », « ∞ » pour le grossiste sans limite). Les cases s'empilent l'une sous l'autre (sous la bourse de l'absence quand elle est là). Les toucher ouvre les boosts du magasin. Elles sont masquées au magasin, qui les montre déjà, et quand une fenêtre est ouverte. Sans animation si le téléphone demande moins de mouvement.
+**Effets actifs, en haut à droite de l'écran** : chaque poste boosté y a sa **petite case** (36 px) au **cadre arc-en-ciel** qui défile doucement, avec un reflet qui passe. Dedans, l'**icône de l'effet** (la marmite de cuivre pour les machines, la fiole pour la fermentation et la garde, la chope pour les clients du bar, le camion pour le grossiste, la caisse pour le grossiste sans limite), un **cadran qui se vide en balayant** dans le sens des aiguilles d'une montre (le secteur clair est la part du boost qui reste ; il repart plein quand on prolonge le boost), et **le temps qui reste au centre** : en heures au-delà d'une heure (« 3H »), puis en minutes (« 30M »), puis en secondes (« 59S »). Le **multiplicateur** est une petite étiquette verte dans le coin (« ×2 », « ×3 », « ∞ » pour le grossiste sans limite). Les cases s'empilent l'une sous l'autre (sous la bourse de l'absence quand elle est là). Les toucher ouvre les boosts du magasin. Elles sont masquées au magasin, qui les montre déjà, et quand une fenêtre est ouverte. Sans animation si le téléphone demande moins de mouvement.
   - **Étiquettes** : quatre sous-onglets avec le compte de ce qui est débloqué (Bouteilles, Formes, Logos, Motifs), puis une grille d'**aperçus** : chaque objet est montré avec l'étiquette de la première bière de la gamme (la bouteille entière pour les formes de bouteille), son nom et son bouton de prix (doré en euros, bleu en diamants), qui le débloque directement ; « ✓ Débloqué » ensuite. Pas d'essai dans l'éditeur : un objet verrouillé y porte un cadenas et renvoie au magasin. Les objets : formes de bouteilles (long col, trapue, bouchon mécanique, champenoise), d'étiquettes (arrondie, arche, coins coupés), des logos (feuille, abeille, soleil, poisson, château, crâne) et des motifs (zigzag, écailles, chevrons, tartan), de 300 € à 20 k€. Quatre **pièces rares** se paient en diamants : la bouteille champenoise (40), le château (30), le crâne (50) et le tartan (30). La bouteille choisie se voit sur l'étagère de la gamme et au présentoir du bureau.
 
-**Diamants bleus** (la monnaie premium) : leur compteur, un diamant bleu en pixel art, est dans le header, à gauche de l'argent ; le toucher ouvre la boutique de diamants. Les achats en diamants ont des boutons bleus, ceux en euros des boutons dorés. Dans le header, l'argent et les diamants s'affichent en **format court**, arrondi vers le bas : 250, 2,5k, 48k, 1,2M, 3Md (la pièce et le diamant disent de quoi il s'agit) ; le montant exact reste lu par VoiceOver. Sous 340 px de large, le nom « Brew It » s'efface et seule l'icône du logo reste. On part de **0** : Gaston en offre **25** à la fin de la visite guidée. **Les lettres portent des diamants**, connus dès leur arrivée et affichés dans le bouton d'envoi, à côté des euros (« Envoyer · 64 € + 💎 2 » ; rien après les euros quand la lettre n'en porte pas). Ils sont gagnés que la commande soit livrée par le joueur ou par le livreur. Les commandes difficiles en portent toujours : 1 pour un style recherché ou un assortiment, 2 pour une urgente, 3 pour une de prestige. Une commande simple (classique ou fûts) en porte 1 environ une fois sur trois, comme un pourboire, et toujours pour les 3 commandes de démarrage, pour découvrir les diamants dès la première livraison. +1 si le client est exigeant (qualité minimale de 65 % ou plus). Enfin **15, 25, 40 puis 60** en faisant passer la brasserie aux niveaux 2 à 5. Ils paient les boosts et les cosmétiques premium, et s'achètent aussi avec de l'argent réel.
+**Diamants bleus** (la monnaie premium) : leur compteur, un diamant bleu en pixel art, est dans le header, à gauche de l'argent ; le toucher ouvre la boutique de diamants. Les achats en diamants ont des boutons bleus, ceux en euros des boutons dorés. Dans le header, l'argent et les diamants s'affichent en **format court**, arrondi vers le bas : 250, 2,5k, 48k, 1,2M, 3Md (la pièce et le diamant disent de quoi il s'agit) ; le montant exact reste lu par VoiceOver. Sous 340 px de large, le nom « Brew It » s'efface et seule l'icône du logo reste. On en a **25** au départ. **Les lettres portent des diamants**, connus dès leur arrivée et affichés dans le bouton d'envoi, à côté des euros (« Envoyer · 64 € + 💎 2 » ; rien après les euros quand la lettre n'en porte pas). Ils sont gagnés que la commande soit livrée par le joueur ou par le livreur. Les commandes difficiles en portent toujours : 1 pour un style recherché ou un assortiment, 2 pour une urgente, 3 pour une de prestige. Une commande simple (classique ou fûts) en porte 1 environ une fois sur trois, comme un pourboire, et toujours pour les 3 commandes de démarrage, pour découvrir les diamants dès la première livraison. +1 si le client est exigeant (qualité minimale de 65 % ou plus). Enfin **15, 25, 40 puis 60** en faisant passer la brasserie aux niveaux 2 à 5. Ils paient les boosts et les cosmétiques premium, et s'achètent aussi avec de l'argent réel.
 
 **Boutique de diamants** : toucher le compteur de diamants, en haut, ouvre l'onglet **Diamants** du magasin (le quatrième, après Bar, Boosts et Étiquettes). En haut, le nombre de diamants et à quoi ils servent. Puis le **pack de démarrage** (500 💎, 1,99 €), mis en avant dans un cadre doré avec le ruban « Une seule fois » ; il disparaît une fois acheté. Dessous, quatre packs en grille : Poignée (80 💎, 0,99 €), Bourse (450 💎, 4,99 €), Coffre (1 000 💎, 9,99 € ; « Populaire ») et Malle (2 200 💎, 19,99 € ; « Meilleure affaire »). Chaque carte montre une pile de diamants d'autant plus haute que le pack est gros, et un bouton doré avec le prix donné par l'App Store, dans la devise du joueur. Pendant l'achat, les boutons attendent (« … ») ; une fois payé, les diamants filent vers le compteur. « Voir les boosts » mène à l'onglet Boosts. Les achats se font avec StoreKit (voir TESTFLIGHT.md) ; en développement, ils sont simulés ; sur le web, la boutique s'affiche mais renvoie vers l'app iPhone.
 
@@ -68,9 +69,9 @@ En bas, au **premier plan**, la ligne d'embouteillage déroule le parcours de ch
 - une palette de cartons montre le stock.
 
 ## Boucle de jeu
-1. **Choisir un style** (Brasser → Nouvel essai) : Gaston règle les machines ; les ingrédients améliorent la recette. Le mode expert garde les réglages à la main (toucher une machine).
+1. **Régler** : toucher une machine ouvre ses réglages.
 2. **Brasser** : les ingrédients sont achetés automatiquement au lancement. Le lot descend de machine en machine, chaque machine ne traitant qu'un lot à la fois, si bien que plusieurs brassins peuvent s'enchaîner.
-3. **Goûter** : dès que la **première bouteille** d'un essai sort de la remplisseuse, un bouton **« Goûter »** apparaît au-dessus de la ligne. La dégustation tient **en une carte** : le verdict (d'Imbuvable à Excellente), la note sur 20, le style et **un seul conseil de Gaston** (le premier défaut, sinon la piste de finesse la plus utile). « Voir le détail ▾ » déplie l'alcool, l'amertume, la couleur, l'arôme, la limpidité, les bulles, tous les défauts et les pistes de finesse. Le joueur choisit alors **Garder** ou **Recommencer**, ce qui jette le brassin. Un essai sans décision est mis de côté en fin de ligne : il ne bloque pas la production.
+3. **Goûter** : dès que la **première bouteille** d'un essai sort de la remplisseuse, un bouton **« Goûter »** apparaît au-dessus de la ligne. La dégustation affiche un verdict (d'Imbuvable à Excellente), une note sur 20, le style, l'alcool, l'amertume, la couleur, l'arôme, la limpidité, les bulles, et les **défauts expliqués**. Le joueur choisit alors **Garder** ou **Recommencer**, ce qui jette le brassin. Un essai sans décision est mis de côté en fin de ligne : il ne bloque pas la production.
 4. **Nommer et étiqueter** : garder une bière ouvre l'**éditeur d'étiquette**, avec le nom, la forme (rectangle, ovale, écusson, banderole), la couleur de fond, le motif (rayures, pois, losanges, vagues, damier, soleil) et sa couleur, l'emblème (houblon, épi, tonneau, étoile, couronne, ancre, montagne), la police et la couleur du texte. Un aperçu en direct montre l'étiquette et une bouteille. Ensuite, **chaque bouteille est étiquetée en fin de ligne avant d'être mise en carton**.
 5. **Gamme** : une bière de la gamme se rebrasse en la programmant dans la file. Un essai lancé par le joueur passe toujours en priorité, et s'il trouve le moulin occupé, il attend son tour. L'étiquette reste modifiable.
 6. **Vendre**, de deux façons :
@@ -82,14 +83,7 @@ En bas, au **premier plan**, la ligne d'embouteillage déroule le parcours de ch
 8. **Hors ligne** : la brasserie et le bar continuent de tourner (jusqu'à 8 h), tant qu'il reste des brassins dans la file et que les fûts branchés ne sont pas vides. Les commandes s'accumulent sur l'ordinateur et le stock s'entasse pour les remplir. Au retour, pas de fenêtre qui bloque l'écran : la bourse de l'absence attend en haut à droite, en **deux boutons séparés**, de même hauteur, qui se balancent doucement ensemble. Ils ne mordent jamais sur l'étiquette de la pièce : quand ils ne tiennent pas côte à côte (gros montant, écran étroit), le bouton des diamants passe sous celui de l'argent, aligné à droite. À droite, le bouton doré de l'argent (« 💰 +x € ») ; juste à sa gauche, le bouton bleu des diamants (« 💎 +n »), quand des diamants ont été gagnés pendant l'absence (commandes livrées par le livreur, passage de niveau). **Chacun se récolte d'un toucher, quand on veut** : les pièces filent vers le compteur d'argent, qui défile à leur arrivée, et une notification résume l'absence (durée, bouteilles vendues) ; les diamants filent vers leur compteur, qui se met à jour à leur arrivée. Les gains de plusieurs absences s'additionnent tant qu'on ne les a pas récoltés.
 
 ## Les machines et leurs réglages
-**5 niveaux, puis des niveaux sans fin.** Chaque appareil a **5 niveaux : les 5 machines** du tableau ci-dessous. Chaque amélioration installe la machine suivante : nouveau dessin, nouveau volume, plus rapide, plus précise.
-- **Après le niveau 5**, « Bouilloire à induction +1, +2… » sans fin : **+3 % de cadence** par niveau, et un prix qui part d'environ 6 % du prix de la dernière machine × 4, puis est **multiplié par 1,6** à chaque fois. C'est la grande dépense de fin de partie.
-- Le niveau de la brasserie reste le niveau de son appareil le moins avancé : décor, clients, concours et partenariats s'ouvrent comme avant.
-- La fiche de l'appareil affiche « Concassage · niveau 3 », puis dans « Améliorer » : la machine (« Moulin à main · niveau 2/5 ») avec 5 cases, puis la **vitesse** comparée à la toute première machine et la **précision**, avec ce que donnera la machine suivante.
-- Les anciennes parties : les niveaux intermédiaires (l'ancien système de 25 niveaux) gardent leur effet jusqu'à la machine suivante, que le prochain achat installe.
-- Prix des machines : prix de base de l'appareil × 1, 34, 340 puis 1 700 (machines 2 à 5). Équilibrage : le joueur simulé finit vers le 28e jour (machines 20 % plus chères : J32, mais 41 % de visites sans achat, contre 36 %).
-
-| Étape | Réglages | Paliers 1 → 5 |
+| Étape | Réglages | Niveaux 1 → 5 |
 |---|---|---|
 | Concassage | Malt (kg/20 L), finesse de mouture | Mortier et pilon → moulin à main → à rouleaux → broyeur industriel → broyeur laser |
 | Empâtage | Température, durée | Ballon sur bec Bunsen → marmite isotherme → cuve inox chauffée → cuve pro → bioréacteur enzymatique |
@@ -120,31 +114,7 @@ Effet des niveaux (1 → 5) :
 
 Une plaque en haut à gauche de la scène montre le niveau. La toucher ouvre la fiche de la brasserie : quels appareils il reste à améliorer, et ce que débloquera le niveau suivant. Le passage de niveau déclenche un éclair et cette fiche.
 
-Le tout premier brassin du tutoriel va bien plus vite (25× pendant la visite, voir « Accompagnement »), ne peut pas être infecté ni oxydé : Gaston donne un coup de main, et la dégustation n'affiche aucun défaut. Ce premier essai ne propose pas « Jeter ». Pendant le tutoriel, la fiche d'une machine ne montre que ses réglages : l'amélioration et les cuves apparaissent une fois la première bière gardée. La partie ne peut jamais se bloquer (voir « Accompagnement »).
-
-## Recettes par style (`src/core/styles.ts`)
-**On choisit un style, Gaston règle les machines.** « Brasser » → « Nouvel essai » montre une carte par style débloqué : son nom, une phrase, ses trois ingrédients et « Brasser l'essai ». Les réglages fins restent accessibles (« Mode expert », en bas : toucher une machine pour la régler).
-
-**Deux styles par niveau de brasserie**, annoncés par Gaston au passage de niveau :
-
-| Brasserie | Styles |
-|---|---|
-| Labo d'alchimiste | Blonde, Ale fruitée |
-| Garage | Pale Ale, IPA |
-| Microbrasserie | Lager, Saison |
-| Usine | Triple, Bock |
-| Labo du futur | Double IPA, Forte |
-
-Les commandes « style recherché » et les catégories des concours ne demandent que ce qu'une recette de style débloquée permet de brasser (`wantLevel`).
-
-**La qualité vient de trois leviers** : la précision des machines, **trois ingrédients par style**, achetés une fois en euros (prix selon le niveau du style : 150 €, 1 500 €, 12 000 €, 90 000 €, 500 000 €), et le mode expert.
-- **Malt de qualité** : l'empâtage juste (66 °C) ; sans lui, il est un peu chaud.
-- **Houblon frais** : l'ébullition longue (75 min) ; sans lui, elle est courte.
-- **Levure sélectionnée** : fermentation à la bonne température, garde longue et froide ; sans elle, fermentation un peu chaude et garde courte.
-- Mesure (`npx vite-node scripts/styles.ts`, moyenne sur 300 brassins) : sans ingrédient ≈ 15,7/20 ; un ingrédient ≈ 16,5 ; les trois avec des machines au niveau 3 ≈ 17,3, au niveau 5 : **20/20**.
-- Un ingrédient acheté améliore aussi les bières de ce style déjà dans la gamme (dès leur prochain brassin). La **Blonde de Gaston** (le tutoriel) a déjà son malt et son houblon : sa levure reste à acheter.
-- Chaque levure a sa température idéale : l'ale anglaise se travaille plus chaude (75 % de sa plage), pour son fruité ; sa tolérance à l'alcool passe à 10 % (la Triple tient à 9,4 %).
-- Les anciennes parties : leurs bières gardent leur recette ; celles qui suivent une recette de style la retrouvent.
+Le tout premier brassin du tutoriel va 4 fois plus vite, ne peut pas être infecté ni oxydé : Gaston donne un coup de main, et la dégustation n'affiche aucun défaut. Ce premier essai ne propose pas « Jeter ». Pendant le tutoriel, la fiche d'une machine ne montre que ses réglages : l'amélioration et les cuves apparaissent une fois la première bière gardée. La partie ne peut jamais se bloquer (voir « Accompagnement »).
 
 ## Précision du matériel et qualité
 Chaque appareil exécute ta recette avec sa propre précision (`src/core/brewing/execution.ts`). La bière obtenue s'écarte donc plus ou moins de ce que tu as réglé.
@@ -159,7 +129,7 @@ Chaque appareil exécute ta recette avec sa propre précision (`src/core/brewing
 
 - **Les écarts coûtent de la qualité** et sont expliqués à la dégustation, par exemple « Empâtage à 69 °C au lieu de 66 °C : le corps n'est pas celui de ta recette ».
 - **Le matériel rudimentaire ajoute un manque de netteté.** Un tirage « bon ou mauvais jour » par brassin le rend plus ou moins marqué.
-- **La finesse** : au-delà de l'absence de défauts, une grande bière est parfaitement réglée. Six points comptent : empâtage vers 66 °C ; fermentation dans le bas de la plage de la levure ; pétillance juste pour le style (2,3 vol., 2,6 pour une lager, 3 pour une saison) ; garde longue et froide (2 °C, deux fois la durée minimale) ; équilibre entre amertume et malt ; ébullition d'au moins 75 min. La finesse **plafonne** la note : 14/20 sans finesse, 18/20 pour une finesse de 0,8, et 20/20 seulement pour une bière parfaite en tout point (avec un matériel assez précis pour tenir les réglages). La dégustation indique « Pour plus de finesse » ce qu'il faut affiner. C'est ce que goûte le jury des concours.
+- **La finesse** : au-delà de l'absence de défauts, une grande bière est parfaitement réglée. Six points comptent : empâtage vers 66 °C ; fermentation dans le bas de la plage de la levure ; pétillance juste pour le style (2,3 vol., 2,6 pour une lager, 3 pour une saison) ; garde longue et froide (2 °C, deux fois la durée minimale) ; équilibre entre amertume et malt ; ébullition d'au moins 75 min. La finesse **plafonne** la note : 14/20 sans finesse, 18/20 pour une finesse de 0,8, et 20/20 seulement pour une bière parfaite en tout point (avec un matériel assez précis pour tenir les réglages). La dégustation indique « Pour plus de finesse » ce qu'il faut affiner. C'est la base des futurs concours de bières.
 - **Ce que donne la recette de Gaston**, d'après `npm run quality` (Monte-Carlo) :
 
 | Niveau | Résultat typique | Excellente |
@@ -192,7 +162,7 @@ Chaque appareil exécute ta recette avec sa propre précision (`src/core/brewing
 ## Brassins : bouteilles ou fûts, et programmation
 Dans « Brasser », une bière de la gamme se brasse **en bouteilles** (pour le stock et les commandes) ou **en fûts** (pour le bar). Un essai est toujours en bouteilles, puisqu'on goûte la première.
 
-- **Programmer** ajoute des brassins à une file d'attente (50 à 400 selon le niveau de la brasserie, voir plus haut) ; la file s'allonge seulement quand la brasserie grandit (« Allonger la file » a disparu ; les anciennes parties gardent leurs extensions). Les brassins programmés partent dans l'ordre dès que le moulin est libre. Chacun attend d'avoir l'argent et la place au stockage. Quand la file est vide, la brasserie reprogramme le dernier brassin.
+- **Programmer** ajoute des brassins à une file d'attente (50 à 400 selon le niveau de la brasserie, voir plus haut). Les brassins programmés partent dans l'ordre dès que le moulin est libre. Chacun attend d'avoir l'argent et la place au stockage. Quand la file est vide, la brasserie s'arrête.
 - Sur la ligne, les fûts se remplissent sous le bec, puis sont rangés au **stockage**.
 - **Taille des fûts**, selon le volume des brassins (donc le matériel) : 5 L (20 verres) au début, puis 10, 20, 30 et 50 L (200 verres). Un fût plein prend au stockage environ la place de son volume en bouteilles : celui de 5 L occupe à peu près une caisse.
 
@@ -203,9 +173,9 @@ L'écran du bar est coupé en deux :
 
 **Changer un fût** se fait toujours à la main. On touche le fût dans la cave, ou une tireuse dans « Les fûts », puis on choisit une bière qui a des fûts pleins au stockage. On branche alors le plus gros disponible ; s'il restait des verres dans l'ancien, ils sont perdus. Un fût vide est assombri, un « ! » rouge clignote au-dessus, et l'onglet Bar affiche une pastille quand un fût plein peut le remplacer. Quand plus rien ne coule, le bar est vide et un écriteau « À SEC » est posé sur le comptoir.
 
-**Affluence.** Au tout début, il vient **1 client toutes les 10 minutes**. L'affluence augmente avec la popularité de la marque et le niveau du bar : clients/min = affluence max × (10 % + 90 % × popularité de la marque). Chaque bière différente aux tireuses ajoute 25 % (variété). Un client choisit parmi les bières qui coulent, attiré par les plus populaires.
+**Affluence.** Au tout début, il vient **1 client toutes les 10 minutes**. L'affluence augmente avec la popularité de la marque et le niveau du bar : clients/min = affluence max × (10 % + 90 % × popularité de la marque). Chaque bière différente aux tireuses ajoute 25 % (variété). Un client choisit parmi les bières qui coulent, attiré par les plus populaires et celles dans la tendance.
 
-**Prix d'un verre (25 cl)** : 3 € × (0,6 + 0,8 × qualité) × prix du niveau.
+**Prix d'un verre (25 cl)** : 3 € × (0,6 + 0,8 × qualité) × prix du niveau × (1 + 15 % par tendance suivie).
 
 | Niveau | Décor | Places | Tireuses | Affluence max | Prix | Coût |
 |---|---|---|---|---|---|---|
@@ -217,9 +187,9 @@ L'écran du bar est coupé en deux :
 
 Un jeu complet de fûts tient environ 2 à 5 heures quand la marque est au sommet, et bien plus au début. Le bar rapporte peu (environ 1 % du chiffre d'affaires) : c'est là que la marque se fait connaître.
 
-**Les fûts se rebranchent tout seuls** (après la visite guidée) : une tireuse vide reprend un fût plein du stockage, la bière la plus populaire d'abord, même pendant l'absence. On peut toujours changer un fût à la main (comptoir, tireuse, bière). Le barman payé en diamants a disparu : un contrat en cours a été remboursé.
+**Barman en renfort** (bouton carré au barman, dans le bar, ou application Personnel du bureau ; il occupe un poste de personnel) : on l'embauche pour **8 h**. Pendant ce temps, il rebranche tout seul les fûts vides avec ceux du stockage, même pendant l'absence. On peut prolonger son contrat d'avance, jusqu'à 24 h. Il faut ensuite le réembaucher. Il coûte 30 € au comptoir poussiéreux, puis 150 €, 700 €, 2 500 € et 5 000 € selon le niveau du bar : il rapporte environ 2,5 fois son prix quand on a prévu des fûts (6 par tireuse), presque rien sinon. Il apparaît derrière le comptoir, en gilet sombre et nœud papillon, et la pastille du bouton donne les heures qui lui restent.
 
-**Événements** (bouton à l'étoile, ou l'objet de l'événement dans le bar). Un seul à la fois ; **chaque type d'événement a son propre repos de 6 h** : après une soirée foot, on peut lancer tout de suite un tournoi de fléchettes, mais pas une autre soirée foot. La carte d'un événement au repos affiche le temps qui reste (« de nouveau possible dans 4 h 12 »), et le bouton à l'étoile s'assombrit quand aucun événement débloqué n'est disponible. Les anciennes parties gardent le repos en cours pour le dernier événement lancé. Pendant un événement, les fûts vides sont rebranchés tout seuls avec ceux du stockage : il faut donc **prévoir des fûts d'avance**. Ils se débloquent **l'un après l'autre**, en achetant leur objet au magasin. Chaque objet débloque l'achat du suivant, et les prix suivent les agrandissements du bar. Le prix d'un événement est un multiple d'un prix de référence, qui vaut 80 € au comptoir poussiéreux, puis 450 €, 2 000 €, 4 000 € et 12 000 € selon le niveau du bar. **Pendant un événement, les verres se vendent plus cher** : c'est là que se fait le bénéfice, sur les fûts préparés d'avance. Mesure (`npm run roi`, 24 h, 6 fûts par tireuse) : un événement rapporte de 1,3 à 3,3 fois son prix quand la cave est prête, rien quand elle est vide. Le bar reste une petite part du chiffre d'affaires : les événements y sont un coup de pouce et un moment de jeu, pas le moteur de la brasserie.
+**Événements** (bouton à l'étoile, ou l'objet de l'événement dans le bar). Un seul à la fois, puis 6 h de repos avant le suivant. Pendant un événement, les fûts vides sont rebranchés tout seuls avec ceux du stockage : il faut donc **prévoir des fûts d'avance**. Ils se débloquent **l'un après l'autre**, en achetant leur objet au magasin. Chaque objet débloque l'achat du suivant, et les prix suivent les agrandissements du bar. Le prix d'un événement est un multiple d'un prix de référence, qui vaut 80 € au comptoir poussiéreux, puis 450 €, 2 000 €, 4 000 € et 12 000 € selon le niveau du bar. **Pendant un événement, les verres se vendent plus cher** : c'est là que se fait le bénéfice, sur les fûts préparés d'avance. Mesure (`npm run roi`, 24 h, 6 fûts par tireuse) : un événement rapporte de 1,3 à 3,3 fois son prix quand la cave est prête, rien quand elle est vide. Le bar reste une petite part du chiffre d'affaires : les événements y sont un coup de pouce et un moment de jeu, pas le moteur de la brasserie.
 
 | Événement | Durée | Effet | Prix | Objet (magasin) |
 |---|---|---|---|---|
@@ -234,99 +204,44 @@ L'objet d'un événement n'apparaît que pendant cet événement, toujours au m�
 - **Soirée foot** : une grande télé suspendue diffuse le match. Elle est cathodique en bois aux niveaux 1 et 2, à écran plat aux niveaux 3 et 4, blanche et néon au niveau 5.
 - **Tournoi de fléchettes** : la cible est montée sur un panneau (liège, bois sombre, puis blanc laqué), et les fléchettes s'y plantent.
 
-## Popularité
-**Popularité d'une bière : un score sur 100**, résumé en étoiles (une demi-étoile tous les 10 points, arrondie vers le bas : 4 ★ = 80 points). La fiche de la bière (Ma gamme) affiche « ★★★★½ 97 / 100 » ; l'étagère, les listes et l'app Tendances montrent les étoiles. Le score est la somme de trois parts, chacune avec sa couleur dans la jauge (1 ★ = 20 points) :
+## Popularité et tendances
+**Popularité d'une bière (0 à 5 ★).** Chaque verre servi au bar (+0,4 % de l'écart à la cible) et chaque bouteille livrée sur commande (vingt fois moins) rapprochent sa popularité d'une **cible**. Cette cible dépend fortement de la qualité : ((qualité − 0,3) / 0,7) puissance 1,6, +10 % par tendance suivie.
 
-| Part | Étoiles | Comment |
-|---|---|---|
-| **Qualité** | jusqu'à 50 points | rien en dessous de Médiocre, 10 pour Correcte (0,6), 25 pour Bonne (0,75), 40 pour Excellente (0,9), 50 pour une bière parfaite |
-| **Ventes des 7 derniers jours** | jusqu'à 50 points | litres vendus au bar, sur commande et aux partenaires (le grossiste ne compte pas : il ne fait pas connaître la bière), par paliers |
+| Verdict | Cible |
+|---|---|
+| Correcte (0,6) | 1 ★ environ |
+| Bonne (0,75) | 2 ★ environ |
+| Excellente (0,9) | 4 ★ environ |
+| Parfaite (1) | 5 ★ |
 
-| Ventes sur 7 jours | 100 L | 1 000 L | 10 000 L | 50 000 L | 150 000 L |
-|---|---|---|---|---|---|
-| Points | 10 | 20 | 30 | 40 | 50 |
-
-- Entre deux paliers, les étoiles montent en douceur (échelle logarithmique). La fiche donne le palier suivant et une petite barre de progression : « Ventes : 40 / 50 à 50 000 L sur 7 jours ».
-- Le barème vient du joueur simulé : une bière vend environ 20 L la première semaine, 3 000 à 15 000 L à la microbrasserie, 20 000 à 40 000 L à l'usine, et jusqu'à 150 000 L en fin de partie. Le maximum des ventes ne s'atteint donc qu'en fin de partie.
-- Les ventes se comptent par tranches de 6 h sur 7 jours glissants : sans ventes, la part « ventes » redescend d'elle-même, et rien n'est compté au-delà de 7 jours.
-- Ce qui fait davantage parler compte plus : un verre servi pendant le tournoi de fléchettes compte 3 fois (1,5 fois pendant une fête), les plantes vertes font compter les verres du bar 20 % de plus, une commande de prestige compte ses bouteilles 5 fois.
-- La pub et les tendances ne comptent plus : la popularité vient de la **qualité** et des **ventes** (plus la visibilité d'un partenariat).
-- Le score ne dépasse jamais 100. Une bière parfaite très vendue l'atteint ; une Excellente très vendue atteint 90.
-- Gaston donne le levier le plus utile : la qualité tant qu'elle reste sous Bonne, sinon les ventes.
-- Il n'y a plus de plafond selon le niveau de la brasserie : c'est le volume des ventes, qui grandit avec la brasserie, qui fait monter les étoiles.
-- Les anciennes parties gardent leur popularité : à la reprise, les ventes de la semaine sont reconstituées pour la justifier.
+- **La notoriété de la brasserie plafonne la cible** : 1,5 ★ au labo d'alchimiste, puis 2,5 ★ au garage, 3 ★ en microbrasserie, 4 ★ à l'usine et 5 ★ au labo du futur.
+- **Sans ventes, la popularité s'érode** : elle perd la moitié de sa valeur en 2 jours de jeu.
 
 **Popularité de la marque** : c'est la moyenne de la gamme pondérée par la popularité de chaque bière ; une nouvelle bière inconnue ne la fait donc pas chuter. Elle fixe :
 - l'affluence du bar ;
 - le paiement des commandes (×0,8 à ×1,2) et leur fréquence (jusqu'à 1,5 fois plus souvent) ;
 - l'arrivée de nouveaux profils de clients.
 
-**Plus de tendances ni de campagnes de pub** (simplification) : les applications Tendances et Marketing ont disparu. Les styles et caractères (IPA, lager, saison, blonde, pale ale, abbaye, fruitée, léger < 5 %, fort ≥ 7 %, amer, doux, aromatique, limpide, ambré) servent encore aux commandes « style recherché » et aux catégories des concours. Une campagne en cours dans une ancienne partie est remboursée (8 % d'une journée de revenus).
+**Tendances.** Trois tendances sont actives à la fois. Chacune dure de 8 à 16 h de jeu, puis une autre la remplace. Elles portent sur un style (IPA, lager, saison, blonde, pale ale, bières d'abbaye, fruitée) ou un caractère (léger < 5 %, fort ≥ 7 %, amer, doux, aromatique, limpide, ambré). Une bière dans la tendance vise une popularité plus haute, attire plus de clients au bar et s'y vend 15 % plus cher par tendance suivie.
 
+L'application **Tendances** de l'ordinateur montre la popularité de la marque, les tendances du moment (avec les bières de la gamme qui les suivent) et la popularité de chaque bière. Les commandes « style recherché » reprennent souvent une tendance du moment. La fiche d'une bière de la gamme affiche aussi ses étoiles et ses tendances.
 
-## Concours et cocardes (`src/core/contests.ts`)
-Les concours donnent un but au-delà des étoiles : une **médaille**, portée en **cocarde** sur la bouteille.
+**Campagnes de pub** (application Tendances de l'ordinateur, payées en euros). **Chaque niveau de l'ordinateur débloque une campagne**, plus chère et plus forte. **Une seule campagne à la fois** : les autres affichent « occupé ». Au lancement, toute la gamme gagne en popularité ; pendant la campagne, les lettres arrivent plus vite.
 
-| Concours | S'ouvre avec | Popularité exigée | Notes des rivaux | Cocarde |
+| Ordinateur | Campagne | Durée | Effet | Prix (part d'une journée de revenus) |
 |---|---|---|---|---|
-| Régional | la microbrasserie (★3) | 3 ★ (60 points) | 14 à 17/20 | médaillon sur collerette et ruban rouges |
-| National | la microbrasserie (★3) + une médaille au régional | 4 ★ (80 points) | 16 à 18,5/20 | collerette et ruban bleu-blanc-rouge, étoile frappée |
-| International | la microbrasserie (★3) + une médaille au national | 4½ ★ (90 points) | 18 à 19,8/20 | collerette pourpre bordée d'or, rayons d'or, étoile brillante |
+| Vieux minitel | Affiches au marché | 3 h | lettres ×1,5 · popularité +5 % | 4 % |
+| PC d'occasion | Annonce dans le journal | 6 h | lettres ×2 · popularité +10 % · une lettre tout de suite | 6 % |
+| Poste de bureau | Spot à la radio | 6 h | lettres ×2 · popularité +15 % · tous les emplacements libres reçoivent une lettre · commandes payées +10 % | 8 % |
+| Logiciel de gestion | Pub télé | 8 h | lettres ×2,5 · popularité +20 % · emplacements remplis · commandes +20 % · une commande de prestige (si une bière de la gamme est Excellente) | 10 % |
+| Intelligence logistique | Campagne nationale | 12 h | lettres ×3 · popularité +25 % · emplacements remplis · commandes +30 % · +50 % de clients au bar | 13 % |
 
-- **Un seul concours à la fois**, dès la microbrasserie : 12 h d'inscriptions, puis 4 à 8 h avant le suivant (le premier arrive 10 min après l'ouverture). **Le suivant monte d'un cran** quand une bière de la gamme y est qualifiée (médaille au niveau du dessous) : régional, puis national, puis international ; sinon, on repart du régional, où une nouvelle bière fait ses preuves. Une lettre annonce chaque session.
-- **La hiérarchie** : pour s'inscrire au national, la bière doit avoir une médaille au régional ; pour l'international, une médaille au national (bronze, argent ou or : une place sur le podium suffit, réglable avec `QUALIFY_METAL`). C'est une condition cochée de la lettre, avec le conseil « Inscris-la d'abord au concours régional et décroche une médaille ».
-- **L'app Concours** montre le concours en cours (sa lettre), ou le prochain (« Prochain : national », le temps qui reste), puis le barème des cocardes et le palmarès.
-- En haut à droite, la **coupe dorée** suit le concours ouvert ; sa pastille « ! » reste tant qu'aucune bière n'y est inscrite. La toucher ouvre l'app Concours.
-- **L'exigence de popularité de l'international est de 90 points**, et non 100 : une bière Excellente (40 points de qualité) très vendue (50 points de ventes) l'atteint. 100 points pile restaient quasi impossibles même en fin de partie.
-- **Une catégorie** par concours : un style ou un caractère, (IPA, ≥ 7 %, limpide…). Il faut souvent brasser une recette exprès.
-- **Les rivaux restent secrets jusqu'à la proclamation** : la lettre donne seulement le nombre de participants (« Participants : 4 brasseries », la tienne comprise). Les bières rivales et leurs notes se dévoilent au défilé de la proclamation. Battre la 3e donne le bronze, la 2e l'argent, la 1re l'or (à égalité, le joueur passe devant). Le joueur voit toujours la note de son dernier lot.
-- **Inscription** (application **Concours** de l'ordinateur, inscriptions ouvertes 12 h) : une bière de la catégorie, avec les étoiles exigées et 6 bouteilles pour le jury, plus un droit d'entrée, une part d'une journée de revenus typique au niveau de la brasserie : 2 % au régional, 4 % au national, 8 % à l'international (à l'usine : 10 000 €, 20 000 € et 40 000 €). Une seule bière par concours. Chaque condition s'affiche cochée ou non, avec le conseil pour la remplir.
-- **Le jury goûte le dernier lot dès l'inscription** : pas besoin d'attendre la clôture, l'ordinateur s'éteint et la proclamation commence aussitôt ; le concours de ce niveau se clôt, et la session suivante arrive 4 à 8 h plus tard. Le jury goûte le dernier lot au moment de l'inscription : sa note sur 20, à ± 0,3 près. La précision du matériel et le « bon ou mauvais jour » comptent.
-- **La proclamation des résultats** (`src/ui/ceremony.ts`) s'ouvre à la clôture, ou au retour dans le jeu. Elle se joue en trois temps, et « Passer » mène directement au résultat :
-  1. **Le défilé des bouteilles** : les bières rivales passent une à une sous le projecteur, de la 3e à la 1re. Chacune a un nom, une forme de bouteille et une étiquette tirés au hasard à l'ouverture du concours ; les rivaux internationaux s'offrent parfois le luxe (bouteille d'or, cartouche baroque, Art déco). Les brasseries sont voisines au concours régional, de tout le pays au national, du monde entier à l'international. La bouteille entre, sa note défile, puis elle sort et rejoint le classement.
-  2. **La bouteille du joueur** entre en dernier : « Le jury goûte… », puis sa note monte en ralentissant. Chaque rival dépassé vacille et s'assombrit, et plus la bière en dépasse, plus la montée dure. Quand l'écart avec un rival fait moins de 0,5 point, la note clignote un instant avant le verdict.
-  3. **La révélation**, à la mesure du résultat. La cocarde tombe sur la bouteille, la bière prend sa place au classement, et le rival qui sort du podium perd sa cocarde. Or : éclair doré, pluie de confettis, fanfare et foule. Argent : éclats d'argent. Bronze : quelques étincelles de bronze. Sans médaille : le projecteur s'éteint et se grise. Un mot dit le ton : « Haut la main ! » (au moins 1 point d'avance pour l'or), « De justesse ! » (moins de 0,3), « À 0,2 point du podium… », « Note exceptionnelle » (19,5 et plus, avec plus de confettis). Gaston donne ensuite le conseil de finesse. Une médaille rapporte aussi des diamants : 5, 10, 20 (régional), 10, 20, 40 (national), 20, 40, 80 (international).
-- **La cocarde** : la plus prestigieuse médaille d'une bière se porte sur sa bouteille, dans Ma gamme ; l'internationale scintille. Elle donne un **bonus de notoriété** : les verres et les bouteilles se vendent plus cher (bar, grossiste), et la bière se vend plus (clients du bar, quota du grossiste).
-
-| | Bronze | Argent | Or |
-|---|---|---|---|
-| Régional | +5 % | +8 % | +12 % |
-| National | +15 % | +20 % | +25 % |
-| International | +30 % | +40 % | +50 % |
-
-L'application Concours montre aussi le barème des cocardes et le **palmarès** de la brasserie. Les commandes ne changent pas : leur paiement est annoncé d'avance.
-
-## Partenariats (`src/core/partners.ts`)
-**Le grand débouché pour les gros volumes**, au milieu et à la fin de la partie (onglet **Partenaires** de l'application Commandes). On sponsorise un club ou un événement et on choisit sa **bière officielle** (la plus populaire au départ).
-1. **La jauge se remplit toute seule** depuis le stock, toutes les 30 s : la bière officielle d'abord, puis les autres assez bonnes, bouteilles puis fûts entiers. **Chaque litre qui part est payé tout de suite** au prix du partenaire : aucune bière n'est immobilisée sans revenu (avant, une jauge énorme pouvait avaler tout le stock sans rien rapporter jusqu'à ce qu'elle soit pleine).
-2. **Pleine, la livraison part toute seule** : pas de bouton. Un mot l'annonce (« FC des Remparts : livraison 3/7 ») et, si l'app est ouverte, les bouteilles volent de la jauge vers la scène du partenaire.
-3. **Ensuite, il faut attendre le lendemain** (24 h de jeu) : un minuteur « Prochaine livraison » remplace la jauge.
-4. **7 livraisons remplissent le contrat** : la prime en diamants. Pas de date limite, pas de journée manquée.
-
-**Plusieurs contrats en parallèle** : 1 jusqu'à la microbrasserie, 2 à l'usine, 3 au labo du futur (« Contrats : 2 / 3 »), chaque partenaire une seule fois à la fois. Les jauges se remplissent dans l'ordre de signature (la plus ancienne d'abord) ; chaque contrat a sa bière officielle, et une bière officielle de plusieurs contrats cumule leur visibilité. Sans place libre, les autres partenaires affichent « 🔒 Plus de place : agrandis la brasserie ».
-
-| Partenaire | Brasserie | Marque | Par jour | Qualité minimale | Payé (× plein prix du grossiste) | Bière officielle | Contrat | Prime |
-|---|---|---|---|---|---|---|---|---|
-| Club de rugby du village | garage | 30 / 100 | 1 800 L | Correcte | ×1,2 | +5 points | 10 000 € | 10 💎 |
-| Festival Rock en Fût | microbrasserie | 50 / 100 | 9 000 L | Correcte | ×1,25 | +10 | 40 000 € | 15 💎 |
-| FC des Remparts | microbrasserie | 60 / 100 | 15 000 L | Bonne | ×1,3 | +10 | 80 000 € | 20 💎 |
-| Finale de la Coupe au Grand Stade | usine | 70 / 100 | 60 000 L | Bonne | ×1,4 | +15 | 300 000 € | 30 💎 |
-| Festival des Mille Fûts | labo du futur | 80 / 100 | 240 000 L | Bonne | ×1,5 | +20 | 1,2 M€ | 50 💎 |
-| **Jeux mondiaux** | labo du futur + une médaille au concours international | 90 / 100 | 450 000 L | Excellente | ×1,6 | +25 | 4 M€ | 100 💎 |
-
-- **Deux conditions pour signer** : le niveau de la brasserie et un palier de popularité de la marque (sans la pub en cours). Un partenaire fermé affiche la première condition qui manque (« 🔒 Marque à 70 / 100 au moins »).
-- **L'app, en un coup d'œil** : la marque (« Ta marque : ★★★★½ · 94 / 100 ») ; chaque contrat en cours : la **scène du partenaire en pixel art** (40 × 40 px, affichée ×2 dans un cadre doré, `src/render/partnerArt.ts`) : le terrain de rugby du village avec ses poteaux et sa petite tribune, la scène rock de nuit et ses projecteurs, la pelouse de foot avec le rond central et le but, le grand stade de nuit plein à craquer, le chapiteau rayé du festival au soleil couchant, le podium or-argent-bronze des Jeux sous la flamme et les feux d'artifice et à sa droite la jauge (« 19 800 L / 60 000 L »), ou le minuteur, 7 cases pour les livraisons ; dessous, la bière officielle avec son bonus (« +15 ★ ») : la toucher passe à la suivante parmi celles assez bonnes. Puis chaque partenaire sur une ligne : sa scène en petit, nom, « 60 000 L par livraison · ×1,4 » et le bouton du prix pour signer.
-- **La bière officielle** gagne des points de popularité tant que le contrat dure, et les litres livrés comptent dans ses ventes de la semaine.
-- **Le prix** : le plein prix du grossiste pour la qualité de la bière, multiplié par celui du partenaire (et le bonus de la cocarde).
-- En haut à droite, avec les effets actifs, une **case bleue au fanion** : la jauge dans son cadran (en %), le temps qui reste pendant l'attente, et les livraisons faites dans un coin (« 3/7 », ou « ×2 » avec plusieurs contrats) ; elle suit le contrat dont la jauge est la plus pleine. La toucher ouvre Commandes, sur l'onglet Partenaires.
-- **Calage** (joueur simulé, qui remplit ses places) : contrats deux fois plus chers qu'avec un seul contrat à la fois ; club de rugby vers le 7e jour, festival rock vers le 15e, FC des Remparts vers le 22e, finale de la Coupe vers le 30e, festival des Mille Fûts vers le 33e ; fin de partie vers le 33e jour.
-- **Gaston avance les ingrédients** quand le prochain brassin de la file coûte plus que la caisse et que rien ne peut rapporter d'argent (avant, il regardait la recette chargée : une jauge de partenaire qui avait pris tout le stock pouvait bloquer la partie).
-- Les Jeux mondiaux s'appellent ainsi plutôt que « Jeux olympiques », nom et symboles protégés.
+Le prix dépend du niveau de la brasserie : c'est une part d'une journée de revenus typique à ce niveau (1 500 €, 12 000 €, 90 000 €, 500 000 €, puis 1,8 M€ ; `AD_REF`). Au niveau 3, les affiches coûtent 3 600 € et la campagne nationale 12 000 €. **Prolonger** la campagne en cours : +3 h pour 5 diamants, jusqu'à 24 h d'avance (la seule place des diamants dans la pub). Mesure (24 h, livraisons toutes les 30 min) : une campagne rapporte environ 1,2 à 4,5 fois son prix à partir du niveau 2 de la brasserie ; pour un joueur qui ne passe que 4 fois par jour, elle est à peu près neutre, car les lettres attendent sa visite. Elle récompense le joueur actif.
 
 ## Commandes
-L'app **Commandes** rassemble tout ce qui fait partir la bière : le livreur en haut, les commandes, avec des onglets en haut : **Commandes** (le nombre, ou « 2 à livrer »), **Partenaires** (« 2 / 3 » contrats, une fois le premier partenaire ouvert) et **Grossiste** (« stock 90 % »). Refuser une commande : une croix (« Refuser ? » au premier appui). Les grands nombres s'abrègent pour tenir sur les boutons : 269 k€ au-delà de 100 000 €, 41k bouteilles au-delà de 10 000, 240k L au-delà de 100 000 L.
+L'ordinateur du bureau rassemble les applications **Commandes**, **Tendances** et **Grossiste** (avec le Tableau de bord et les Messages).
 
-**Le tableau des commandes.** Il compte un nombre limité d'**emplacements** : 2 au début, 6 au plus, un de plus par amélioration de l'ordinateur. **Chaque emplacement a son propre délai** : quand une commande en part (envoyée, refusée ou expirée), son emplacement attend la lettre suivante 30 à 60 minutes de jeu (un peu moins quand la marque est connue). Un emplacement gagné avec un nouvel ordinateur reçoit sa première lettre en 3 minutes ; au début de la partie, la première lettre arrive en 3 minutes et la seconde 30 minutes plus tard.
+**Le tableau des commandes.** Il compte un nombre limité d'**emplacements** : 2 au début, 6 au plus, un de plus par amélioration de l'ordinateur. **Chaque emplacement a son propre délai** : quand une commande en part (envoyée, refusée ou expirée), son emplacement attend la lettre suivante 30 à 60 minutes de jeu (un peu moins quand la marque est connue, plus vite pendant une campagne de pub, selon la campagne). Un emplacement gagné avec un nouvel ordinateur reçoit sa première lettre en 3 minutes ; au début de la partie, la première lettre arrive en 3 minutes et la seconde 30 minutes plus tard.
 
 **Commandes de démarrage.** Tant que moins de 3 commandes ont été livrées (en comptant celles en attente), chaque nouvelle lettre est une commande classique d'un particulier ou d'un bistrot, sans style imposé, de 12 bouteilles au plus : la blonde du tutoriel (15 bouteilles) suffit à la livrer. Une commande reste valable 8 à 12 h (2 h pour une urgente). Refuser une commande relance le délai de son emplacement, sans autre pénalité.
 
@@ -352,7 +267,7 @@ L'app **Commandes** rassemble tout ce qui fait partir la bière : le livreur en 
 | Type | Demande | Paiement |
 |---|---|---|
 | Commande | des bouteilles d'une qualité minimale | ×1 |
-| Style recherché | un style ou un caractère | ×1,3 |
+| Style recherché | un style ou un caractère, souvent une tendance du moment | ×1,3 |
 | Fûts | des fûts pleins, pour une fête | ×1,15 |
 | Assortiment | 2 ou 3 bières différentes, en parts égales | ×1,25 |
 | Urgent | délai de 2 h, quantité réduite | ×1,5 |
@@ -374,12 +289,9 @@ L'app **Commandes** rassemble tout ce qui fait partir la bière : le livreur en 
 | Intelligence logistique | 6 | 2 M€ |
 
 ## Le grossiste
-**Prix fixe, tout automatique.** Il reprend n'importe quelle bouteille ou n'importe quel fût buvable, **sans quota**, toujours au même prix : une part du plein prix (1,40 € × (0,6 + 0,8 × qualité) la bouteille) qui ne dépend que du niveau de la brasserie : **100 %** au labo d'alchimiste, **70 %** au garage, **40 %** à la microbrasserie, **33 %** à l'usine, **30 %** au labo du futur (`WHOLESALE.rate`).
-- **Tout seul** : quand le stockage plein bloque la production, il reprend de quoi la débloquer ; la file de brassins n'est donc pas limitée par le stockage. Plus d'onglet Grossiste, plus de bouton « Vendre », plus de jauge de prix ni de remise à zéro à minuit.
-- **Il ne fait pas connaître les bières** : ses ventes ne comptent pas pour la popularité.
-- **Pour les gros volumes, les partenariats paient bien mieux** : c'est leur rôle.
-- Les boosts du grossiste ont disparu ; un boost en cours dans une ancienne partie rend ses diamants.
-- Équilibrage : le joueur simulé finit vers le 29e jour (32e avec l'ancien prix dégressif et la pub).
+Le grossiste reprend n'importe quelle bouteille buvable, à environ la moitié du prix d'une commande : 1,40 € × (0,6 + 0,8 × qualité), soit 1,18 € à 1,96 € la bouteille. Les ingrédients et la bouteille coûtent environ 0,46 € (blonde de Gaston) à 0,65 € (recette très maltée) : il reste rentable, avec une marge d'au moins ×1,8. Par défaut, il reprend **automatiquement le surplus**, même appli fermée : tout ce qui dépasse la moitié du stockage, la bière la plus en stock d'abord. L'autre moitié reste pour les commandes. L'application Grossiste permet de couper cette vente automatique, ou de vendre à la main une caisse ou tout le stock d'une bière.
+
+Le grossiste reprend chaque jour une quantité limitée de chaque bière (4 à 24 brassins selon sa popularité). **Pendant un boost de production, il suit la cadence** : son quota est multiplié par celui des machines (×2 ou ×3), ou par 1,5 pendant une Levure express. Le Grossiste sans limite (boost) lève le quota. Sans ça, produire plus ne rapporterait rien et les boosts des machines seraient inutiles.
 
 ## Gamme : l'étagère
 La gamme est une étagère de grandes bouteilles portant leur étiquette. À côté de la dernière, une silhouette « + » permet d'acheter une nouvelle place (8 au maximum) ; un essai gardé vient la remplir. Prix des places : 150 €, 8 000 €, 50 000 €, 200 000 €, 600 000 €, 1,5 M€ puis 3 M€.
@@ -388,8 +300,6 @@ La gamme est une étagère de grandes bouteilles portant leur étiquette. À cô
 Le stockage est une pièce à part entière. Ses rayonnages se remplissent de caisses aux couleurs des étiquettes ; dans les grands stockages, chaque case affichée est une palette de plusieurs caisses. L'ordinateur des commandes est au bureau.
 
 Les bouteilles embouteillées rejoignent le stockage en caisses de 12. Quand il est plein, l'embouteillage s'arrête jusqu'à ce que des ventes libèrent de la place. Un brassin programmé attend d'avoir la place pour lui, mais repart toujours quand tout est vide, même s'il est plus gros que le stockage. Le stock accumulé pendant l'absence sert à honorer les commandes au retour : un grand stockage permet d'en remplir davantage.
-
-**Agrandissements** : on passe d'un palier au suivant, rien d'autre (les agrandissements de +15 % ont disparu ; une ancienne partie garde la place gagnée jusqu'au palier suivant). La fiche « Agrandir le stockage » montre le palier actuel, sa capacité, et le palier suivant.
 
 | Niveau | Décor | Capacité | Prix |
 |---|---|---|---|
@@ -408,68 +318,10 @@ Toujours au choix du joueur, jamais imposées. Chaque usage est limité à **3 p
 
 Aucune régie n'est encore branchée : `src/platform/ads.ts` montre une pub de test de 5 s. Brancher une vraie régie (AdMob par exemple) ne touchera que ce fichier.
 
-## Simplicité : ouverture progressive, missions, automatismes
-Le jeu s'est enrichi (concours, partenariats, événements…) ; pour qu'il reste simple à prendre en main et donne toujours envie de continuer :
-
-- **Ouverture progressive** (`src/core/features.ts`) : l'ordinateur a **quatre applications**. Au début, **Messages**, **Commandes** (le livreur en haut) et **Statistiques**. Les **Grands partenaires** (un onglet de Commandes) arrivent quand le club de rugby peut signer, les **Concours** à la microbrasserie, chacun présenté par Gaston en une phrase, avec un carillon, une notification « Nouveau : … · Voir » et une pastille **« Nouveau »** jusqu'à ce qu'on l'ouvre. Le personnel, les tendances et le marketing ont disparu.
-- **Missions** (`src/core/missions.ts`) : un objectif à la fois. Un **bouton au trophée**, en haut de la colonne des boutons d'action (dans toutes les pièces), ne cache rien : sa pastille donne l'avancement (« 30% »), puis « ! » en doré qui pulse quand la mission est remplie (avec un carillon et une notification « Mission remplie : … · Récupérer »). Il ouvre le **panneau des missions** : « Mission 3 sur 24 », la mission en cours (texte, barre d'avancement, « 3/10 », récompense), le grand bouton **Récupérer** quand elle est remplie (pièces et diamants volent vers les compteurs, confettis), puis les deux missions suivantes. 24 missions, de la première commande à la médaille internationale et au niveau 10 d'une machine (5 + 5 niveaux sans fin) ; récompenses surtout en diamants, l'argent reste modeste (≈ 75 k€ en tout). Le bouton se cache pendant la visite guidée. Une ancienne partie passe les missions déjà remplies, sans récompense.
-- **Automatismes** : après la visite guidée, **la file de brassins se reprogramme toute seule** (le dernier brassin, quand la file est vide : la brasserie ne s'arrête plus), **les fûts vides se rebranchent seuls** et le **grossiste** reprend le surplus tout seul. Seul le **livreur** se loue encore, en diamants, en haut de Commandes.
-- **Moins d'écrans** : plus d'app Grossiste, Tendances, Marketing ni Personnel ; les partenariats vivent dans Commandes ; la popularité d'une bière se résume à ses étoiles, sa jauge et le conseil de Gaston (« Détail ▾ ») ; la dégustation tient en une carte (« Voir le détail ▾ »).
-- **Récompenses visibles** : confettis à chaque mission récoltée, à chaque niveau de brasserie et à chaque contrat de partenariat rempli.
-
-## Notifications (`src/core/notifications.ts`, `src/platform/notifications.ts`)
-Des **notifications locales iOS** ramènent le joueur au bon moment, sans serveur. Au passage en arrière-plan, le jeu **rejoue l'absence sur une copie de la partie** (la même simulation qu'au retour, jusqu'au plafond des 8 h, par pas de 2 s) et relève les moments clés ; au retour, tout ce qui est en attente est annulé.
-
-| Catégorie | Notification | Quand |
-|---|---|---|
-| Brasserie | Plafond des 8 h : « La brasserie s'est arrêtée : viens récolter tes 12k € » | 8 h après le départ |
-| Brasserie | Essai prêt à goûter | quand la première bouteille d'un essai sort |
-| Brasserie | Événement du bar disponible | à la fin du repos d'un événement, s'il reste des fûts au stockage |
-| Commandes | Le livreur termine sa tournée | 30 min avant la fin du contrat |
-| Commandes | Commande urgente ou de prestige | à son arrivée (abandonnée si elle expire avant l'envoi) |
-| Commandes | Tableau des commandes plein | quand la dernière place se remplit |
-| Commandes | Contrat de partenaire rempli | à la 7e livraison, avec la prime |
-| Concours | Nouveau concours | à l'ouverture des inscriptions |
-| Concours | Concours sans bière inscrite | 1 h avant la clôture |
-| Rappels | Gaston : « tes clients réclament ta « Blonde » ! », puis « les cuves s'ennuient sans toi » | 1 jour, puis 3 jours sans ouvrir le jeu |
-
-- **Anti-spam** : rien de 22 h à 8 h (la notification attend 8 h du matin, ou est abandonnée si elle n'a plus de sens) ; au moins 2 h entre deux notifications, la plus importante l'emporte ; 4 au plus par absence, plus les rappels.
-- **Autorisation** : jamais au lancement. Après la visite guidée et la première commande livrée, Gaston propose : « Je peux te prévenir quand ton essai est prêt à goûter… D'accord ? » (« Oui, préviens-moi » déclenche la question d'iOS, « Plus tard » ne la repose plus ; la croix la repose au prochain lancement).
-- **Options** : une puce par catégorie (Brasserie, Commandes, Concours, Rappels), et l'état de l'autorisation (bouton « Autoriser les notifications », ou le chemin des Réglages de l'iPhone si elles sont coupées).
-- **Toucher une notification** mène où ça se passe : l'atelier pour un essai, les événements du bar, l'app Commandes (onglet Partenaires pour un contrat rempli) ou l'app Concours.
-- Rien avant la fin de la visite guidée.
-
 ## Équilibrage
 Voir [BALANCE.md](BALANCE.md) : l'audit, les objectifs de rythme et le joueur simulé (`npm run balance`).
 
 ## Accompagnement
-**La visite guidée** (`src/ui/tutorial.ts`). Gaston fait visiter la brasserie, pièce par pièce, en phrases courtes. Un **doigt en pixel art** se déplace jusqu'à l'élément dont il parle, mis en **surbrillance** (cadre doré, le reste de l'écran assombri) ; sa bulle se place en haut ou en bas pour ne pas le cacher.
-
-**Seul ce que montre Gaston répond au doigt** : des caches transparents couvrent le reste de l'écran (onglets, boutons, décor, notifications), pour que le joueur ne se perde pas en touchant n'importe où. Toucher ailleurs fait trembler la bulle et taper le doigt. Sur une étape à « Suivant », l'élément montré n'est pas touchable non plus : seul « Suivant » fait avancer. « Passer la visite » reste toujours possible.
-
-**Une visite courte** (8 bulles, une minute environ) : seulement l'essentiel, brasser, goûter, vendre. Le reste vient plus tard, avec les leçons.
-
-1. **Accueil** : « Bienvenue chez toi ! Moi c'est Gaston, vieux maître brasseur. Cette brasserie est la tienne, et on va en faire la meilleure du pays ! Touche simplement ce que je te montre du doigt. »
-2. **Atelier** : « Touche Atelier », puis Brasser et « Brasser l'essai » dans la fiche.
-3. **Le cadeau arrive tout seul** pendant que la bière descend la chaîne : 30 min de « Plein régime » (machines 3× plus vite ; des diamants à la place si un autre boost des machines tourne déjà), annoncé dans la bulle. Puis goûter la première bouteille, la garder, l'étiquette (toute la carte reste touchable pour la personnaliser).
-4. **La première commande** : une lettre arrive tout de suite au bureau (une commande de démarrage, que la blonde suffit à remplir) ; l'ordinateur, Commandes, « Envoyer ».
-5. **Le cadeau de fin** : 25 diamants, le doigt sur les compteurs (« le magasin les échange contre des boosts… je repasserai t'apprendre la suite »). **Le joueur part de 0 diamant.** Passer la visite les donne aussi ; une seule fois par partie (les anciennes parties, qui les avaient reçus au départ, n'en ont pas de seconds).
-
-Pour que la visite ne fasse pas attendre, Gaston donne un coup de main à l'essai (25× plus vite) : la première bouteille sort quelques secondes après le lancement.
-
-**Les leçons de Gaston** (`LESSONS`, dans `src/ui/tutorial.ts`) : après la visite, chaque chose est présentée quand elle devient utile, en 2 à 5 bulles, avec le même doigt et le même écran verrouillé. « Passer » la referme pour de bon. Une leçon ne démarre que si rien n'est ouvert à l'écran, et jamais moins de 45 s après la précédente. La pièce dont elle parle porte une pastille **« Nouveau »** dans la barre du bas. Les onglets ne sont jamais verrouillés : on peut tout explorer, mais rien n'est expliqué avant d'être utile.
-
-| Leçon | Déclencheur | Contenu |
-|---|---|---|
-| La file de brassins | 2e commande livrée | la brasserie tourne sans toi : programmer 3 brassins en bouteilles, la file |
-| Améliorer | mission « Améliore une machine », avec assez d'argent | la machine la moins chère, son bouton, la flèche verte |
-| Le bar | mission « Sers 20 verres au bar » | le comptoir, programmer 2 brassins en fûts |
-| Le stockage | stockage rempli à 80 %, ou première reprise du surplus par le grossiste | le grossiste rachète le surplus à petit prix ; agrandir |
-| Une nouvelle recette | mission « Garde une 2e bière dans ta gamme » | les réglages d'une machine, « Nouvel essai » |
-| Les événements | achat de la cible de fléchettes | lancer un tournoi, prévoir des fûts |
-
-Les parties qui avaient fini l'ancienne visite (plus longue) n'ont pas de leçon à rattraper ; une partie arrêtée au milieu de l'ancienne visite la termine (avec les 25 diamants).
-
-Certaines étapes attendent un geste (toucher un onglet, ouvrir une machine, brasser, goûter, programmer, livrer, brancher) ; les autres avancent avec « Suivant ». Hors de la pièce de l'étape, Gaston montre l'onglet pour y revenir. Une étape déjà accomplie passe toute seule. Les parties qui avaient fini l'ancien tuto ne refont pas la visite.
+Gaston accueille le joueur, l'invite à toucher une machine, à lancer son premier brassin avec sa recette de blonde préréglée, puis à l'ajouter à sa gamme. Enfin, il explique que les bouteilles vont au stockage pour remplir les commandes, et que pour le bar il faut brasser en fûts puis les brancher dans la cave. Il invite alors à glisser l'écran pour visiter les pièces.
 
 Si le joueur n'a plus d'argent et que rien ne peut en rapporter (aucun brassin en cours, aucun fût qui coule, aucune commande remplissable avec le stock), Gaston avance les ingrédients, y compris pour les brassins programmés.

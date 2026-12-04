@@ -8,27 +8,19 @@
  * Variables : SESSIONS=8,20 (visites), ACTIVE=30 (minutes actives), SEED=7 (autre tirage),
  * COURIER=1 (embauche le livreur en continu), GEMS=spend (dépense ses diamants en boosts), GEMS=whale (diamants
  * illimités, boosts toujours actifs), BUY=1500 (diamants achetés en plus au départ, dépensés comme GEMS=spend),
- * CH=brew,yeast (postes de boosts utilisés : brew, yeast, bar ; par défaut les trois), WS_RATE=1,0.7,0.4,0.33,0.3 (prix du grossiste par niveau).
+ * CH=gate,brew (postes de boosts utilisés : wholesale, brew, yeast, bar, gate = grossiste sans limite ;
+ * par défaut grossiste généreux, machines et levure).
  */
 import { writeFileSync } from 'node:fs';
 import { DRINKABLE_MIN } from '../src/core/brewing/model';
 import { DEFAULT_LABEL } from '../src/core/label';
-import { Game, simulateOffline, TUTO_DONE } from '../src/core/game';
+import { Game, simulateOffline } from '../src/core/game';
 import { BAR, BAR_EVENTS } from '../src/core/market';
 import { COMPUTERS } from '../src/core/orders';
 import { MAX_LEVEL, STATION_ORDER, upgradeCost } from '../src/core/stations';
 import { boostById, type BoostChannel, type BoostId } from '../src/core/shop';
 import { STORAGE } from '../src/core/warehouse';
 import { BOT_RECIPES } from './recipes';
-import { INGREDIENTS, ingredientCost, styleById } from '../src/core/styles';
-import { PARTNERS } from '../src/core/partners';
-import { WHOLESALE } from '../src/core/orders';
-// prix du grossiste à tester (part du plein prix, par niveau de brasserie) : WS_RATE=1,0.7,0.4,0.33,0.3
-if (process.env.WS_RATE) WHOLESALE.rate = process.env.WS_RATE.split(',').map(Number);
-// volumes des partenaires à tester : PARTNER_SCALE=2 (×2)
-if (process.env.PARTNER_SCALE) for (const p of PARTNERS) (p as { daily: number }).daily *= Number(process.env.PARTNER_SCALE);
-if (process.env.PARTNER_FEE) for (const p of PARTNERS) (p as { fee: number }).fee *= Number(process.env.PARTNER_FEE);
-if (process.env.PARTNER_PAY) for (const p of PARTNERS) (p as { pay: number }).pay = 1 + (p.pay - 1) * Number(process.env.PARTNER_PAY);
 
 const DAYS = Number(process.argv[2] ?? 45);
 const SESSIONS = (process.env.SESSIONS ?? "8,12.5,18.5,22.5").split(",").map(Number);
@@ -94,7 +86,7 @@ const brandByDay: number[] = [];
 /** Prix du prochain achat (comme dans shop()) : une campagne ou un événement ne doit pas manger l'épargne. */
 function nextCost(): number {
   const c: number[] = [];
-  for (const id of STATION_ORDER) if (g.levelNumber(id) < MAX_LEVEL) c.push(g.upgradeCost(id));
+  for (const id of STATION_ORDER) if (g.level(id) < MAX_LEVEL) c.push(g.upgradeCost(id));
   for (const id of ['fermenter', 'conditioning'] as const) {
     const t = g.tankCost(id);
     if (t != null) c.push(t);
@@ -130,15 +122,10 @@ function play(seconds: number, during?: () => void) {
 
 /** Crée une bière : réglages, essai, attente de la première bouteille, on garde. */
 function newBeer(): boolean {
-  // un style débloqué qu'il n'a pas encore (le plus récent d'abord), sinon une recette du mode expert
-  const have = new Set(g.beers.map((b) => b.styleId));
-  const style = [...g.styles].reverse().find((st) => !have.has(st.id));
+  const recipe = BOT_RECIPES[g.beers.length % BOT_RECIPES.length]!;
   autoPlan = false;
-  if (style && !process.env.EXPERT) g.pickStyle(style.id);
-  else {
-    g.recipe = { ...BOT_RECIPES[g.beers.length % BOT_RECIPES.length]! };
-    g.selectedBeer = null;
-  }
+  g.recipe = { ...recipe };
+  g.selectedBeer = null;
   let guard = 0;
   while (!g.canBrew().ok && guard++ < 20000) play(1);
   if (!g.brew().ok) return false;
@@ -157,19 +144,9 @@ function shop() {
   for (let k = 0; k < 200; k++) {
     const options: { cost: number; label: string; act: () => boolean }[] = [];
     for (const id of STATION_ORDER) {
-      // les 5 machines ; les niveaux sans fin d'après ne comptent pas dans « tout débloquer »
-      const n = g.levelNumber(id);
-      if (n >= MAX_LEVEL) continue;
-      options.push({ cost: g.upgradeCost(id), label: `${id} → ${n + 1}${g.nextIsTier(id) ? ` (palier ${g.level(id) + 1})` : ''}`, act: () => g.upgrade(id).ok });
-    }
-    // les ingrédients des styles de sa gamme
-    for (const b of g.beers) {
-      if (!b.styleId) continue;
-      const def = styleById(b.styleId)!;
-      for (const ing of INGREDIENTS) {
-        if (g.ingredientsOf(def.id).includes(ing.id)) continue;
-        options.push({ cost: ingredientCost(def), label: `${ing.id} ${def.id}`, act: () => g.buyIngredient(def.id, ing.id).ok });
-      }
+      const lv = g.level(id);
+      if (lv >= MAX_LEVEL) continue;
+      options.push({ cost: g.upgradeCost(id), label: `${id} → ${lv + 1}`, act: () => g.upgrade(id).ok });
     }
     // la décoration du bar s'achète dans l'ordre de sa piste
     const decor = g.nextDecor;
@@ -189,7 +166,13 @@ function shop() {
     options.sort((a, b) => a.cost - b.cost);
     // le moins cher qui passe ; un achat refusé ne bloque pas les suivants
     const o = options.find((x) => x.cost <= g.money && x.act());
-    if (!o) return;
+    if (!o) {
+      // de l'argent en trop par rapport au prochain achat : une campagne de pub
+      // une campagne rapporte environ 2 fois son prix en une journée : la meilleure débloquée, si elle ne vide pas la caisse
+      const ad = g.bestAd, adCost = g.adCost(ad.id);
+      if (!g.advertising && g.beers.length && g.breweryLevel >= 2 && g.money >= adCost * 2 && g.advertise(ad.id).ok) buy(ad.name, adCost);
+      return;
+    }
     buy(o.label, o.cost);
   }
 }
@@ -205,8 +188,8 @@ function spendGems() {
     g.gems = 1e7;
   }
   const cover = g.time + 13 * 3600;
-  const all: [string, BoostChannel, BoostId[]][] = [['brew', 'brew', ['nightShift', 'cadence', 'rush']], ['yeast', 'yeast', ['yeast']], ['bar', 'bar', ['buzz']]];
-  // CH=brew,yeast : seulement ces postes (mesurer un boost) ; par défaut les trois
+  const all: [string, BoostChannel, BoostId[]][] = [['wholesale', 'wholesale', ['broker']], ['brew', 'brew', ['nightShift', 'cadence', 'rush']], ['yeast', 'yeast', ['yeast']], ['gate', 'wholesale', ['openGate']], ['bar', 'bar', ['buzz']]];
+  // CH=gate,brew : seulement ces postes (mesurer un boost) ; par défaut les trois plus rentables
   const only = process.env.CH?.split(',');
   const plans = only ? all.filter(([c]) => only.includes(c)) : all.slice(0, 3);
   for (const [, ch, ids] of plans) {
@@ -220,29 +203,11 @@ function spendGems() {
   }
 }
 
-/** Le meilleur partenaire ouvert dont le contrat ne mange pas plus de 60 % de la caisse, avec la bière la plus populaire. */
-function signPartner() {
-  if (!g.beers.length) return;
-  for (const p of [...PARTNERS].reverse()) {
-    if (g.partners.length >= g.partnerSlots) return;
-    if (g.partnerOf(p.id) || g.partnerLock(p) || p.fee > g.money) continue;
-    const beer = g.beers.filter((b) => b.tasting.quality >= p.minQuality).sort((a, b) => b.pop - a.pop)[0];
-    if (beer && g.signPartner(p.id, beer.id).ok) {
-      buy(`Partenariat ${p.id}`, p.fee);
-      partnersSigned.push(`${fmt(clock)} ${p.id}`);
-    }
-  }
-}
-const partnersSigned: string[] = [];
-const MISSIONS_DONE: string[] = [];
-let PARTNER_EARNED = 0;
-g.events.on((e) => { if (e.type === 'partnerEnd') PARTNER_EARNED += e.earned; });
-
 function session(minutes: number) {
   if (g.offline) g.collectOffline();
   if (process.env.COURIER) for (let i = 0; i < 3; i++) {
     const c = g.staffCost('courier');
-    if (g.gems < c || !g.hire('courier').ok) break;
+    if (g.money < c * 3 || !g.hire('courier').ok) break;
     courierPaid += c;
   }
   // SNAP=dossier : garde le dernier état à chaque niveau de brasserie (bN) et de bar (rN), pour scripts/roi.ts
@@ -250,7 +215,6 @@ function session(minutes: number) {
   deliver();
   wholesale();
   tendBar();
-  signPartner();
   shop();
   spendGems();
   while (g.beers.length < g.rangeSlots && newBeer()) buy(`Nouvelle bière (${g.beers.length})`, 0);
@@ -266,10 +230,8 @@ function session(minutes: number) {
   deliver();
   wholesale();
   shop();
-  // les missions remplies se récoltent
-  for (let r = g.claimMission(); r; r = g.claimMission()) MISSIONS_DONE.push(`${fmt(clock)} ${g.missionIndex}`);
-  // la visite guidée est finie au bout de la première session : les fûts se changent et la file se reprogramme toute seule
-  if (g.tips < TUTO_DONE) g.finishTour();
+  // avant de partir, un barman pour changer les fûts pendant l'absence (s'il y en a de quoi)
+  if (g.beers.some((b) => b.kegs.length) && !g.barmanOn && g.money >= g.barmanCost * 10 && g.hireBarman().ok) buy('Barman', g.barmanCost);
   // avant de partir, on remplit la file de brassins (en bouteilles, la gamme à tour de rôle)
   for (let i = 0; g.beers.length && g.planRoom > 0 && i < 500; i++) g.planBrew(g.beers[i % g.beers.length]!.id, 'bottle');
 }
@@ -321,16 +283,12 @@ for (const s of sessionStarts) {
 const noBuy = sessionStarts.filter((s) => !log.some((e) => e.t >= s && e.t < s + ACTIVE_MIN * 60 + 1)).length;
 console.log('\n=== Chiffre d\'affaires par jour');
 console.log(revenueByDay.map((r, i) => `J${i + 1} ${Math.round(((revenueByDay[i + 1] ?? g.totalRevenue) - r) / 1000)}k`).join(' · '));
-console.log('\n=== Partenariats');
-console.log(partnersSigned.join(' · '));
 console.log('\n=== Résumé');
-console.log(`Missions : ${MISSIONS_DONE.length} — ${MISSIONS_DONE.join(' · ')}`);
 console.log('Fini :', completed ? fmt(completed) : `non (après ${DAYS} jours)`);
 console.log('Visites :', sessionStarts.length, '· sans achat :', noBuy, `(${Math.round((noBuy / sessionStarts.length) * 100)} %) · pire série sans achat :`, worst);
 console.log('Diamants gagnés (cumul) :', gemsByDay.map((c, i) => `J${i + 1} ${c}`).join(' · '), '· fin', g.gems + gemsSpent - BUY - gift);
-console.log('Diamants dépensés en boosts :', gemsSpent, '· achetés :', BUY, process.env.COURIER ? `· livreur payé ${Math.round(courierPaid)} 💎` : '');
+console.log('Diamants dépensés en boosts :', gemsSpent, '· achetés :', BUY, process.env.COURIER ? `· livreur payé ${Math.round(courierPaid)} €` : '');
 console.log('Marque par jour :', brandByDay.map((b, i) => `J${i + 1} ${Math.round(b * 100)}`).join(' · '));
-console.log('Partenariats :', Math.round(PARTNER_EARNED), '€');
 console.log('Bar :', Math.round(g.barRevenue), '€ · commandes :', g.ordersDone, 'livrées,', Math.round(delivered), '€ · grossiste :', Math.round(g.wholesaleLiters), 'L,', Math.round(g.wholesaleRevenue), '€');
 console.log('Argent :', Math.round(g.money), '€ · vendues :', g.totalSold, '· niveaux :', STATION_ORDER.map((id) => g.level(id)).join(''), '· stockage', g.storageLevel, '· gamme', g.beers.length, '/', g.rangeSlots);
 if (process.env.DEBUG) {

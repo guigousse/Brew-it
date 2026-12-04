@@ -3,18 +3,12 @@ import { FixedStepLoop, Game, simulateOffline } from './core/game';
 import { SaveManager } from './core/save';
 import { clientTypeById } from './core/orders';
 import { GEM_PACKS } from './core/shop';
+import { TRENDS } from './core/trends';
 import { onAppLifecycle, tapFeedback } from './platform/lifecycle';
 import { createGemStore, type Purchase } from './platform/purchases';
 import { createStorage } from './platform/storage';
-import { Notifier } from './platform/notifications';
-import { planNotifications } from './core/notifications';
 import { sfx } from './platform/audio';
 import { App } from './ui/app';
-import { CONTEST_TIERS, contestName, MEDALS, type ContestTier, type Metal } from './core/contests';
-import { partnerById } from './core/partners';
-import { STYLES } from './core/styles';
-import type { FeatureId } from './core/features';
-import { locale, tl } from './i18n';
 
 const AUTOSAVE_SECONDS = 20;
 
@@ -32,7 +26,7 @@ async function boot() {
       simulateOffline(game, loaded.elapsedSeconds);
     }
   } catch (err) {
-    console.error(tl('Sauvegarde illisible, nouvelle partie'), err);
+    console.error('Sauvegarde illisible, nouvelle partie', err);
     game = new Game();
   }
   let loop = new FixedStepLoop(() => game);
@@ -42,7 +36,7 @@ async function boot() {
   const store = createGemStore();
   const credit = async (p: Purchase) => {
     const r = game.grantPurchase(p.productId, p.transactionId);
-    if (r.ok || r.reason === tl('Achat déjà crédité')) {
+    if (r.ok || r.reason === 'Achat déjà crédité') {
       await saves.save(game);
       await store.finish(p.transactionId);
     }
@@ -61,17 +55,11 @@ async function boot() {
         if (!p) return { ok: false, cancelled: true };
         return await credit(p);
       } catch (e) {
-        console.error(tl('Achat de diamants'), e);
-        return { ok: false, reason: e instanceof Error ? e.message : tl('Achat impossible pour le moment') };
+        console.error('Achat de diamants', e);
+        return { ok: false, reason: e instanceof Error ? e.message : 'Achat impossible pour le moment' };
       }
     },
   });
-
-  // notifications locales : programmées au départ, annulées au retour
-  const notifier = new Notifier();
-  app.notifier = notifier;
-  notifier.onTap((kind) => app.openFromNotification(kind));
-  void notifier.cancelAll();
 
   app.onTasteReady = () => {
     tapFeedback(true);
@@ -87,65 +75,42 @@ async function boot() {
     app.resetMessages();
     unsubscribe = game.events.on((e) => {
       if (muted) return; // rattrapage hors-ligne : pas de rafale de notifications
-      const beerName = (id: number | null) => (id == null ? tl('Essai') : game.beers.find((b) => b.id === id)?.name ?? tl('Essai'));
+      const beerName = (id: number | null) => (id == null ? 'Essai' : game.beers.find((b) => b.id === id)?.name ?? 'Essai');
       if (e.type === 'stage') app.scene.onStage(e.stage, performance.now() / 1000);
+      if (e.type === 'trend') {
+        const tr = TRENDS.find((t) => t.id === e.id);
+        sfx.play('newspaper');
+        app.toast(`Tendance : ${tr?.short}`, 'info');
+        app.log(`Nouvelle tendance : ${tr?.text ?? tr?.short}`, 'info', 'trend');
+      }
       if (e.type === 'batchRuined') {
         sfx.play('break');
-        app.toast(tl('Lot de « {0} » raté', beerName(e.beerId)), 'bad');
-        app.log(tl('Lot de « {0} » raté : il part à l\'égout', beerName(e.beerId)), 'bad', 'brew');
+        app.toast(`Lot de « ${beerName(e.beerId)} » raté`, 'bad');
+        app.log(`Lot de « ${beerName(e.beerId)} » raté : il part à l'égout`, 'bad', 'brew');
       }
       if (e.type === 'batchDone' && e.beerId != null) {
-        app.log(tl('Brassin de « {0} » terminé : {1}', beerName(e.beerId), e.kegs ? tl('{0} fût{1}', e.kegs, e.kegs > 1 ? 's' : '') : tl('{0} bouteilles', e.bottles)), 'good', 'crate');
+        app.log(`Brassin de « ${beerName(e.beerId)} » terminé : ${e.kegs ? `${e.kegs} fût${e.kegs > 1 ? 's' : ''}` : `${e.bottles} bouteilles`}`, 'good', 'crate');
       }
       if (e.type === 'breweryLevel') {
         sfx.play('levelUp');
         app.scene.flash();
         app.openBrewery(true);
-        app.celebrate();
         tapFeedback(true);
-        app.log(tl('La brasserie passe au niveau {0} !', e.level), 'good', 'up');
-        // de nouveaux styles à brasser
-        const fresh = STYLES.filter((st) => st.level === e.level).map((st) => st.name).join(', ');
-        if (fresh) {
-          app.log(tl('Gaston : « Nouveaux styles à brasser : {0}. Brasser → Nouvel essai. »', fresh), 'good', 'brew');
-          app.toast(tl('Nouveaux styles : {0}', fresh), 'good');
-        }
+        app.log(`La brasserie passe au niveau ${e.level} !`, 'good', 'up');
       }
       if (e.type === 'clientAvailable') {
         sfx.play('carillon');
-        app.toast(tl('Nouveaux clients : {0}', clientTypeById(e.id)?.label), 'good');
-        app.log(tl('Nouveaux clients : {0}', clientTypeById(e.id)?.label), 'good', 'bubble');
+        app.toast(`Nouveaux clients : ${clientTypeById(e.id)?.label}`, 'good');
+        app.log(`Nouveaux clients : ${clientTypeById(e.id)?.label}`, 'good', 'bubble');
       }
       if (e.type === 'order') {
         sfx.play('paper');
         app.toast(`📨 ${e.client}`, 'good');
-        app.log(tl('Nouvelle commande : {0}', e.client), 'good', 'envelope');
+        app.log(`Nouvelle commande : ${e.client}`, 'good', 'envelope');
         tapFeedback(false);
       }
-      if (e.type === 'autoSent') app.log(tl('Livreur : commande « {0} » livrée, +{1} €', e.client, Math.round(e.amount).toLocaleString(locale)), 'good', 'courier');
-      if (e.type === 'contestOpen') {
-        sfx.play('paper');
-        const name = contestName({ tier: e.tier as ContestTier, cat: e.cat });
-        app.toast(`🏆 ${name}`, 'good');
-        app.log(tl('Lettre : {0}. Les inscriptions sont ouvertes 12 h.', name), 'good', 'trophy');
-      }
-      if (e.type === 'contestResult' && e.beerId != null) {
-        const name = CONTEST_TIERS[e.tier]!.name;
-        app.log(e.metal != null ? tl('{0} : {1} pour « {2} » !', name, MEDALS[e.metal as Metal], beerName(e.beerId)) : tl('{0} : « {1} » repart sans médaille', name, beerName(e.beerId)), e.metal != null ? 'good' : 'info', 'trophy');
-      }
-      if (e.type === 'feature') app.onFeature(e.id as FeatureId);
-      if (e.type === 'partnerDelivered') app.onPartnerDelivered(e.id, e.deliveries);
-      if (e.type === 'partnerEnd') {
-        const p = partnerById(e.id);
-        const msg = e.gems ? tl('{0} : partenariat réussi, {1} journées sur 7 remplies, +{2} 💎', p?.name, e.days, e.gems) : tl('{0} : partenariat terminé, {1} journées sur 7 remplies', p?.name, e.days);
-        app.toast(msg, e.gems ? 'good' : 'info');
-        app.log(msg, e.gems ? 'good' : 'info', 'pennant');
-        if (e.gems) {
-          sfx.play('levelUp');
-          app.celebrate();
-        }
-      }
-      if (e.type === 'orderExpired') app.log(tl('Commande expirée : {0}', e.client), 'bad', 'clipboard');
+      if (e.type === 'autoSent') app.log(`Livreur : commande « ${e.client} » livrée, +${Math.round(e.amount).toLocaleString('fr-FR')} €`, 'good', 'courier');
+      if (e.type === 'orderExpired') app.log(`Commande expirée : ${e.client}`, 'bad', 'clipboard');
     });
     app.update();
     void saves.save(game);
@@ -155,7 +120,7 @@ async function boot() {
   // achats payés mais pas encore crédités (app tuée pendant l'achat, achat approuvé plus tard)
   const recover = async (p: Purchase) => {
     const r = await credit(p);
-    if (r.ok) app.toast(tl('Achat reçu : +{0} diamants', r.gems), 'good');
+    if (r.ok) app.toast(`Achat reçu : +${r.gems} diamants`, 'good');
   };
   store.onUpdate((p) => void recover(p));
   void store.pending().then(async (list) => {
@@ -188,15 +153,9 @@ async function boot() {
     () => {
       pausedAt = Date.now();
       void saves.save(game);
-      try {
-        void notifier.schedule(planNotifications(game, pausedAt, notifier.prefs.enabled));
-      } catch (e) {
-        console.error('notifications', e);
-      }
     },
     () => {
       if (!pausedAt) return;
-      void notifier.cancelAll();
       app.scene.invalidate();
       app.storageRoom.invalidate();
       app.barRoom.invalidate();

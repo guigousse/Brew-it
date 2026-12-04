@@ -9,7 +9,7 @@
 | Visites où l'on peut acheter quelque chose | au moins 1 sur 2 | **82 %** (94 % à 2 visites/jour) |
 | Plus longue période sans rien acheter | 1 journée au plus | **3 visites** (1 à 2 visites/jour) |
 | Premier jour | beaucoup de récompenses | ~20 achats, niveau 2 en 4 h 30 de jeu (inchangé) |
-| Machines (4 visites/jour) | des paliers réguliers | avec les 5 niveaux par palier : palier 3 de J4 à J7, palier 4 de J9 à J14, palier 5 de J18 à J24 ; fin de partie vers J33-34 (environ 180 achats de machines au lieu de 28) |
+| Machines (4 visites/jour) | des paliers réguliers | niveau 3 à J4, niveau 4 à J10, niveau 5 à J18 |
 
 Avant ce rééquilibrage, le joueur simulé réparé mettait **plus de 120 jours** (voir « Rééquilibrage de novembre 2026 », en fin de document).
 
@@ -132,7 +132,7 @@ Popularité de la marque : ~30 % au début, 50-60 % en milieu de partie, 70 % et
 | Changer la popularité et les tendances | `popTarget`, `POP_CAP`, `POP_PER_GLASS`, `POP_PER_BOTTLE`, `POP_DECAY`, `TREND_*` (`src/core/trends.ts`) |
 | Changer la finesse | fin de `brew()` et `finish()` (`src/core/brewing/model.ts`) |
 | Changer les commandes | `CLIENT_TYPES`, `ORDER_BASE`, `KIND_PAY`, `ORDER_GAP_*`, `ORDER_LIFE_*`, `COMPUTERS` (`src/core/orders.ts`) |
-| Changer le grossiste | `WHOLESALE.rate` (prix fixe par niveau de brasserie) et `WHOLESALE_PRICE` (`orders.ts`) |
+| Changer le grossiste | `WHOLESALE_PRICE`, `WHOLESALE_KEEP` (`orders.ts`) |
 
 Après chaque réglage, relancer `npm run balance` et vérifier :
 - la durée totale ;
@@ -142,7 +142,7 @@ Après chaque réglage, relancer `npm run balance` et vérifier :
 ## Pistes pour la suite (pas encore faites)
 
 1. ~~Des commandes spéciales~~ : c'est fait en partie. Les clients envoient des commandes à remplir, parfois avec un style exigé. On pourrait ajouter des commandes rares, avec une prime, qui demandent une recette précise.
-2. ~~Des notifications locales~~ : c'est fait (voir GAME_DESIGN.md, « Notifications »). Le stockage plein n'est pas notifié : le grossiste le vide tout seul.
+2. **Des notifications locales** : essai prêt à goûter, stockage plein, plafond des 8 h atteint. Elles ramènent le joueur au bon moment.
 3. ~~Faire peser davantage la qualité~~ : c'est fait. La précision du matériel fait varier la qualité de 0,58 en moyenne au niveau 1 à 1,00 au niveau 5 (voir GAME_DESIGN.md et `npm run quality`). Le rythme reste de 28 jours.
 4. **Le palier du niveau 5.** Le volume de 600 L n'arrive qu'avec les 7 machines au niveau 5. C'est le passage le plus lent (J13 à J19). On pourrait donner à chaque machine de niveau 5 un bonus immédiat (vitesse, qualité).
 5. **Une rejouabilité après la fin** (nouvelle brasserie, prestige) pour les joueurs qui finissent en un mois.
@@ -178,7 +178,7 @@ Aujourd'hui, le moulin lance un brassin dès qu'il est libre. Les brassins s'acc
 ## Objets en série, barman en renfort
 
 - Les objets du magasin s'achètent dans l'ordre : cible (300 €), télé (5 000 €), boule à facettes (60 000 €), au rythme des agrandissements du bar (400 €, 6 000 €, 120 000 €). La fête devient l'événement le plus fort (45 min, ×60 clients, ×1,5 le prix de référence).
-- (Supprimé depuis : les fûts se changent seuls.) Barman en renfort : 8 h à rebrancher les fûts, de 40 € à 150 000 € selon le bar. Le joueur simulé l'embauche avant de partir quand il a des fûts et dix fois son prix ; il lance le meilleur événement débloqué.
+- Barman en renfort : 8 h à rebrancher les fûts, de 40 € à 150 000 € selon le bar. Le joueur simulé l'embauche avant de partir quand il a des fûts et dix fois son prix ; il lance le meilleur événement débloqué.
 - Le joueur simulé finit en J34 (J32 avant) : au début, il n'a plus que le tournoi de fléchettes, plus faible que l'ancienne fête bon marché.
 
 ### Prix du barman
@@ -280,45 +280,3 @@ Mesures (`npm run balance 120`, puis `SESSIONS=8,20 npm run balance 150`) : voir
 **Mesurer la rentabilité.** `SNAP=/tmp/snaps npm run balance 45` garde l'état de la partie à chaque niveau, puis `npm run roi /tmp/snaps ev` (événements) ou `npm run roi /tmp/snaps ad` (pubs) rejoue 24 h avec et sans chaque action.
 
 **Joueur simulé.** Il lance la meilleure campagne débloquée dès le niveau 2, quand il a deux fois son prix, et un événement seulement s'il ne retarde pas son prochain achat (au plus un dixième de son prix). Avant ce garde-fou, il enchaînait des fêtes à perte qui mangeaient son épargne.
-
-## Grossiste dégressif et partenariats (novembre 2026)
-
-Le grossiste n'a plus de quota : plein prix jusqu'à 100 / 300 / 1 500 / 7 000 / 35 000 L par jour selon le niveau de la brasserie, puis un prix qui baisse comme (plein / litres)² jusqu'à 35 % (33 % depuis les automatismes, voir plus bas). Les partenariats deviennent le grand débouché (voir GAME_DESIGN.md).
-
-Leçons du calage (`WS_FULL=… WS_FLOOR=… PARTNER_SCALE=… npm run balance` pour essayer d'autres réglages) :
-- **Le plancher doit couvrir le coût des ingrédients** (environ 30 % du plein prix). À 20 %, chaque brassin vendu au grossiste perd de l'argent et la partie s'effondre dès le premier jour.
-- **Un grossiste sans limite au-dessus de ce coût fait exploser les revenus** : avec une baisse en plein / litres (et non son carré) ou un plein prix calé sur la production, la partie se finissait au 13e-22e jour. La production dépasse de loin la demande (environ 1 million de litres par jour au labo du futur) : les volumes à plein prix doivent rester de l'ordre de l'ancien quota.
-- **Les partenaires sont calés sur ces volumes, pas sur la production** : quelques fois le plein prix du grossiste, payés 1,2 à 1,6 fois plus, contrat d'une demi-journée de revenus.
-- Résultat : fin vers le 33e jour (comme avant), 14 à 19 % de visites sans achat.
-
-## Simplification : automatismes et missions (novembre 2026)
-
-Après la visite guidée, les fûts vides se changent seuls (le barman payant disparaît) et la file de brassins se reprogramme seule (l'apprenti disparaît). Le joueur simulé finit maintenant la visite au bout de sa première session et récolte ses missions à chaque visite.
-
-- Ces automatismes avancent la fin d'environ deux jours (J30½ au lieu de J32½) : le bar ne reste plus jamais à sec entre deux visites.
-- Les missions rapportent peu d'argent (≈ 75 k€ en tout, surtout au début) : leur effet sur le rythme est négligeable ; leurs diamants (≈ 400 en tout) vont aux boosts et aux cosmétiques.
-- Recalage : plancher du grossiste de 35 % à **33 %**. Le plancher reste le réglage le plus sensible (30 % : J37, 34 % : J30) ; à 33 %, fin à **J32½**, 21 % de visites sans achat, pire série sans achat : 2.
-- Le joueur simulé ne s'inscrit pas aux concours : ses missions s'arrêtent à « Gagne une médaille en concours » (la 12e), comme un joueur qui ignorerait les concours.
-
-## Fûts à la main, barman en diamants (novembre 2026)
-
-Les fûts ne se changent plus seuls après la visite : on les branche à la main, ou on embauche le **barman** (app Personnel, **3 💎** les 8 h, comme le livreur à 4 💎). Le joueur simulé garde un barman sous contrat dès qu'il a des fûts et qu'il lui reste moins de 6 h, tant que les diamants suivent (`NO_BARMAN=1` pour jouer sans).
-
-- Avant (fûts automatiques) : fin à **J32½**, 21 % de visites sans achat.
-- Fûts à la main, sans barman : fin à **J36½** (le bar reste à sec pendant les absences), 18 % de visites sans achat.
-- Avec le barman payé en diamants : fin à **J34**, 19 % de visites sans achat, pire série sans achat : 3 ; il coûte environ 70 💎 sur toute la partie (le joueur simulé n'a pas toujours les diamants).
-- Pas de recalage pour l'instant : la cible reste « 4 semaines environ ».
-
-La visite guidée offre aussi 30 min de « Plein régime » (machines 3×) au premier brassin, et les brassins de la visite (l'essai, les deux premiers fûts) vont 4 fois plus vite.
-
-## Simplification (lot 1)
-
-- Plus de tendances ni de campagnes de pub : la popularité vient de la qualité et des ventes.
-- Grossiste à **prix fixe** par niveau de brasserie : 100 %, 70 %, 40 %, 33 %, 30 % du plein prix (`WHOLESALE.rate`, `WS_RATE=…`). Essais (fin de partie, visites sans achat) : 40 % partout → J26 ; 35 % partout → J32 mais un début trop lent ; 1/0,8/0,5/0,4/0,35 → J24 ; **1/0,7/0,4/0,33/0,3 → J29, 31 %** (retenu) ; 1/0,6/0,4/0,3/0,28 → J35, 42 %. Avant : J32, 14 % (les campagnes de pub comptaient comme des achats).
-- Plus d'agrandissements de +15 % du stockage ni d'extensions de la file ; les fûts se rebranchent seuls (plus de barman).
-
-## Simplification (lot 2)
-
-- **Machines à 5 niveaux** (plus de niveaux intermédiaires) : prix d'origine des machines gardés → fin vers **J28** (36 % de visites sans achat). Machines 20 % plus chères : J32 mais 41 % de visites sans achat (écarté : trop de visites où il n'y a rien à acheter).
-- **Un seul concours à la fois** (le joueur simulé ne s'inscrit pas aux concours : pas d'effet sur sa partie).
-- **Recettes par style** : le joueur simulé brasse les styles débloqués (le plus récent d'abord) et achète leurs ingrédients comme le reste (du moins cher au plus cher) ; `EXPERT=1` garde ses recettes à la main. Fin vers **J30**, 36 % de visites sans achat.

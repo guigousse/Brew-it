@@ -1,10 +1,10 @@
 import { DRINKABLE_MIN, verdictOf, type Tasting } from '../core/brewing/model';
 import { STRAINS, type StrainId } from '../core/brewing/strains';
-import { AD_DAILY, TUTO_DONE, BAR_MESSAGE, BAR_MESSAGE_MAX, BOTTLE_L, MAX_TANKS, SALE_SOURCES, TANK_STAGES, type Beer, type Format, type Game, type Order, type SaleSource } from '../core/game';
-import { BAR, BAR_EVENTS, GLASS_L, kegGlasses, kegLiters, PARTY, SHOP_ITEMS, type BarEventId, type ShopItemId } from '../core/market';
-import { WHOLESALE, CLIENT_TYPES, COMPUTERS, KIND_LABEL, orderAsk, orderGems, wholesalePrice } from '../core/orders';
-import { popScore, SALES_STEPS, stars, trendById } from '../core/trends';
-import { BREWERY_NAMES, MAX_LEVEL, precisionPct, speedFactor, STATION_ORDER, STATIONS, upgradeCost, type StationId } from '../core/stations';
+import { AD_DAILY, BAR_MESSAGE, BAR_MESSAGE_MAX, BOTTLE_L, MAX_TANKS, SALE_SOURCES, TANK_STAGES, type Beer, type Format, type Game, type Order, type SaleSource } from '../core/game';
+import { AD_EXTEND, ADS, BAR, BAR_EVENTS, BARMAN, GLASS_L, kegGlasses, kegLiters, PARTY, SHOP_ITEMS, type AdDef, type AdId, type BarEventId, type ShopItemId } from '../core/market';
+import { CLIENT_TYPES, COMPUTERS, KIND_LABEL, orderAsk, orderGems, wholesalePrice } from '../core/orders';
+import { stars, trendById, trendsOf } from '../core/trends';
+import { BREWERY_NAMES, MAX_LEVEL, STATION_ORDER, STATIONS, upgradeCost, type StationId } from '../core/stations';
 import { SCENE_H, SCENE_W, Scene } from '../render/scene';
 import { stationCanvas } from '../render/sprites';
 import { drawLabel } from '../render/labelArt';
@@ -14,25 +14,14 @@ import { decorLayout } from '../render/decorLayout';
 import { BarRoom, boundsFor, drawKeg, ROOM_W, StorageRoom } from '../render/rooms';
 import { OfficeRoom } from '../render/officeRoom';
 import { iconCanvas, type IconId } from '../render/icons';
-import { cocardeCanvas, confetti, medalName, playCeremony } from './ceremony';
-import { MISSIONS, missionCounted, missionReward, missionText } from '../core/missions';
-import { PARTNER_DAYS, partnerById, PARTNERS, type Partnership } from '../core/partners';
-import { drawPartnerScene } from '../render/partnerArt';
-import { FEATURES, featureById, type FeatureId } from '../core/features';
-import { type ContestTier, pointsAsStars, bestMedal, COCARDE_BONUS, CONTEST_BOTTLES, CONTEST_OPEN_S, CONTEST_TIERS, cocardeRank, contestCategory, MEDALS, METALS, openTiers, type ContestResult, type Medal } from '../core/contests';
-import { CRATE, MAX_RANGE, STORAGE, STORAGE_STEPS, storageCrates } from '../core/warehouse';
+import { CRATE, MAX_RANGE, STORAGE } from '../core/warehouse';
 import { BOOST_POSTS, BOOSTS, GEM_PACKS, type GemPack, GEMS, DECOR_ORDER, type DecorId, FURNITURE, LABEL_UNLOCKS, LUXURY_GEMS, STAFF, STAFF_CONTRACT, STAFF_SLOTS, UNLOCK_KINDS, type BoostChannel, type BoostDef, type BoostId, type LabelUnlock, type UnlockKind } from '../core/shop';
 import { GEMSTONES, BOTTLES, DEFAULT_LABEL, EMBLEMS, FONTS, LABEL_COLORS, PATTERNS, SHAPES, type Label } from '../core/label';
 import { drawGaston } from './gaston';
-import { INGREDIENTS, ingredientCost, STYLES } from '../core/styles';
 import { createKnob } from './knob';
 import { sfx } from '../platform/audio';
-import type { Notifier } from '../platform/notifications';
-import type { NotifCategory, NotifKind } from '../core/notifications';
 import { showRewardedAd } from '../platform/ads';
-import { Tour, type TourTarget, type TourView } from './tutorial';
 import { compact, countdown, dialTime } from './format';
-import { chosenLang, LANGS, locale, setLang, systemLang, tl, type Lang } from '../i18n';
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
   const el = document.createElement(tag);
@@ -40,17 +29,12 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: s
   if (text != null) el.textContent = text;
   return el;
 };
-/** Couleur de la bière (« Blonde » est aussi un style : la couleur a sa propre traduction). */
-const colorName = (c: string) => tl(c === 'Blonde' ? 'Blonde (couleur)' : c);
-const money = (v: number) => `${v.toLocaleString(locale, { maximumFractionDigits: 2, minimumFractionDigits: v % 1 ? 2 : 0 })} €`;
-/** Un montant en euros ; les grands montants en abrégé (269 k€, 4,8 M€) pour tenir sur les boutons. */
-const moneyInt = (v: number): string => (Math.abs(v) >= 1e5 ? moneyShort(v) : `${Math.floor(v).toLocaleString(locale)} €`);
-/** Un nombre (bouteilles, fûts…) ; abrégé au-delà de 10 000 (41k). */
-const count = (v: number) => (v >= 1e4 ? compact(v) : Math.floor(v).toLocaleString(locale));
+const money = (v: number) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: 2, minimumFractionDigits: v % 1 ? 2 : 0 })} €`;
+const moneyInt = (v: number) => `${Math.floor(v).toLocaleString('fr-FR')} €`;
 /** Un volume en litres : une décimale sous 10 L. */
-const liters = (v: number) => `${v < 10 ? (Math.round(v * 10) / 10).toLocaleString(locale) : v >= 1e5 ? compact(v) : Math.round(v).toLocaleString(locale)} L`;
-const moneyShort = (v: number): string => (v >= 1e6 ? `${(v / 1e6).toLocaleString(locale, { maximumFractionDigits: 1 })} M€` : v >= 1e4 ? `${Math.round(v / 1000)} k€` : moneyInt(v));
-const fmtRate = (v: number) => v.toLocaleString(locale, { maximumFractionDigits: v < 10 ? 1 : 0 });
+const liters = (v: number) => `${v < 10 ? (Math.round(v * 10) / 10).toLocaleString('fr-FR') : Math.round(v).toLocaleString('fr-FR')} L`;
+const moneyShort = (v: number) => (v >= 1e6 ? `${(v / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M€` : v >= 1e4 ? `${Math.round(v / 1000)} k€` : moneyInt(v));
+const fmtRate = (v: number) => v.toLocaleString('fr-FR', { maximumFractionDigits: v < 10 ? 1 : 0 });
 const VERDICT_CLASS: Record<string, string> = { Imbuvable: 'v-bad', Médiocre: 'v-meh', Correcte: 'v-ok', Bonne: 'v-good', Excellente: 'v-top' };
 
 /** Bouton d'action rond : une icône, une pastille d'info, un petit nom dessous. */
@@ -60,6 +44,22 @@ function fab(icon: IconId, label: string): HTMLButtonElement {
   b.append(iconCanvas(icon, 2), h('span', 'fab-badge hidden'));
   b.setAttribute('aria-label', label);
   return b;
+}
+
+/** Icône de chaque campagne de pub. */
+const AD_ICON: Record<AdId, IconId> = { flyers: 'poster', paper: 'clipboard', radio: 'bubble', tv: 'tv', national: 'trend' };
+
+/** L'effet d'une campagne en une ligne : « 6 h · lettres ×2 · popularité +10 % · une lettre tout de suite ». */
+export function adEffect(ad: AdDef): string {
+  const fr = (x: number) => String(x).replace('.', ',');
+  const nb = '\u00a0'; // espace insécable : « +10 % » ne se coupe pas
+  const parts = [`${ad.duration / 3600}${nb}h`, `lettres${nb}×${fr(ad.orderBoost)}`, `popularité +${Math.round(ad.pop * 100)}${nb}%`];
+  if (ad.letters === 1) parts.push('une lettre tout de suite');
+  else if (ad.letters > 1) parts.push('emplacements remplis');
+  if (ad.pay !== 1) parts.push(`commandes +${Math.round((ad.pay - 1) * 100)}${nb}%`);
+  if (ad.prestige) parts.push('une commande de prestige');
+  if (ad.bar !== 1) parts.push(`bar +${Math.round((ad.bar - 1) * 100)}${nb}% de clients`);
+  return parts.join(' · ');
 }
 
 /** Nom de la pièce en haut à gauche : un bouton qui ouvre son amélioration. Quand on peut se l'offrir,
@@ -77,7 +77,7 @@ function setPlaque(b: HTMLButtonElement, text: string, canUp: boolean, upLabel: 
   const t = b.querySelector<HTMLElement>('.plaque-text')!;
   if (t.textContent !== text) t.textContent = text;
   b.classList.toggle('alert', canUp);
-  const aria = canUp ? tl('{0} : {1} possible', text, upLabel) : text;
+  const aria = canUp ? `${text} : ${upLabel} possible` : text;
   if (b.getAttribute('aria-label') !== aria) b.setAttribute('aria-label', aria);
 }
 
@@ -90,18 +90,18 @@ const DECOR_ICON: Record<DecorId, IconId> = {
 type ShopTab = 'bar' | 'boosts' | 'labels' | 'gems';
 /** Onglets du magasin, de gauche à droite. */
 const SHOP_TABS: readonly { id: ShopTab; name: string; icon: IconId }[] = [
-  { id: 'bar', name: tl('Bar'), icon: 'plant' },
-  { id: 'boosts', name: tl('Boosts'), icon: 'bolt' },
-  { id: 'labels', name: tl('Étiquettes'), icon: 'labels' },
-  { id: 'gems', name: tl('Diamants'), icon: 'gem' },
+  { id: 'bar', name: 'Bar', icon: 'plant' },
+  { id: 'boosts', name: 'Boosts', icon: 'bolt' },
+  { id: 'labels', name: 'Étiquettes', icon: 'labels' },
+  { id: 'gems', name: 'Diamants', icon: 'gem' },
 ];
 /** Icône de chaque effet (poste de boost), en haut à droite de l'écran quand il est actif : la marmite des machines… */
-const EFFECT_ICON: Record<BoostChannel, IconId> = { brew: 'brew', yeast: 'flask', bar: 'mug' };
+const EFFECT_ICON: Record<BoostChannel, IconId> = { brew: 'brew', yeast: 'flask', bar: 'mug', wholesale: 'truck' };
 /** Le nom de chaque effet, pour la lecture d'écran. */
-const EFFECT_NAME: Record<BoostChannel, string> = { brew: tl('Machines'), yeast: tl('Fermentation et garde'), bar: tl('Clients du bar') };
+const EFFECT_NAME: Record<BoostChannel, string> = { brew: 'Machines', yeast: 'Fermentation et garde', bar: 'Clients du bar', wholesale: 'Grossiste' };
 /** Icône de chaque boost, dans le magasin. */
 const BOOST_ICON: Record<BoostId, IconId> = {
-  rush: 'flame', cadence: 'fast2', nightShift: 'moon', fullSpeed: 'fast3', yeast: 'yeast', happyHour: 'mug', buzz: 'bubble', prospect: 'envelope',
+  rush: 'flame', cadence: 'fast2', nightShift: 'moon', fullSpeed: 'fast3', yeast: 'yeast', happyHour: 'mug', buzz: 'bubble', broker: 'truck', openGate: 'crate', prospect: 'envelope',
 };
 /** L'événement qu'ouvre chaque objet d'événement de la décoration. */
 const DECOR_EVENT: Partial<Record<DecorId, 'darts' | 'foot' | 'party'>> = { darts: 'darts', tv: 'foot', disco: 'party' };
@@ -115,23 +115,25 @@ function furnitureEffects(id: DecorId): string[] {
   const pct = (m: number) => `+${Math.round((m - 1) * 100)} %`;
   const out: string[] = [];
   if (f.clients) out.push(`clients ${pct(f.clients)}`);
-  if (f.seats) out.push(tl('+{0} places', f.seats));
+  if (f.seats) out.push(`+${f.seats} places`);
   if (f.price) out.push(`verres ${pct(f.price)}`);
-  if (f.pop) out.push(tl('gamme connue {0}', pct(f.pop)));
+  if (f.pop) out.push(`gamme connue ${pct(f.pop)}`);
   return out;
 }
 
 /** Effet d'un boost en quelques mots : multiplicateur et durée. */
 function boostShort(b: BoostDef): string {
-  const n = (v: number) => v.toLocaleString(locale);
-  const dur = b.minutes >= 60 ? `${b.minutes / 60} h` : tl('{0} min', b.minutes);
-  if (!b.channel) return tl('immédiat');
-  if (b.channel === 'bar') return tl('clients ×{0}{1} · {2}', n(b.mult), b.priceMult ? tl(' · verres −{0} %', Math.round((1 - b.priceMult) * 100)) : '', dur);
-  return tl('×{0} · {1}', n(b.mult), dur);
+  const n = (v: number) => String(v).replace('.', ',');
+  const dur = b.minutes >= 60 ? `${b.minutes / 60} h` : `${b.minutes} min`;
+  if (!b.channel) return 'immédiat';
+  if (b.channel === 'bar') return `clients ×${n(b.mult)}${b.priceMult ? ` · verres −${Math.round((1 - b.priceMult) * 100)} %` : ''} · ${dur}`;
+  if (b.channel === 'wholesale') return `prix ×${n(b.mult)} · ${dur}`;
+  if (b.id === 'openGate') return `sans limite · ${dur}`;
+  return `×${n(b.mult)} · ${dur}`;
 }
 
 /** Un nombre de diamants, en toutes lettres. */
-const gemsText = (n: number) => tl('{0} diamant{1}', n, n > 1 ? 's' : '');
+const gemsText = (n: number) => `${n} diamant${n > 1 ? 's' : ''}`;
 
 /** Nom de la pièce en haut à gauche. */
 function roomTitle(plaque: HTMLElement): HTMLElement {
@@ -141,19 +143,19 @@ function roomTitle(plaque: HTMLElement): HTMLElement {
 }
 
 /** Ce qu'on affiche à la place d'un temps quand la file ne se videra pas. */
-const BLOCKED_TEXT: Record<'storage' | 'money' | 'slow', string> = { storage: tl('⏸ stockage plein'), money: tl('⏸ fonds insuffisants'), slow: tl('plus de 24 h') };
+const BLOCKED_TEXT: Record<'storage' | 'money' | 'slow', string> = { storage: '⏸ stockage plein', money: '⏸ fonds insuffisants', slow: 'plus de 24 h' };
 
 /** Explication sous la production restante quand la file va se bloquer. */
 function blockedHint(res: { ends: number[]; blocked: 'storage' | 'money' | 'slow' | null }, format?: Format): string {
   const n = res.ends.length;
-  const after = tl('La file se bloque après {0} brassin{1}', n, n > 1 ? 's' : '');
+  const after = `La file se bloque après ${n} brassin${n > 1 ? 's' : ''}`;
   if (res.blocked === 'storage') {
     return format === 'keg'
-      ? tl('{0} : le stockage sera plein de fûts. Sers-les au bar, livre des commandes de fûts ou vends-en au grossiste (dans la limite de son quota du jour) ; sinon programme moins de fûts, ou agrandis le stockage.', after)
-      : tl('{0} : le stockage sera plein. Livre des commandes, vends au grossiste (dans la limite de son quota du jour) ou agrandis le stockage.', after);
+      ? `${after} : le stockage sera plein de fûts. Sers-les au bar, livre des commandes de fûts ou vends-en au grossiste (dans la limite de son quota du jour) ; sinon programme moins de fûts, ou agrandis le stockage.`
+      : `${after} : le stockage sera plein. Livre des commandes, vends au grossiste (dans la limite de son quota du jour) ou agrandis le stockage.`;
   }
-  if (res.blocked === 'money') return tl('{0} : il n\'y aura plus de quoi payer les ingrédients.', after);
-  return tl('La file entière prendra plus de 24 h.');
+  if (res.blocked === 'money') return `${after} : il n'y aura plus de quoi payer les ingrédients.`;
+  return 'La file entière prendra plus de 24 h.';
 }
 
 /** Icône de chaque événement du bar. */
@@ -180,43 +182,40 @@ function img(canvas: HTMLCanvasElement, cls = 'pix'): HTMLImageElement {
 /** Les pièces : le bureau, puis le trajet de la bière ; on glisse de l'une à l'autre. */
 export type RoomId = 'office' | 'workshop' | 'storage' | 'bar';
 const ROOMS: readonly { id: RoomId; name: string }[] = [
-  { id: 'office', name: tl('Bureau') },
-  { id: 'workshop', name: tl('Atelier') },
-  { id: 'storage', name: tl('Stockage') },
-  { id: 'bar', name: tl('Bar') },
+  { id: 'office', name: 'Bureau' },
+  { id: 'workshop', name: 'Atelier' },
+  { id: 'storage', name: 'Stockage' },
+  { id: 'bar', name: 'Bar' },
 ];
 /** Ce que montre l'écran : une des pièces, ou le magasin. */
 export type View = RoomId | 'shop';
 /** Onglets de la barre de navigation, de gauche à droite. */
 const TABS: readonly { id: View; name: string; icon: IconId }[] = [
-  { id: 'office', name: tl('Bureau'), icon: 'office' },
-  { id: 'workshop', name: tl('Atelier'), icon: 'flask' },
-  { id: 'storage', name: tl('Stockage'), icon: 'crate' },
-  { id: 'bar', name: tl('Bar'), icon: 'mug' },
-  { id: 'shop', name: tl('Magasin'), icon: 'cart' },
+  { id: 'office', name: 'Bureau', icon: 'office' },
+  { id: 'workshop', name: 'Atelier', icon: 'flask' },
+  { id: 'storage', name: 'Stockage', icon: 'crate' },
+  { id: 'bar', name: 'Bar', icon: 'mug' },
+  { id: 'shop', name: 'Magasin', icon: 'cart' },
 ];
 const isRoom = (v: View): v is RoomId => ROOMS.some((r) => r.id === v);
 
 /** Couleur de chaque source de ventes dans le graphique (palette validée sur le fond des panneaux). */
 const SOURCE: Record<SaleSource, { name: string; color: string }> = {
-  bar: { name: tl('Bar'), color: '#b8862a' },
-  orders: { name: tl('Commandes'), color: '#3f88d4' },
-  wholesale: { name: tl('Grossiste'), color: '#d45c8e' },
+  bar: { name: 'Bar', color: '#b8862a' },
+  orders: { name: 'Commandes', color: '#3f88d4' },
+  wholesale: { name: 'Grossiste', color: '#d45c8e' },
 };
 
 /** Les applications de l'ordinateur du bureau, dans l'ordre du menu. */
-export type PcApp = 'messages' | 'orders' | 'stats' | 'contests';
-
+export type PcApp = 'dashboard' | 'messages' | 'orders' | 'staff' | 'trends' | 'wholesale';
 const PC_APPS: readonly { id: PcApp; name: string; icon: IconId }[] = [
-  { id: 'messages', name: tl('Messages'), icon: 'bubble' },
-  { id: 'orders', name: tl('Commandes'), icon: 'clipboard' },
-  { id: 'stats', name: tl('Statistiques'), icon: 'chart' },
-  { id: 'contests', name: tl('Concours'), icon: 'trophy' },
+  { id: 'dashboard', name: 'Tableau de bord', icon: 'chart' },
+  { id: 'messages', name: 'Messages', icon: 'bubble' },
+  { id: 'orders', name: 'Commandes', icon: 'clipboard' },
+  { id: 'staff', name: 'Personnel', icon: 'staff' },
+  { id: 'trends', name: 'Tendances', icon: 'trend' },
+  { id: 'wholesale', name: 'Grossiste', icon: 'truck' },
 ];
-/** L'application où se trouve une fonction : les partenariats vivent dans Commandes. */
-const featureApp = (id: FeatureId): PcApp => (id === 'partners' ? 'orders' : 'contests');
-/** Le livreur, qu'on loue en diamants en haut de l'application Commandes. */
-const COURIER = { id: 'courier' as const, icon: 'courier' as IconId, name: tl('Livreur'), idle: tl('Envoie seul les commandes prêtes, même pendant ton absence.'), busy: tl('En tournée encore {0}.') };
 /** Un message reçu au bureau (commandes, tendances, brassins…), daté en temps de jeu. */
 interface Message { at: number; text: string; kind: 'good' | 'bad' | 'info'; icon: IconId; read: boolean }
 const MAX_MESSAGES = 60;
@@ -245,12 +244,12 @@ const gameClock = (t: number) => {
 /** Ancienneté d'un message, en temps de jeu. */
 const ago = (s: number) => {
   const m = Math.floor(Math.max(0, s) / 60);
-  return m < 1 ? tl('à l\'instant') : m < 60 ? tl('il y a {0} min', m) : m < 24 * 60 ? tl('il y a {0} h', Math.floor(m / 60)) : tl('il y a {0} j', Math.floor(m / 1440));
+  return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : m < 24 * 60 ? `il y a ${Math.floor(m / 60)} h` : `il y a ${Math.floor(m / 1440)} j`;
 };
 
 const duration = (s: number) => {
   const m = Math.max(0, Math.floor(s / 60));
-  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : tl('{0} min', m);
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`;
 };
 
 export interface AppCallbacks {
@@ -283,7 +282,7 @@ export class App {
   private stage = h('main', 'stage');
   private sceneWrap = h('div', 'scene-wrap');
   private overlays = new Map<StationId, { btn: HTMLButtonElement; label: HTMLElement; bar: HTMLElement; text: HTMLElement }>();
-  private tasteBtn = h('button', 'taste-btn hidden', tl('🍺 Goûter'));
+  private tasteBtn = h('button', 'taste-btn hidden', '🍺 Goûter');
   /** Plaque du niveau de la brasserie, en haut à gauche de la scène. */
   private plaque = roomPlaque();
   private announcedTaste = -1;
@@ -292,11 +291,12 @@ export class App {
   /** Actions de la pièce : des boutons ronds flottants en bas à droite, l'action principale en dessous. */
   private fabs = h('div', 'fabs');
   private tabbar = h('nav', 'tabbar');
-  private brewBtn = fab('brew', tl('Brasser'));
+  private brewBtn = fab('brew', 'Brasser');
   /** La brasserie était-elle déjà à l'arrêt au rendu précédent ? (la notification ne part qu'au moment où elle s'arrête) */
   private wasStopped = false;
-  private rangeBtn = fab('range', tl('Ma gamme'));
-  private eventsBtn = fab('events', tl('Événements'));
+  private rangeBtn = fab('range', 'Ma gamme');
+  private eventsBtn = fab('events', 'Événements');
+  private barmanBtn = fab('barman', 'Barman en renfort');
   /** Le magasin : trois onglets, et le rayon affiché dessous. */
   private shopPane = h('div', 'shop');
   private shopBody = h('div', 'shop-body');
@@ -330,7 +330,7 @@ export class App {
   private room: RoomId = 'workshop';
   private view: View = 'workshop';
   private navTabs = new Map<View, { btn: HTMLButtonElement; badge: HTMLElement }>();
-  /** Dernière seconde où les statistiques de l'ordinateur ont été redessinées. */
+  /** Dernière seconde où le tableau de bord de l'ordinateur a été redessiné. */
   private dashAt = -1;
   /** Minute survolée dans le graphique des ventes (index dans les 60 dernières). */
   private dashPick: number | null = null;
@@ -358,39 +358,22 @@ export class App {
   /** Commandes dont on modifie le choix des bières. */
   private editing = new Set<number>();
   private picks = new Map<number, number[]>();
-  /** Onglet ouvert dans Commandes : les commandes ou les grands partenaires. */
-  private ordersView: 'orders' | 'partners' = 'orders';
-  /** Bières dont le détail de popularité est déplié. */
-  private popOpen = new Set<number>();
-  /** Bière choisie pour le concours en cours. */
-  private contestPick: number | null = null;
-  /** Bière officielle choisie avant de signer un partenariat. */
-  private partnerPick: number | null = null;
-  /** Onglet ouvert dans l'app Concours (0 régional, 1 national, 2 international). */
-  private contestTier: ContestTier = 0;
   /** Bière choisie sur l'étagère (fiche affichée sous l'étagère). */
   private shelfSel: number | null = null;
   private sheet = h('section', 'sheet hidden');
   private modal = h('div', 'modal hidden');
+  private mentor = h('div', 'mentor hidden');
   private toasts = h('div', 'toasts');
-  /** Le bouton des missions, en haut de la colonne des boutons d'action : il ouvre le panneau des missions. */
-  private missionEl = fab('trophy', tl('Missions'));
-  private missionKey = '';
   private openSheet: SheetState | null = null;
   /** Assistant « Brasser » : étape en cours et choix faits (null : la file des brassins). */
   private wiz: { step: 'beer' | 'format' | 'count' | 'trial'; beerId: number | null; format: Format; count: number } | null = null;
   private sheetKey = '';
-  /** La visite guidée de Gaston (tuto d'introduction). */
-  private tour!: Tour;
+  private mentorKey = '';
   private scale = 2;
   /** Appelé quand une première bouteille d'essai est prête (haptique). */
   onTasteReady?: () => void;
   /** Appelé quand une commande part (haptique). */
   onSent?: () => void;
-  /** Les notifications locales (réglages, autorisation). */
-  notifier?: Notifier;
-  /** Gaston a déjà proposé les notifications pendant cette session. */
-  private notifAsked = false;
 
   constructor(private root: HTMLElement, private game: () => Game, private cb: AppCallbacks) {
     // header
@@ -402,10 +385,10 @@ export class App {
     this.harvestGems.onclick = () => this.collectOfflineGems();
     this.harvests.append(this.harvestGems, this.harvest);
     const opts = h('button', 'icon-btn', '⚙');
-    opts.setAttribute('aria-label', tl('Options'));
+    opts.setAttribute('aria-label', 'Options');
     opts.onclick = () => this.openOptions();
     this.gemsPill.append(iconCanvas('gem', 1, 'gems-icon'), this.gemsEl);
-    this.gemsPill.setAttribute('aria-label', tl('Diamants : la boutique de diamants'));
+    this.gemsPill.setAttribute('aria-label', 'Diamants : la boutique de diamants');
     this.gemsPill.onclick = () => this.openShop('gems');
     this.header.append(logo, this.gemsPill, pill, opts);
     for (const t of TABS) {
@@ -440,15 +423,14 @@ export class App {
     // bureau : la fenêtre sur l'atelier, le panneau des commandes, le présentoir de la gamme et l'ordinateur
     this.officeWrap.append(this.officeRoom.canvas);
     const OFFICE_HITS = {
-      window: { label: tl('Fenêtre : aller à l\'atelier'), run: () => this.goView('workshop') },
-      board: { label: tl('Panneau des commandes'), run: () => this.openComputer('orders') },
-      display: { label: tl('Présentoir : ma gamme'), run: () => this.open({ kind: 'range' }) },
-      computer: { label: tl('Ordinateur'), run: () => this.openComputer() },
+      window: { label: 'Fenêtre : aller à l\'atelier', run: () => this.goView('workshop') },
+      board: { label: 'Panneau des commandes', run: () => this.openComputer('orders') },
+      display: { label: 'Présentoir : ma gamme', run: () => this.open({ kind: 'range' }) },
+      computer: { label: 'Ordinateur', run: () => this.openComputer() },
     };
     for (const hit of this.officeRoom.hits()) {
       const el = h('button', 'station-hit');
       el.setAttribute('aria-label', OFFICE_HITS[hit.id].label);
-      el.dataset.hit = hit.id;
       el.onclick = OFFICE_HITS[hit.id].run;
       if (hit.id === 'computer') this.computerHit = el;
       this.officeWrap.append(el);
@@ -460,8 +442,7 @@ export class App {
     this.storageWrap.append(this.storageRoom.canvas);
     for (const hit of this.storageRoom.hits()) {
       const el = h('button', 'station-hit');
-      el.setAttribute('aria-label', tl('Rayonnages'));
-      el.dataset.hit = 'racks';
+      el.setAttribute('aria-label', 'Rayonnages');
       el.onclick = () => this.open({ kind: 'storage' });
       this.storageWrap.append(el);
       this.roomHits.push({ el, rect: hit.rect });
@@ -472,14 +453,13 @@ export class App {
     this.barWrap.append(this.barRoom.canvas);
     const counter = this.barRoom.hits(1)[0]!;
     const counterEl = h('button', 'station-hit');
-    counterEl.setAttribute('aria-label', tl('Comptoir'));
-    counterEl.dataset.hit = 'counter';
+    counterEl.setAttribute('aria-label', 'Comptoir');
     counterEl.onclick = () => this.open({ kind: 'bar' });
     this.barWrap.append(counterEl);
     this.roomHits.push({ el: counterEl, rect: counter.rect });
     // le panneau lumineux au-dessus des bouteilles : on y écrit son message (sans panneau, c'est le comptoir)
     const signEl = h('button', 'station-hit');
-    signEl.setAttribute('aria-label', tl('Panneau lumineux : changer le message'));
+    signEl.setAttribute('aria-label', 'Panneau lumineux : changer le message');
     signEl.onclick = () => (this.game().hasFurniture('neon') ? this.openBarMessage() : this.open({ kind: 'bar' }));
     this.barWrap.append(signEl);
     this.roomHits.push({ el: signEl, rect: this.signRect });
@@ -514,9 +494,13 @@ export class App {
     this.rangeBtn.onclick = () => this.open({ kind: 'range' });
     this.brewBtn.onclick = () => this.open({ kind: 'brew' });
     this.eventsBtn.onclick = () => this.openEvents();
+    this.barmanBtn.onclick = () => this.openBarman();
     this.setBottom();
 
     // Gaston
+    const av = h('canvas', 'mentor-avatar');
+    drawGaston(av);
+    this.mentor.append(av, h('div', 'mentor-body'));
 
     root.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-cost]');
@@ -525,85 +509,9 @@ export class App {
       if (missing <= 0) return;
       e.stopPropagation();
       e.preventDefault();
-      this.toast(tl('Il te manque {0}', moneyInt(Math.ceil(missing))), 'bad');
+      this.toast(`Il te manque ${moneyInt(Math.ceil(missing))}`, 'bad');
     }, true);
-    // Gaston fait visiter la brasserie : le doigt montre, la surbrillance isole, la bulle explique
-    const tourTargets: Record<string, () => HTMLElement | HTMLElement[] | null | undefined> = {
-      computer: () => this.computerHit,
-      display: () => this.roomHits.find((x) => x.el.dataset.hit === 'display')?.el,
-      officePlaque: () => this.officePlaque,
-      mill: () => this.overlays.get('mill')?.label,
-      mash: () => this.overlays.get('mash')?.btn,
-      // la machine dont l'amélioration coûte le moins, puis son bouton dans la fiche
-      cheapMachine: () => {
-        const g = this.game();
-        const id = [...STATION_ORDER].sort((a, b) => g.upgradeCost(a) - g.upgradeCost(b))[0]!;
-        return this.overlays.get(id)?.btn;
-      },
-      stationUp: () => this.sheet.querySelector<HTMLElement>('.station-up'),
-      storagePlaque: () => this.storagePlaque,
-      brewBtn: () => this.brewBtn,
-      racks: () => this.roomHits.find((x) => x.el.dataset.hit === 'racks')?.el,
-      counter: () => this.roomHits.find((x) => x.el.dataset.hit === 'counter')?.el,
-      barBtns: () => [this.eventsBtn],
-      money: () => [this.gemsPill, this.moneyPill],
-      taste: () => (this.tasteBtn.classList.contains('hidden') ? null : this.tasteBtn),
-      boost: () => this.boostHud.querySelector<HTMLElement>('.boost-chip:not(.contest-chip):not(.partner-chip)'),
-      // dans la fiche « Brasser » : la file, puis l'assistant écran par écran
-      planAdd: () => this.sheet.querySelector<HTMLElement>('.plan-add'),
-      planList: () => this.sheet.querySelector<HTMLElement>('.plan-list .plan-card'),
-      wizBeer: () => this.sheet.querySelector<HTMLElement>('.pick-card:not(.trial)'),
-      wizKeg: () => this.sheet.querySelector<HTMLElement>('.pick-card[data-format="keg"]'),
-      wizBottle: () => this.sheet.querySelector<HTMLElement>('.pick-card[data-format="bottle"]'),
-      wizBack: () => this.sheet.querySelector<HTMLElement>('.wiz-back'),
-      wizPlus: () => this.sheet.querySelector<HTMLElement>('.count-row .knob-btn:last-child'),
-      wizGo: () => this.sheet.querySelector<HTMLElement>('.plan-go'),
-      trialGo: () => this.sheet.querySelector<HTMLElement>('.trial-go'),
-      tasteKeep: () => this.modal.querySelector<HTMLElement>('.taste-keep:not(:disabled)'),
-      labelCard: () => this.modal.querySelector<HTMLElement>('.label-card'),
-      // au bar : la tireuse, puis la bière dont on branche un fût
-      tapLine: () => this.sheet.querySelector<HTMLElement>('.tap-line'),
-      kegBeer: () => this.modal.querySelector<HTMLElement>('.keg-swap .tap-line:not(:disabled)'),
-      // à l'ordinateur : l'application Commandes, puis la lettre qu'on peut envoyer
-      pcOrders: () => this.modal.querySelector<HTMLElement>('.pc-app[data-app="orders"]'),
-      orderSend: () => this.modal.querySelector<HTMLElement>('.order-send:not(:disabled)'),
-    };
-    this.tour = new Tour({
-      game: () => this.game(),
-      view: () => this.view as TourView,
-      goView: (v) => this.goView(v),
-      target: (t: TourTarget) => (t.startsWith('nav:') ? this.navTabs.get(t.slice(4) as View)?.btn ?? null : tourTargets[t]?.() ?? null),
-      sheet: () => this.openSheet?.kind ?? null,
-      modal: () => (!this.modalOpen ? null : this.modal.querySelector('.keg-swap') ? 'kegSwap' : this.computer ? 'computer'
-        : this.modal.querySelector('.label-card') ? 'label' : this.modal.querySelector('.taste-keep') ? 'taste' : 'other'),
-      pcApp: () => this.computer?.app ?? null,
-      close: () => {
-        if (this.modalOpen) this.closeModal();
-        if (this.openSheet) this.close();
-      },
-      finish: () => {
-        const gems = this.game().finishTour();
-        if (!gems) return;
-        sfx.play('levelUp');
-        this.celebrate();
-        this.toast(tl('Cadeau de Gaston : +{0} 💎', gems), 'good');
-        this.fly(this.stage, this.gemsPill, 8, () => iconCanvas('gem', 1, 'fly fly-gem'));
-      },
-      wiz: () => (this.openSheet?.kind === 'brew' && this.wiz ? { step: this.wiz.step, format: this.wiz.format, count: this.wiz.count } : null),
-      gift: () => {
-        const gems = this.game().openGift();
-        sfx.play('upgrade');
-        this.toast(gems ? tl('Cadeau de Gaston : +{0} 💎', gems) : tl('Cadeau de Gaston : Plein régime, 30 min !'), 'good');
-      },
-      avatar: () => {
-        const av = h('canvas', 'mentor-avatar');
-        drawGaston(av);
-        return av;
-      },
-      tap: () => sfx.play('pop'),
-    }, root);
-    root.append(this.header, this.stage, this.fabs, this.harvests, this.boostHud, this.sheet, this.dock, this.modal, this.toasts);
-    this.missionEl.onclick = () => this.openMissions();
+    root.append(this.header, this.stage, this.fabs, this.harvests, this.boostHud, this.mentor, this.sheet, this.dock, this.modal, this.toasts);
     window.addEventListener('resize', () => this.layout());
     this.layout();
   }
@@ -655,7 +563,6 @@ export class App {
 
   frame(t: number): void {
     const g = this.game();
-    this.tour.frame();
     if (this.moneyAnim) {
       const a = this.moneyAnim;
       const k = Math.max(0, Math.min(1, (performance.now() - a.start) / 900)); // le compteur attend que les pièces arrivent
@@ -705,8 +612,8 @@ export class App {
       const running = all.filter((b) => !b.waiting);
       const left = running.length ? Math.min(...running.map((b) => b.duration - b.elapsed)) : 0;
       o.text.textContent = batch
-        ? id === 'bottling' && g.bottlingBlocked ? tl('Stockage plein ⏸')
-        : id === 'bottling' && g.tastable === batch ? tl('À goûter ⏸')
+        ? id === 'bottling' && g.bottlingBlocked ? 'Stockage plein ⏸'
+        : id === 'bottling' && g.tastable === batch ? 'À goûter ⏸'
         : many > 1 ? `${STATIONS[id].step}${running.length ? ` · ${clock(left)}` : ' ⏸'}`
         : batch.waiting ? `${STATIONS[id].step} ⏸` : `${STATIONS[id].step} · ${clock(left)}`
         : STATIONS[id].step;
@@ -743,7 +650,7 @@ export class App {
   update(): void {
     const g = this.game();
     if (!this.moneyAnim) this.moneyEl.textContent = compact(g.money);
-    const moneyAria = tl('Argent : {0}', moneyInt(g.money));
+    const moneyAria = `Argent : ${moneyInt(g.money)}`;
     if (this.moneyPill.getAttribute('aria-label') !== moneyAria) this.moneyPill.setAttribute('aria-label', moneyAria);
     this.renderBoostHud(g);
     if (this.gemsHold && performance.now() >= this.gemsHold.until) this.gemsHold = null;
@@ -762,12 +669,12 @@ export class App {
     this.harvestGems.classList.toggle('hidden', offGems <= 0);
     if (earned > 0) {
       const text = `+${moneyShort(earned)}`;
-      const key = `${text}${doubled ? tl('×2') : ''}`;
+      const key = `${text}${doubled ? '×2' : ''}`;
       if (this.harvest.dataset.text !== key) {
         this.harvest.dataset.text = key;
         this.harvest.replaceChildren(h('span', 'harvest-bag', '💰'), h('span', 'harvest-value', text));
-        if (doubled) this.harvest.append(h('span', 'harvest-x2', tl('×2')));
-        this.harvest.setAttribute('aria-label', tl('Récolter {0} gagnés pendant ton absence', moneyInt(earned)));
+        if (doubled) this.harvest.append(h('span', 'harvest-x2', '×2'));
+        this.harvest.setAttribute('aria-label', `Récolter ${moneyInt(earned)} gagnés pendant ton absence`);
       }
     }
     if (offGems > 0) {
@@ -775,7 +682,7 @@ export class App {
       if (this.harvestGems.dataset.text !== text) {
         this.harvestGems.dataset.text = text;
         this.harvestGems.replaceChildren(iconCanvas('gem', 1, 'gems-icon'), h('span', 'harvest-value', text));
-        this.harvestGems.setAttribute('aria-label', tl('Récolter {0} gagnés pendant ton absence', gemsText(offGems)));
+        this.harvestGems.setAttribute('aria-label', `Récolter ${gemsText(offGems)} gagnés pendant ton absence`);
       }
     }
     // les deux boutons côte à côte ne doivent pas mordre sur l'étiquette de la pièce : sur un écran étroit,
@@ -792,56 +699,52 @@ export class App {
         this.openOfflineReward();
       }
     }
-    // résultat d'un concours : la cérémonie s'ouvre dès que l'écran est libre
-    const res = g.contestResults[0];
-    // fermée par la croix : elle compte comme vue
-    if (res && res === this.ceremonyShown && !this.modalOpen) g.seenContestResult();
-    else if (res && res !== this.ceremonyShown && !this.modalOpen && !this.openSheet && !this.tour.active) {
-      this.ceremonyShown = res;
-      this.openContestResult(res);
-    } else this.maybeAskNotifications();
     const can = g.canBrew();
     const trial = g.tastable;
     // pastilles des boutons d'action : l'essentiel en un coup d'œil ; « ready » = il y a quelque chose à faire
     // la brasserie à l'arrêt se voit partout (après le tutoriel) : « 0 » en rouge sur Brasser, « ! » sur l'onglet Atelier, et une notification
-    const stopped = g.stopped && g.tips >= TUTO_DONE;
+    const stopped = g.stopped && g.tips >= 4;
     setFab(this.brewBtn, g.planned ? String(g.planned) : stopped ? '0' : '', can.ok && !g.planned ? 'ready' : '',
-      g.planned ? tl('Brasser : {0} programmé{1}', g.planned, g.planned > 1 ? 's' : '') : stopped ? tl('Brasser : la brasserie est à l\'arrêt') : tl('Brasser'));
+      g.planned ? `Brasser : ${g.planned} programmé${g.planned > 1 ? 's' : ''}` : stopped ? 'Brasser : la brasserie est à l\'arrêt' : 'Brasser');
     this.brewBtn.querySelector('.fab-badge')!.classList.toggle('stop', stopped);
     if (stopped && !this.wasStopped) {
-      this.toast(tl('La brasserie est à l\'arrêt : programme des brassins'), 'bad', {
-        label: tl('Brasser'), run: () => {
+      this.toast('La brasserie est à l\'arrêt : programme des brassins', 'bad', {
+        label: 'Brasser', run: () => {
           this.goView('workshop');
           this.open({ kind: 'brew' });
         },
       }, 8000);
     }
     this.wasStopped = stopped;
-    setFab(this.rangeBtn, trial ? '!' : '', trial ? 'alert' : '', tl('Ma gamme : {0}/{1}', g.beers.length, g.rangeSlots));
+    setFab(this.rangeBtn, trial ? '!' : '', trial ? 'alert' : '', `Ma gamme : ${g.beers.length}/${g.rangeSlots}`);
     const ready = g.readyOrders.length;
     const emptyTap = g.taps.some((t) => t.glasses <= 0);
     const kegsReady = g.beers.some((b) => b.kegs.length > 0);
     this.syncKegHits();
     const nextBar = BAR[g.barLevel];
-    const eventReady = !g.partying && BAR_EVENTS.some((ev) => (!ev.needs || g.owns(ev.needs)) && g.eventRested(ev.id));
-    setFab(this.eventsBtn, g.partying ? clock(g.partyUntil - g.time) : '', g.partying ? 'alert' : '', g.partying ? tl('{0} en cours', g.barEvent.name) : tl('Événements'));
+    const eventReady = !g.partying && g.time >= g.partyReadyAt;
+    setFab(this.eventsBtn, g.partying ? clock(g.partyUntil - g.time) : '', g.partying ? 'alert' : '', g.partying ? `${g.barEvent.name} en cours` : 'Événements');
     this.eventsBtn.classList.toggle('dim', !g.partying && !eventReady);
+    // barman : temps restant de son contrat ; le bouton s'allume quand un fût attend d'être branché
+    const left = g.barmanUntil - g.time;
+    setFab(this.barmanBtn, g.barmanOn ? (left >= 3600 ? `${Math.ceil(left / 3600)} h` : `${Math.ceil(left / 60)} min`) : '',
+      g.barmanOn ? 'alert' : emptyTap && kegsReady ? 'ready' : '', g.barmanOn ? `Barman en renfort : encore ${duration(left)}` : 'Embaucher un barman');
     // améliorations possibles : la flèche brille
-    const stationUp = STATION_ORDER.some((id) => g.money >= g.upgradeCost(id));
+    const stationUp = STATION_ORDER.some((id) => g.level(id) < MAX_LEVEL && g.money >= g.upgradeCost(id));
     const nextStore = STORAGE[g.storageLevel];
     const nextPc = COMPUTERS[g.computerLevel];
     // l'ordinateur (l'enveloppe est dessinée sur son écran) : son nom dit les commandes en attente
     const unread = this.unread;
-    this.computerHit?.setAttribute('aria-label', tl('Ordinateur : {0} commande{1}{2}{3}', g.orders.length, g.orders.length > 1 ? 's' : '', ready ? tl(', {0} à livrer', ready) : '', unread ? tl(', {0} message{1}', unread, unread > 1 ? 's' : '') : ''));
+    this.computerHit?.setAttribute('aria-label', `Ordinateur : ${g.orders.length} commande${g.orders.length > 1 ? 's' : ''}${ready ? `, ${ready} à livrer` : ''}${unread ? `, ${unread} message${unread > 1 ? 's' : ''}` : ''}`);
     this.fabs.classList.toggle('hidden', !isRoom(this.view) || !!this.openSheet);
     // les notifications se posent au-dessus du panneau ouvert
     const sheetTop = this.openSheet ? this.sheet.getBoundingClientRect().top : 0;
-    this.renderMission(g);
     this.root.style.setProperty('--toast-bottom', sheetTop ? `${Math.round(window.innerHeight - sheetTop)}px` : 'var(--bottom-h, 70px)');
     // le tutoriel montre le bouton dont il parle
-    setPlaque(this.plaque, `★ ${g.breweryLevel} · ${g.breweryName}`, stationUp, tl('amélioration'));
-    setPlaque(this.storagePlaque, `▣ ${STORAGE[g.storageLevel - 1]!.name}`, (!!nextStore && g.money >= nextStore.cost), 'agrandissement');
-    setPlaque(this.officePlaque, `▣ ${COMPUTERS[g.computerLevel - 1]!.name}`, !!nextPc && g.money >= nextPc.cost, tl('amélioration'));
+    this.brewBtn.classList.toggle('tuto', g.tips === 2);
+    setPlaque(this.plaque, `★ ${g.breweryLevel} · ${g.breweryName}`, stationUp, 'amélioration');
+    setPlaque(this.storagePlaque, `▣ ${STORAGE[g.storageLevel - 1]!.name}`, !!nextStore && g.money >= nextStore.cost, 'agrandissement');
+    setPlaque(this.officePlaque, `▣ ${COMPUTERS[g.computerLevel - 1]!.name}`, !!nextPc && g.money >= nextPc.cost, 'amélioration');
     setPlaque(this.barPlaque, `★ ${g.barLevel} · ${g.bar.name}`, !!nextBar && g.money >= nextBar.cost, 'agrandissement');
     // pastilles des onglets de pièces
     const badges: Record<RoomId, string> = {
@@ -851,16 +754,12 @@ export class App {
       bar: g.partying ? '🎉' : emptyTap && kegsReady ? '!' : '', // un fût à changer, et de quoi le remplacer
     };
     const shopNew = this.view !== 'shop' && this.shopNews(g).length > 0;
-    // une leçon de Gaston appelle vers une pièce : sa pastille « Nouveau »
-    const lessonRoom = this.tour.lessonRoom;
     for (const [id, tab] of this.navTabs) {
-      const fresh = lessonRoom === id && this.view !== id;
-      const badge = fresh ? tl('Nouveau') : isRoom(id) ? badges[id] : shopNew ? '!' : '';
-      tab.badge.classList.toggle('fresh', fresh);
+      const badge = isRoom(id) ? badges[id] : shopNew ? '!' : '';
       tab.btn.classList.toggle('active', id === this.view);
       tab.badge.textContent = badge;
       tab.badge.classList.toggle('hidden', !badge);
-      tab.badge.classList.toggle('hot', fresh || (id === 'office' ? ready > 0 || this.unreadLetters > 0 : !!badge));
+      tab.badge.classList.toggle('hot', id === 'office' ? ready > 0 || this.unreadLetters > 0 : !!badge);
     }
     this.renderShop();
     this.tasteBtn.classList.toggle('hidden', !trial || this.modalOpen || this.view !== 'workshop');
@@ -871,6 +770,7 @@ export class App {
     }
     this.refreshComputer();
     this.renderSheet();
+    this.renderMentor();
     // La barre du bas change de hauteur une fois remplie / les polices chargées : on recadre.
     const key = `${this.header.getBoundingClientRect().bottom}|${this.dock.getBoundingClientRect().top}|${window.innerWidth}`;
     if (key !== this.laidOut) this.layout();
@@ -884,6 +784,7 @@ export class App {
     this.scene.selected = this.openSheet?.kind === 'station' ? this.openSheet.id : null;
     this.sheetKey = '';
     this.wiz = null;
+    if (this.openSheet?.kind === 'station' && this.game().tips === 1) this.game().tips = 2;
     this.renderSheet();
   }
 
@@ -901,9 +802,9 @@ export class App {
     this.fabs.classList.toggle('hidden', !!s || !isRoom(this.view));
     if (!s) return;
     const key = JSON.stringify([
-      s, g.levelNumber(s.kind === 'station' ? s.id : 'mill'), s.kind === 'station' ? g.tankCount(s.id) : 0, g.beers.map((b) => [b.id, b.stock, b.name]), g.tastable?.id ?? 0, g.selectedBeer,
+      s, g.level(s.kind === 'station' ? s.id : 'mill'), s.kind === 'station' ? g.tankCount(s.id) : 0, g.beers.map((b) => [b.id, b.stock, b.name]), g.tastable?.id ?? 0, g.selectedBeer,
       g.batchLiters, s.kind === 'brew' ? [g.canBrew().ok, g.roomForBatch, g.queued, g.broke] : 0, s.kind === 'bar' || s.kind === 'barUp' ? [g.taps, g.beers.map((b) => [b.kegs.length, Math.round(b.pop * 100)]), g.barLevel] : 0, s.kind === 'brew' ? [g.plan, g.planCap, this.wiz, g.selectedBeer, g.beers.map((b) => b.kegs.length), this.planStatus(g)] : 0,
-      s.kind === 'storage' || s.kind === 'storageUp' ? [Math.round(g.productionRate()), g.beers.map((b) => b.kegs.length)] : 0, s.kind === 'range' ? g.beers.map((b) => Math.round(b.pop * 20)) : 0, g.rangeSlots, g.storageLevel, g.storageStep, g.planExtra, g.bottlingBlocked, this.shelfSel,
+      s.kind === 'storage' || s.kind === 'storageUp' ? [Math.round(g.productionRate()), g.beers.map((b) => b.kegs.length)] : 0, s.kind === 'range' ? g.beers.map((b) => Math.round(b.pop * 20)) : 0, g.rangeSlots, g.storageLevel, g.bottlingBlocked, this.shelfSel,
     ]);
     if (key === this.sheetKey) return this.refreshLive();
     this.sheetKey = key;
@@ -986,7 +887,7 @@ export class App {
     const def = STATIONS[id];
     const lv = g.level(id);
     const body = this.frameSheet(`${def.names[lv - 1]}`, stationCanvas(id, lv));
-    body.append(h('div', 'step-tag', tl('{0} · niveau {1}', def.step, g.levelNumber(id))));
+    body.append(h('div', 'step-tag', `${def.step} · niveau ${lv}/${MAX_LEVEL}`));
     const batch = g.batchAt(id);
     if (def.strain) {
       const row = h('div', 'chips');
@@ -999,7 +900,7 @@ export class App {
         });
         row.append(c);
       }
-      body.append(h('div', 'section-title', tl('Levure')), row, desc);
+      body.append(h('div', 'section-title', 'Levure'), row, desc);
     }
     const knobs = h('div', 'knob-row');
     for (const k of def.knobs) {
@@ -1007,18 +908,18 @@ export class App {
     }
     body.append(knobs);
     // pendant le tutoriel, la fiche ne parle que des réglages : les achats viennent après la première bière
-    if (g.tips < TUTO_DONE) return;
+    if (g.tips < 4) return;
     // cuves en parallèle (fermentation, garde)
     const tankCost = g.tankCost(id);
     if (TANK_STAGES.includes(id)) {
       const row = h('div', 'deal-row');
-      row.append(h('span', 'stats-line strong', tl('Cuves : {0}/{1}', g.tankCount(id), MAX_TANKS)));
+      row.append(h('span', 'stats-line strong', `Cuves : ${g.tankCount(id)}/${MAX_TANKS}`));
       if (tankCost != null) {
-        const b = this.btn('btn small', tl('+ 1 cuve · {0}', moneyShort(tankCost)), () => {
+        const b = this.btn('btn small', `+ 1 cuve · ${moneyShort(tankCost)}`, () => {
           const r = g.addTank(id);
           if (!r.ok) return this.toast(r.reason!, 'bad');
           sfx.play('repair');
-          this.toast(tl('Nouvelle cuve installée'), 'good');
+          this.toast('Nouvelle cuve installée', 'good');
           this.sheetKey = '';
         });
         this.costGate(b, tankCost);
@@ -1026,73 +927,32 @@ export class App {
       }
       body.append(row);
     }
-    body.append(this.upgradeCard(g, id));
-  }
-
-  /**
-   * Améliorer un appareil : où il en est dans son palier (5 cases), ce que donne le prochain niveau (plus rapide,
-   * plus précis), ou la machine suivante au bout du palier, puis des niveaux sans fin après le 25e.
-   */
-  private upgradeCard(g: Game, id: StationId): HTMLElement {
-    const def = STATIONS[id];
-    const st = g.stations[id];
-    const lv = st.level;
-    const extra = st.extra ?? 0;
+    // amélioration
     const up = h('div', 'card upgrade');
-    up.append(h('div', 'section-title', tl('Améliorer')));
-    // la machine : 5 niveaux, une case par machine, celles déjà installées en vert
-    const tier = h('div', 'tier-line');
-    tier.append(h('span', 'tier-name', extra ? tl('{0} +{1}', def.names[lv - 1], extra) : tl('{0} · niveau {1}/{2}', def.names[lv - 1], lv, MAX_LEVEL)));
-    const pips = h('span', 'tier-pips');
-    for (let i = 1; i <= MAX_LEVEL; i++) pips.append(h('span', `tier-pip${i <= lv ? ' on' : ''}`));
-    tier.append(pips);
-    up.append(tier);
-    // ses statistiques : vitesse (par rapport au début du palier) et précision
-    const speedOf = (x: typeof st) => {
-      const f = speedFactor(id, x);
-      return `×${(f < 10 ? Math.round(f * 100) / 100 : Math.round(f * 10) / 10).toLocaleString(locale)}`;
+    up.append(h('div', 'section-title', 'Améliorer'));
+    // On ne dévoile que le palier suivant : la surprise reste entière pour les niveaux d'après.
+    const levels = h('div', 'levels');
+    const cell = (i: number, tag: string, cls: string) => {
+      const c = h('div', `level ${cls}`);
+      c.append(h('div', 'section-title', tag), img(stationCanvas(id, i), 'pix level-pic'), h('div', 'level-name', def.names[i - 1]!), h('div', 'level-perk', def.perks[i - 1]!));
+      return c;
     };
-    const after = { ...st, ...(g.nextIsTier(id) ? { level: lv + 1, step: 0 } : { extra: extra + 1 }) };
-    const stats = h('div', 'machine-stats');
-    const stat = (label: string, now: string, next: string) => {
-      const el = h('div', 'machine-stat');
-      el.append(h('span', 'machine-stat-label', label), h('span', 'machine-stat-value', now));
-      if (next !== now) el.append(h('span', 'machine-stat-next', `➜ ${next}`));
-      stats.append(el);
-    };
-    stat(tl('Vitesse'), speedOf(st), speedOf(after));
-    stat(tl('Précision'), `${precisionPct(st)} %`, `${precisionPct(after)} %`);
-    up.append(stats);
-    const cost = g.upgradeCost(id);
-    const tierUp = g.nextIsTier(id);
-    let label: string;
-    if (tierUp) {
-      // la machine suivante : on ne dévoile que celle-ci, la surprise reste entière pour les suivantes
-      const levels = h('div', 'levels');
-      const cell = (i: number, tag: string, cls: string) => {
-        const c = h('div', `level ${cls}`);
-        c.append(h('div', 'section-title', tag), img(stationCanvas(id, i), 'pix level-pic'), h('div', 'level-name', def.names[i - 1]!), h('div', 'level-perk', def.perks[i - 1]!));
-        return c;
-      };
-      levels.append(cell(lv, tl('Actuelle'), 'done'), h('div', 'level-arrow', '➜'), cell(lv + 1, tl('Niveau {0}', g.levelNumber(id) + 1), 'current'));
-      up.append(levels);
-      label = tl('Passer à : {0} · {1}', def.names[lv]!, moneyShort(cost));
-    } else {
-      up.append(h('div', 'section-title', tl('Niveau {0}', g.levelNumber(id) + 1)));
-      up.append(h('p', 'hint', tl('Sans limite : le prix grimpe à chaque niveau.')));
-      label = tl('Améliorer · {0}', moneyShort(cost));
-    }
-    const b = this.btn('btn primary station-up', label, () => {
-      const r = g.upgrade(id);
-      if (!r.ok) return this.toast(r.reason!, 'bad');
-      sfx.play(tierUp ? 'upgrade' : 'repair');
-      this.toast(tierUp ? tl('{0} installé !', def.names[lv]) : tl('{0} : niveau {1}', def.step, g.levelNumber(id)), 'good');
-      this.sheetKey = '';
-    });
-    b.setAttribute('aria-label', tl('{0} : {1}', label, moneyInt(cost)));
-    this.costGate(b, cost);
-    up.append(b);
-    return up;
+    levels.append(cell(lv, `Actuel · niv. ${lv}`, 'done'));
+    if (lv < MAX_LEVEL) levels.append(h('div', 'level-arrow', '➜'), cell(lv + 1, `Suivant · niv. ${lv + 1}`, 'current'));
+    up.append(levels);
+    if (lv < MAX_LEVEL) {
+      const cost = g.upgradeCost(id);
+      const b = this.btn('btn primary', `Améliorer · ${moneyInt(cost)}`, () => {
+        const r = g.upgrade(id);
+        if (!r.ok) return this.toast(r.reason!, 'bad');
+        sfx.play('upgrade');
+        this.toast(`${def.names[lv]} installé !`, 'good');
+        this.sheetKey = '';
+      });
+      this.costGate(b, cost);
+      up.append(b);
+    } else up.append(h('p', 'note', 'Niveau maximal'));
+    body.append(up);
   }
 
   // --- Brasser : la file des brassins programmés, et un assistant en 3 étapes pour en ajouter
@@ -1107,9 +967,9 @@ export class App {
       this.wiz = null;
       return this.queueView(g);
     }
-    const body = this.frameSheet(w.step === 'trial' ? tl('Nouvel essai') : tl('Programmer des brassins'));
+    const body = this.frameSheet(w.step === 'trial' ? 'Nouvel essai' : 'Programmer des brassins');
     if (w.step !== 'trial') body.append(this.wizSteps(w.step));
-    else if (g.beers.length) body.append(this.btn('btn small wiz-back', tl('‹ Retour'), () => this.wizGo('beer')));
+    else if (g.beers.length) body.append(this.btn('btn small wiz-back', '‹ Retour', () => this.wizGo('beer')));
     if (w.step === 'trial') this.trialStep(g, body);
     if (w.step === 'beer') this.beerStep(g, body);
     if (w.step === 'format' && beer) this.formatStep(g, body, beer);
@@ -1164,7 +1024,7 @@ export class App {
     const at = order.indexOf(step);
     row.append(this.btn('btn small wiz-back', '‹', () => this.wizGo(at === 0 ? null : order[at - 1]!)));
     order.forEach((id, i) => {
-      const el = this.btn(`wiz-step${i === at ? ' active' : i < at ? ' done' : ''}`, `${i + 1}. ${[tl('Bière'), tl('Format'), tl('Nombre')][i]}`, () => i < at && this.wizGo(id));
+      const el = this.btn(`wiz-step${i === at ? ' active' : i < at ? ' done' : ''}`, `${i + 1}. ${['Bière', 'Format', 'Nombre'][i]}`, () => i < at && this.wizGo(id));
       el.disabled = i > at;
       row.append(el);
     });
@@ -1177,19 +1037,19 @@ export class App {
     const b = head && g.beer(head.beerId);
     if (!head || !b) return '';
     const cost = g.brewCost(b.recipe, g.batchLiters, head.format);
-    if (g.money < cost && !g.broke) return tl('⏸ Il manque {0}', moneyInt(cost - g.money));
-    if (!g.roomFor(head.format)) return tl('⏸ Stockage plein');
+    if (g.money < cost && !g.broke) return `⏸ Il manque ${moneyInt(cost - g.money)}`;
+    if (!g.roomFor(head.format)) return '⏸ Stockage plein';
     return '';
   }
 
   /** La file : les groupes de brassins, dans l'ordre où ils partiront. */
   private queueView(g: Game): void {
-    const body = this.frameSheet(tl('Brasser'));
-    if (g.tastable) body.append(this.btn('btn primary', tl('🍺 Un essai attend : goûter'), () => this.openTasting()));
-    body.append(this.btn('btn primary big plan-add', tl('+ Programmer des brassins'), () => this.wizGo('beer', { beerId: null, format: 'bottle', count: 1 })));
+    const body = this.frameSheet('Brasser');
+    if (g.tastable) body.append(this.btn('btn primary', '🍺 Un essai attend : goûter', () => this.openTasting()));
+    body.append(this.btn('btn primary big', '+ Programmer des brassins', () => this.wizGo('beer', { beerId: null, format: 'bottle', count: 1 })));
     // la file et sa capacité
     const head = h('div', 'beer-head');
-    head.append(h('span', 'section-title', tl('File des brassins')), h('span', 'stats-line', `${g.planned}/${g.planCap}`));
+    head.append(h('span', 'section-title', 'File des brassins'), h('span', 'stats-line', `${g.planned}/${g.planCap}`));
     const bar = h('div', 'progress');
     const fill = h('div', 'progress-fill');
     fill.style.width = `${Math.min(100, (g.planned / g.planCap) * 100)}%`;
@@ -1200,11 +1060,11 @@ export class App {
     const inLine = g.batches.filter((b) => b.beerId != null).length;
     if (fc && (fc.res.ends.length || !fc.res.done)) {
       const eta = h('div', 'eta-total');
-      eta.append(h('span', '', tl('⏱ Production restante')), this.etaEl(fc, fc.res.done ? fc.res.ends.length - 1 : -1, 'big'));
+      eta.append(h('span', '', '⏱ Production restante'), this.etaEl(fc, fc.res.done ? fc.res.ends.length - 1 : -1, 'big'));
       body.append(eta);
       if (!fc.res.done) body.append(h('p', 'note bad', blockedHint(fc.res, g.plan[0]?.format)));
     }
-    if (!g.plan.length) body.append(h('p', 'hint', inLine ? tl('Aucun autre brassin programmé.') : tl('Aucun brassin programmé : la brasserie est à l\'arrêt.')));
+    if (!g.plan.length) body.append(h('p', 'hint', inLine ? 'Aucun autre brassin programmé.' : 'Aucun brassin programmé : la brasserie est à l\'arrêt.'));
     const list = h('div', 'plan-list');
     g.plan.forEach((p, i) => {
       const b = g.beer(p.beerId);
@@ -1216,23 +1076,23 @@ export class App {
         g.unplan(i);
         this.refreshSheet();
         // on peut se raviser
-        this.toast(tl('{0} × {1} retiré{2}', removed.count, b.name, removed.count > 1 ? 's' : ''), 'info', { label: tl('Annuler'), run: () => {
+        this.toast(`${removed.count} × ${b.name} retiré${removed.count > 1 ? 's' : ''}`, 'info', { label: 'Annuler', run: () => {
           g.plan.splice(Math.min(i, g.plan.length), 0, removed);
           this.refreshSheet();
         } }, 5000);
       });
-      close.setAttribute('aria-label', tl('Retirer de la file'));
+      close.setAttribute('aria-label', 'Retirer de la file');
       card.append(h('div', 'plan-title', `${i + 1}. ${b.name}`), close);
       const row = h('div', 'plan-row');
       const pic = h('div', 'plan-pic');
       pic.append(this.beerVisual(b, p.format));
       const info = h('div', 'plan-info');
-      info.append(h('span', 'stats-line strong', p.format === 'keg' ? tl('Fûts') : tl('Bouteilles')));
+      info.append(h('span', 'stats-line strong', p.format === 'keg' ? 'Fûts' : 'Bouteilles'));
       // fin du dernier brassin de ce groupe
       const done = inLine + g.plan.slice(0, i + 1).reduce((n, x) => n + x.count, 0) - 1;
       if (fc) {
         const w = h('span', 'plan-eta');
-        if (fc.res.ends[done] != null) w.append(h('span', '', tl('prêt dans ')));
+        if (fc.res.ends[done] != null) w.append(h('span', '', 'prêt dans '));
         w.append(this.etaEl(fc, done));
         info.append(w);
       }
@@ -1244,13 +1104,13 @@ export class App {
         this.refreshSheet();
       });
       up.disabled = i === 0;
-      up.setAttribute('aria-label', tl('Avancer dans la file'));
+      up.setAttribute('aria-label', 'Avancer dans la file');
       const down = this.btn('btn small', '▼', () => {
         g.movePlan(i, 1);
         this.refreshSheet();
       });
       down.disabled = i === g.plan.length - 1;
-      down.setAttribute('aria-label', tl('Reculer dans la file'));
+      down.setAttribute('aria-label', 'Reculer dans la file');
       const moves = h('div', 'plan-moves');
       moves.append(up, down);
       ctl.append(this.stepper(p.count, 1, Math.max(1, g.planLimit(p.format, i)), (n) => {
@@ -1266,19 +1126,19 @@ export class App {
 
   /** Étape 1 : quelle bière ? */
   private beerStep(g: Game, body: HTMLElement): void {
-    body.append(h('div', 'wiz-q', tl('Quelle bière brasser ?')));
+    body.append(h('div', 'wiz-q', 'Quelle bière brasser\u00a0?'));
     const grid = h('div', 'pick-grid');
     for (const b of g.beers) {
       const card = h('button', 'card pick-card');
       const thumb = h('canvas', 'label-thumb pick-label');
       drawLabel(thumb, b.label, b.name);
-      card.append(thumb, h('span', 'beer-name', b.name), h('span', 'stats-line', tl('{0} btl · {1} fût{2}', b.stock, b.kegs.length, b.kegs.length > 1 ? 's' : '')), h('span', 'pop-stars', starText(b.pop)));
+      card.append(thumb, h('span', 'beer-name', b.name), h('span', 'stats-line', `${b.stock} btl · ${b.kegs.length} fût${b.kegs.length > 1 ? 's' : ''}`), h('span', 'pop-stars', starText(b.pop)));
       card.onclick = () => this.wizGo('format', { beerId: b.id });
       grid.append(card);
     }
     // un essai : les réglages actuels des machines, s'ils ne sont pas ceux d'une bière de la gamme
     const trial = h('button', 'card pick-card trial');
-    trial.append(h('span', 'pick-icon', '🧪'), h('span', 'beer-name', tl('Nouvel essai')), h('span', 'stats-line', g.selectedBeer == null ? tl('Réglages actuels des machines') : tl('Change un réglage d\'une machine d\'abord')));
+    trial.append(h('span', 'pick-icon', '🧪'), h('span', 'beer-name', 'Nouvel essai'), h('span', 'stats-line', g.selectedBeer == null ? 'Réglages actuels des machines' : 'Change un réglage d\'une machine d\'abord'));
     trial.disabled = g.selectedBeer != null;
     trial.onclick = () => this.wizGo('trial');
     grid.append(trial);
@@ -1287,11 +1147,10 @@ export class App {
 
   /** Étape 2 : bouteilles ou fûts ? */
   private formatStep(g: Game, body: HTMLElement, beer: Beer): void {
-    body.append(h('div', 'wiz-q', tl('Bouteilles ou fûts ?')));
+    body.append(h('div', 'wiz-q', 'Bouteilles ou fûts\u00a0?'));
     const grid = h('div', 'pick-grid');
-    for (const [f, name, use] of [['bottle', tl('Bouteilles'), tl('Pour le stock et les commandes')], ['keg', tl('Fûts'), tl('Pour les tireuses du bar')]] as const) {
+    for (const [f, name, use] of [['bottle', 'Bouteilles', 'Pour le stock et les commandes'], ['keg', 'Fûts', 'Pour les tireuses du bar']] as const) {
       const card = h('button', `card pick-card format${this.wiz?.format === f ? ' selected' : ''}`);
-      card.dataset.format = f;
       card.setAttribute('aria-label', `${name} : ${use}`);
       card.append(this.beerVisual(beer, f), h('span', 'beer-name', name));
       card.onclick = () => this.wizGo('count', { format: f, count: Math.min(this.wiz?.count ?? 1, Math.max(1, g.planLimit(f))) });
@@ -1306,17 +1165,17 @@ export class App {
     // au plus : la place dans la file, et ce que le stockage peut recevoir
     const room = g.planLimit(f);
     const n = Math.max(1, Math.min(w.count, room || 1));
-    body.append(h('div', 'wiz-q', tl('Combien de brassins ?')));
+    body.append(h('div', 'wiz-q', 'Combien de brassins\u00a0?'));
     const visual = h('div', 'batch-visual');
     const side = h('div', 'batch-side');
-    side.append(this.beerVisual(beer, f), h('span', 'stats-line', `${beer.name}`), h('span', 'stats-line', f === 'keg' ? tl('Fûts') : tl('Bouteilles')));
+    side.append(this.beerVisual(beer, f), h('span', 'stats-line', `${beer.name}`), h('span', 'stats-line', f === 'keg' ? 'Fûts' : 'Bouteilles'));
     visual.append(side, this.batchGrid(beer, f, n));
     body.append(visual);
     const row = h('div', 'count-row');
     row.append(this.stepper(n, 1, Math.max(1, room), (v) => this.wizGo('count', { count: v })));
     const chips = h('div', 'chips');
     for (const v of [1, 5, 10, 25, 50].filter((x) => x < room)) chips.append(this.btn(`chip${v === n ? ' active' : ''}`, String(v), () => this.wizGo('count', { count: v })));
-    if (room > 1) chips.append(this.btn(`chip${n === room ? ' active' : ''}`, tl('Max {0}', room), () => this.wizGo('count', { count: room })));
+    if (room > 1) chips.append(this.btn(`chip${n === room ? ' active' : ''}`, `Max ${room}`, () => this.wizGo('count', { count: room })));
     row.append(chips);
     body.append(row);
     // bilan
@@ -1327,109 +1186,64 @@ export class App {
       r.append(h('span', '', k), h('span', 'live-value', v));
       sum.append(r);
     };
-    line(tl('Production'), this.batchOutput(g, f, n));
-    line(tl('Ingrédients'), `${moneyInt(unit * n)} (${moneyInt(unit)} / brassin)`);
-    line(tl('Au plus'), room < g.planRoom ? tl('{0} (place au stockage)', room) : tl('{0} (place dans la file)', room));
+    line('Production', this.batchOutput(g, f, n));
+    line('Ingrédients', `${moneyInt(unit * n)} (${moneyInt(unit)} / brassin)`);
+    line('Au plus', room < g.planRoom ? `${room} (place au stockage)` : `${room} (place dans la file)`);
     // quand ces brassins seraient prêts, après ceux déjà programmés
     const fc = this.forecast(g, { beerId: beer.id, format: f, count: n });
     if (fc) {
       const r = h('div', 'live-row');
-      r.append(h('span', '', fc.res.done ? tl('Prêts dans') : tl('Prêts')), this.etaEl(fc, fc.res.done ? fc.res.ends.length - 1 : -1));
+      r.append(h('span', '', fc.res.done ? 'Prêts dans' : 'Prêts'), this.etaEl(fc, fc.res.done ? fc.res.ends.length - 1 : -1));
       sum.append(r);
       if (!fc.res.done) sum.append(h('p', 'note bad', blockedHint(fc.res, f)));
     }
-    sum.append(h('p', 'hint', tl('Payés au lancement de chaque brassin. Un brassin attend l\'argent et la place dont il a besoin.')));
+    sum.append(h('p', 'hint', 'Payés au lancement de chaque brassin. Un brassin attend l\'argent et la place dont il a besoin.'));
     body.append(sum);
-    const go = this.btn('btn primary big plan-go', room ? tl('Programmer {0} brassin{1}', n, n > 1 ? 's' : '') : g.planRoom ? tl('Stockage plein') : tl('File pleine'), () => {
+    const go = this.btn('btn primary big', room ? `Programmer ${n} brassin${n > 1 ? 's' : ''}` : g.planRoom ? 'Stockage plein' : 'File pleine', () => {
       const r = g.planBrew(beer.id, f, n);
       if (!r.ok) return this.toast(r.reason!, 'bad');
       sfx.play('pop');
-      this.toast(tl('{0} brassin{1} programmé{2}', n, n > 1 ? 's' : '', n > 1 ? 's' : ''), 'good');
+      if (g.tips === 2 || g.tips === 1) g.tips = 3;
+      this.toast(`${n} brassin${n > 1 ? 's' : ''} programmé${n > 1 ? 's' : ''}`, 'good');
       this.wizGo(null);
     });
     go.disabled = !room;
     body.append(go);
     if (!room) body.append(h('p', 'note bad', g.planRoom
-      ? tl('Plus de place au stockage (en comptant les brassins déjà programmés). {0}, ou agrandis le stockage.', f === 'keg' ? tl('Sers des fûts au bar, livre des commandes de fûts, vends-en au grossiste') : tl('Livre des commandes, vends au grossiste'))
-      : tl('La file est pleine ({0} brassins). Elle s\'allonge quand la brasserie grandit.', g.planCap)));
+      ? `Plus de place au stockage (en comptant les brassins déjà programmés). ${f === 'keg' ? 'Sers des fûts au bar, livre des commandes de fûts, vends-en au grossiste' : 'Livre des commandes, vends au grossiste'}, ou agrandis le stockage.`
+      : `La file est pleine (${g.planCap} brassins). Elle s'allonge avec le niveau de la brasserie.`));
   }
 
   /** Un essai : les réglages actuels des machines ; on goûtera la première bouteille. */
   private trialStep(g: Game, body: HTMLElement): void {
+    const card = h('div', 'card');
+    const cost = g.brewCost(g.recipe, g.batchLiters, 'bottle');
+    card.append(
+      h('p', 'hint', 'Un brassin avec les réglages actuels des machines. On goûte la première bouteille, puis on décide de la garder dans la gamme.'),
+      h('div', 'stats-line strong', `${this.batchOutput(g, 'bottle', 1)} · ${g.broke ? 'offert par Gaston' : moneyInt(cost)}`),
+    );
+    body.append(card);
     const can = g.canBrew();
     const busy = !!g.batchAt('mill');
-    const cost = g.brewCost(g.recipe, g.batchLiters, 'bottle');
-    const tour = g.tips < TUTO_DONE;
-    body.append(h('p', 'hint', tour
-      ? tl('Un essai de la Blonde de Gaston. On goûte la première bouteille, puis on décide de la garder dans la gamme.')
-      : tl('Choisis un style : Gaston règle les machines. Chaque ingrédient acheté améliore sa recette, et les bières de ce style de ta gamme.')));
-    // lance un essai avec la recette chargée (celle d'un style, ou les réglages du mode expert)
-    const launch = () => {
+    const label = g.queued ? 'En attente du moulin…' : can.ok ? (g.broke ? 'Brasser (offert par Gaston)' : 'Brasser l\'essai') : busy ? 'Brasser au prochain tour' : can.reason!;
+    const go = this.btn('btn primary big', label, () => {
       const r = busy ? g.queueBrew() : g.brew();
       if (!r.ok) return this.toast(r.reason!, 'bad');
       sfx.play('pop');
-      if (busy) this.toast(tl('En file d\'attente'), 'good');
+      if (g.tips === 2 || g.tips === 1) g.tips = 3;
+      if (busy) this.toast('En file d\'attente', 'good');
       this.close();
-    };
-    const label = (free: boolean) => (g.queued ? tl('En attente du moulin…') : free ? tl('Brasser (offert par Gaston)') : busy ? tl('Brasser au prochain tour') : tl('Brasser l\'essai'));
-    const styles = tour ? g.styles.filter((st) => st.id === 'Blonde') : g.styles;
-    for (const st of styles) {
-      const card = h('div', 'card style-card');
-      const head = h('div', 'beer-head');
-      const own = g.ingredientsOf(st.id);
-      head.append(h('span', 'beer-name', st.name), h('span', 'stats-line', tl('recette {0}/3', own.length)));
-      card.append(head, h('p', 'hint', st.text));
-      if (!tour) {
-        const row = h('div', 'ingredient-row');
-        for (const ing of INGREDIENTS) {
-          if (own.includes(ing.id)) {
-            row.append(h('span', 'ingredient-chip on', `✓ ${ing.name}`));
-            continue;
-          }
-          const price = ingredientCost(st);
-          const b = this.btn('btn small ingredient-buy', `+ ${ing.name} · ${moneyShort(price)}`, () => {
-            const r = g.buyIngredient(st.id, ing.id);
-            if (!r.ok) return this.toast(r.reason!, 'bad');
-            sfx.play('upgrade');
-            this.toast(tl('{0} : {1} !', st.name, ing.text), 'good');
-            this.sheetKey = '';
-            this.renderSheet();
-          });
-          b.setAttribute('aria-label', tl('{0} pour la recette {1} : {2}', ing.name, st.name, moneyInt(price)));
-          this.costGate(b, price);
-          row.append(b);
-        }
-        card.append(row);
-      }
-      const go = this.btn(`btn primary${st.id === 'Blonde' ? ' trial-go' : ''}`, label(g.broke), () => {
-        const r = g.pickStyle(st.id);
-        if (!r.ok) return this.toast(r.reason!, 'bad');
-        launch();
-      });
-      const stCost = g.brewCost(g.styleRecipe(st.id)!, g.batchLiters, 'bottle');
-      go.disabled = g.queued || (!can.ok && !(busy && g.money >= stCost)) || (!g.broke && g.money < stCost);
-      card.append(h('div', 'stats-line', `${this.batchOutput(g, 'bottle', 1)} · ${g.broke ? tl('offert par Gaston') : moneyInt(stCost)}`), go);
-      body.append(card);
-    }
-    if (tour) return;
-    // les prochains styles, au niveau suivant de la brasserie
-    const next = STYLES.filter((st) => st.level === g.breweryLevel + 1);
-    if (next.length) body.append(h('p', 'hint style-next', tl('🔒 {0} : avec la brasserie « {1} »', next.map((st) => st.name).join(', '), BREWERY_NAMES[g.breweryLevel]!)));
-    // le mode expert : les réglages actuels des machines (toucher une machine pour les changer)
-    const expert = h('div', 'card');
-    expert.append(h('div', 'beer-name', tl('Mode expert')), h('p', 'hint', tl('Un essai avec tes propres réglages : touche une machine de l\'atelier pour les changer.')));
-    const go = this.btn('btn', label(g.broke), launch);
+    });
     go.disabled = g.queued || (!can.ok && !(busy && g.money >= cost));
-    expert.append(go);
-    body.append(expert);
+    body.append(go);
   }
 
   /** Ce que donnent n brassins : bouteilles, ou fûts de x verres. */
   private batchOutput(g: Game, f: Format, n: number): string {
-    if (f === 'bottle') return tl('{0} btl', count(Math.floor(g.batchLiters / 0.33) * n));
+    if (f === 'bottle') return `${(Math.floor(g.batchLiters / 0.33) * n).toLocaleString('fr-FR')} btl`;
     const kl = kegLiters(g.batchLiters);
     const k = Math.floor(g.batchLiters / kl) * n;
-    return tl('{0} fût{1} de {2} verres', k.toLocaleString(locale), k > 1 ? 's' : '', kegGlasses(kl));
+    return `${k.toLocaleString('fr-FR')} fût${k > 1 ? 's' : ''} de ${kegGlasses(kl)} verres`;
   }
 
   /** −  n  + */
@@ -1439,9 +1253,9 @@ export class App {
     const plus = this.btn('knob-btn', '+', () => onChange(Math.min(max, value + 1)));
     minus.disabled = value <= min;
     plus.disabled = value >= max;
-    minus.setAttribute('aria-label', tl('Moins'));
-    plus.setAttribute('aria-label', tl('Plus'));
-    el.append(minus, h('span', 'stepper-value', tl('×{0}', value)), plus);
+    minus.setAttribute('aria-label', 'Moins');
+    plus.setAttribute('aria-label', 'Plus');
+    el.append(minus, h('span', 'stepper-value', `×${value}`), plus);
     return el;
   }
 
@@ -1501,9 +1315,9 @@ export class App {
 
   // --- Ma gamme : une étagère de grandes bouteilles, et une silhouette « + » pour en créer une nouvelle
   private rangeSheet(g: Game): void {
-    const body = this.frameSheet(tl('Ma gamme · {0}/{1}', g.beers.length, g.rangeSlots));
+    const body = this.frameSheet(`Ma gamme · ${g.beers.length}/${g.rangeSlots}`);
     this.sheet.classList.add('fit');
-    if (g.tastable) body.append(this.btn('btn primary', tl('🍺 Un essai attend : goûter'), () => this.openTasting()));
+    if (g.tastable) body.append(this.btn('btn primary', '🍺 Un essai attend : goûter', () => this.openTasting()));
     if (this.shelfSel == null || !g.beers.some((b) => b.id === this.shelfSel)) this.shelfSel = g.selectedBeer ?? g.beers[0]?.id ?? null;
     // L'étagère entière, 2 rangées de 4 : bières, places libres, la place à acheter (+), puis les futures places.
     const shelf = h('div', 'shelf');
@@ -1520,8 +1334,6 @@ export class App {
         const spot = labelSpot(beer.label.bottle);
         Object.assign(lab.style, { left: `${spot.x * BOTTLE_SCALE}px`, top: `${spot.y * BOTTLE_SCALE}px` });
         bottle.append(lab);
-        const best = bestMedal(beer.medals);
-        if (best) bottle.append(cocardeCanvas(best, 2, 'cocarde shelf-cocarde'));
       }
       item.append(bottle, h('span', 'shelf-tag', tag));
       if (onclick) item.onclick = onclick;
@@ -1529,11 +1341,11 @@ export class App {
       items.push(item);
       return item;
     };
-    for (const b of g.beers) slot('beer', tl('{0} btl', count(b.stock)), () => {
+    for (const b of g.beers) slot('beer', `${b.stock} btl`, () => {
       this.shelfSel = b.id;
       this.sheetKey = '';
     }, b);
-    for (let i = g.beers.length; i < g.rangeSlots; i++) slot('empty', tl('Libre'), () => this.toast(tl('Garde un essai pour la remplir'), 'info'));
+    for (let i = g.beers.length; i < g.rangeSlots; i++) slot('empty', 'Libre', () => this.toast('Garde un essai pour la remplir', 'info'));
     const cost = g.nextSlotCost;
     if (cost != null) {
       const add = slot('add', moneyShort(cost), () => this.openNewRange());
@@ -1555,72 +1367,68 @@ export class App {
     const g = this.game();
     const cost = g.nextSlotCost;
     if (cost == null) return;
-    const card = this.modalCard(tl('Nouvelle gamme'));
+    const card = this.modalCard('Nouvelle gamme');
     card.append(
-      h('p', 'hint', tl('Une place de plus sur ton étagère.')),
+      h('p', 'hint', 'Une place de plus sur ton étagère.'),
     );
-    const buy = this.btn('btn primary big', tl('Créer une gamme · {0}', moneyInt(cost)), () => {
+    const buy = this.btn('btn primary big', `Créer une gamme · ${moneyInt(cost)}`, () => {
       const r = g.buySlot();
       if (!r.ok) return this.toast(r.reason!, 'bad');
       sfx.play('paper');
       this.closeModal();
       this.sheetKey = '';
-      this.toast(tl('Nouvelle place !'), 'good');
+      this.toast('Nouvelle place !', 'good');
     });
     this.costGate(buy, cost);
     card.append(buy);
-    if (g.money < cost) card.append(h('p', 'note bad', tl('Il te manque {0}.', moneyInt(cost - g.money))));
-    card.append(this.btn('btn', tl('Annuler'), () => this.closeModal()));
+    if (g.money < cost) card.append(h('p', 'note bad', `Il te manque ${moneyInt(cost - g.money)}.`));
+    card.append(this.btn('btn', 'Annuler', () => this.closeModal()));
   }
 
   // --- Stockage : les caisses s'empilent jusqu'à ce que la réserve soit pleine
   private storageSheet(g: Game): void {
     const lvl = STORAGE[g.storageLevel - 1]!;
-    const body = this.frameSheet(tl('Stockage · {0}', lvl.name));
+    const body = this.frameSheet(`Stockage · ${lvl.name}`);
     const capCrates = lvl.crates;
     const crates = Math.ceil(g.stored / CRATE);
-    body.append(h('div', 'stats-line strong', tl('{0} / {1} caisses', crates, capCrates)));
+    body.append(h('div', 'stats-line strong', `${crates} / ${capCrates} caisses`));
     const bar = h('div', 'progress');
     const fill = h('div', `progress-fill${g.storageFull ? ' full' : ''}`);
     fill.style.width = `${Math.min(100, (g.stored / g.storageCap) * 100)}%`;
     bar.append(fill);
     body.append(bar);
-    if (g.bottlingBlocked) body.append(h('p', 'note bad', tl('Plein : embouteillage à l\'arrêt')));
+    if (g.bottlingBlocked) body.append(h('p', 'note bad', 'Plein : embouteillage à l\'arrêt'));
     if (g.beers.length) {
       const list = h('div', 'stock-list');
       for (const b of g.beers) {
         const line = h('div', 'stock-line');
         const thumb = h('canvas', 'label-thumb');
         drawLabel(thumb, b.label, b.name);
-        line.append(thumb, h('span', 'stock-name', b.name), h('span', 'stock-qty', tl('{0} btl{1}', count(b.stock), b.kegs.length ? tl(' · {0} fûts', b.kegs.length) : '')));
+        line.append(thumb, h('span', 'stock-name', b.name), h('span', 'stock-qty', `${b.stock} btl${b.kegs.length ? ` · ${b.kegs.length} fûts` : ''}`));
         list.append(line);
       }
       body.append(list);
     }
-    body.append(this.btn('btn small', tl('⬆ Agrandir le stockage'), () => this.open({ kind: 'storageUp' })));
+    body.append(this.btn('btn small', '⬆ Agrandir le stockage', () => this.open({ kind: 'storageUp' })));
   }
 
   // --- Stockage : l'agrandir
-  /**
-   * Agrandir le stockage, sur le principe des machines : jusqu'à 4 agrandissements de +15 % par palier (sans fin au
-   * dernier palier), et le passage au palier suivant, bien plus grand.
-   */
   private storageUpSheet(g: Game): void {
     const lvl = STORAGE[g.storageLevel - 1]!;
-    const body = this.frameSheet(tl('Agrandir le stockage'));
+    const body = this.frameSheet(`Agrandir le stockage`);
     const up = h('div', 'card upgrade');
+    // Seulement le palier actuel et le suivant.
     const levels = h('div', 'storage-levels');
-    const cur = h('div', 'storage-level done');
-    cur.append(h('span', 'level-name', `${tl('Actuel')} : ${lvl.name}`), h('span', 'level-perk', tl('{0} caisses', count(g.storageCap / CRATE))));
-    levels.append(cur);
-    up.append(levels);
-    // le palier suivant
     const next = STORAGE[g.storageLevel];
+    for (const [l, tag, cls] of [[lvl, 'Actuel', 'done'], [next, 'Suivant', 'current']] as const) {
+      if (!l) continue;
+      const cell = h('div', `storage-level ${cls}`);
+      cell.append(h('span', 'level-name', `${tag} : ${l.name}`), h('span', 'level-perk', `${l.crates.toLocaleString('fr-FR')} caisses`));
+      levels.append(cell);
+    }
+    up.append(levels);
     if (next) {
-      const cell = h('div', 'storage-level current');
-      cell.append(h('span', 'level-name', `${tl('Suivant')} : ${next.name}`), h('span', 'level-perk', tl('{0} caisses', count(next.crates))));
-      up.append(cell);
-      const b = this.btn('btn primary', tl('Agrandir · {0}', moneyShort(next.cost)), () => {
+      const b = this.btn('btn primary', `Agrandir · ${moneyInt(next.cost)}`, () => {
         const r = g.upgradeStorage();
         if (!r.ok) return this.toast(r.reason!, 'bad');
         sfx.play('upgrade');
@@ -1629,7 +1437,7 @@ export class App {
       });
       this.costGate(b, next.cost);
       up.append(b);
-    }
+    } else up.append(h('p', 'note', 'Niveau maximal'));
     body.append(up);
   }
 
@@ -1638,22 +1446,22 @@ export class App {
     const v = verdictOf(t.quality);
     const card = h('div', 'card beer');
     const head = h('div', 'beer-head');
-    head.append(h('span', 'beer-name', b.name), h('span', `verdict ${VERDICT_CLASS[v]}`, tl(v)));
-    card.append(head, h('div', 'stats-line', tl('{0} · {1} % · {2} btl{3}', tl(t.style), t.abv.toFixed(1), count(b.stock), b.kegs.length ? tl(' · {0} fûts', b.kegs.length) : '')));
+    head.append(h('span', 'beer-name', b.name), h('span', `verdict ${VERDICT_CLASS[v]}`, v));
+    card.append(head, h('div', 'stats-line', `${t.style} · ${t.abv.toFixed(1)} % · ${b.stock} btl${b.kegs.length ? ` · ${b.kegs.length} fûts` : ''}`));
     card.append(this.popLine(g, b));
     const actions = h('div', 'row');
-    actions.append(this.btn('btn small', b.id === g.selectedBeer ? tl('✓ Chargée') : tl('Charger'), () => {
+    actions.append(this.btn('btn small', b.id === g.selectedBeer ? '✓ Chargée' : 'Charger', () => {
       g.loadBeer(b.id);
       this.sheetKey = '';
     }));
-    actions.append(this.btn('btn small', tl('Fiche'), () => this.openTastingView(b.name, t)));
-    actions.append(this.btn('btn small', tl('Étiquette'), () => this.openLabelEditor(b.name, b.label, (name, label) => {
+    actions.append(this.btn('btn small', 'Fiche', () => this.openTastingView(b.name, t)));
+    actions.append(this.btn('btn small', 'Étiquette', () => this.openLabelEditor(b.name, b.label, (name, label) => {
       b.name = name.trim() || b.name;
       g.setLabel(b.id, label);
       this.sheetKey = '';
       this.closeModal();
     })));
-    actions.append(this.confirmBtn('btn small bad', tl('Retirer'), tl('Retirer de la gamme ?'), () => {
+    actions.append(this.confirmBtn('btn small bad', 'Retirer', 'Retirer de la gamme ?', () => {
       g.removeBeer(b.id);
       this.sheetKey = '';
     }));
@@ -1661,75 +1469,18 @@ export class App {
     return card;
   }
 
-  /**
-   * Popularité d'une bière : ses étoiles, puis d'où elles viennent, chacune avec sa part dans une jauge sur 5 ★ :
-   * la qualité (jusqu'à 2,5 ★), les tendances suivies (+½ ★ chacune), les ventes des 7 derniers jours (jusqu'à 2,5 ★,
-   * avec le palier suivant) et la pub en cours. Gaston dit le levier le plus utile.
-   */
+  /** Popularité d'une bière en étoiles, et les tendances qu'elle suit. */
   private popLine(g: Game, b: Beer): HTMLElement {
-    const box = h('div', 'pop-box');
-    const p = g.popBreakdown(b);
     const line = h('div', 'pop-line');
-    line.append(h('span', 'pop-stars', starText(b.pop)), h('span', 'pop-total', tl('{0} / 100', popScore(b.pop))));
-    const best = bestMedal(b.medals);
-    if (best) line.append(h('span', 'medal-chip', `${METALS[best.metal]} +${Math.round(g.medalBonus(b) * 100)} %`));
-    box.append(line);
-    // la jauge sur 5 ★ : une couleur par part
-    const gauge = h('div', 'pop-gauge');
-    let room = 5; // le total ne dépasse pas 5 ★ : la dernière part s'arrête au bout
-    for (const [cls, v] of [['q', p.quality], ['s', p.sales], ['a', p.partner]] as const) {
-      const w = Math.min(v, room);
-      room -= w;
-      const seg = h('div', `pop-seg ${cls}`);
-      seg.style.width = `${(w / 5) * 100}%`;
-      gauge.append(seg);
-    }
-    box.append(gauge);
-    // le détail des parts, replié par défaut : les étoiles et le conseil de Gaston suffisent
-    const open = this.popOpen.has(b.id);
-    const more = this.btn('pop-more', open ? tl('Masquer le détail ▴') : tl('Détail ▾'), () => {
-      if (open) this.popOpen.delete(b.id);
-      else this.popOpen.add(b.id);
-      this.sheetKey = '';
-      if (this.computer) this.computer.key = '';
-      this.renderSheet();
-      this.refreshComputer();
-    });
-    // les parts, une ligne chacune
-    const why = h('div', 'pop-why');
-    const row = (cls: string, label: string, value: string) => why.append(h('span', `pop-dot ${cls}`), h('span', 'pop-why-label', label), h('span', 'pop-why-value', value));
-    // chaque part en points : 1 ★ = 20 points
-    const pts = (x: number) => Math.round(x * 20);
-    row('q', tl('Qualité {0}', tl(verdictOf(b.tasting.quality))), `${pts(p.quality)} / 50`);
-    row('s', tl('Ventes sur 7 jours : {0}', liters(p.liters)), `${pts(p.sales)} / 50`);
-    if (p.partner) row('a', tl('Bière officielle : {0}', g.partners.filter((x) => x.beerId === b.id).map((x) => partnerById(x.id)?.name).join(', ')), `+${pts(p.partner)}`);
-    if (open) box.append(why);
-    if (open && p.next) {
-      // la marche suivante des ventes
-      const step = h('div', 'pop-next');
-      const prev = [...[{ liters: 10, stars: 0 }], ...SALES_STEPS].filter((x) => x.liters <= p.next!.liters).slice(-2)[0]!;
-      const k = p.liters <= prev.liters ? 0 : Math.log(p.liters / prev.liters) / Math.log(p.next.liters / prev.liters);
-      const bar = h('div', 'pop-next-bar');
-      const fill = h('div', 'pop-next-fill');
-      fill.style.width = `${Math.max(0, Math.min(1, k)) * 100}%`;
-      bar.append(fill);
-      step.append(h('span', 'pop-next-text', tl('Ventes : {0} / 50 à {1} sur 7 jours', Math.round(p.next.stars * 20), liters(p.next.liters))), bar);
-      box.append(step);
-    }
-    // le levier le plus utile
-    const tip = p.total >= 5 ? ''
-      : p.quality < 1.25 ? tl('Gaston : « Une meilleure bière, c\'est jusqu\'à 50 points : soigne la recette et le matériel. »')
-        : p.next ? tl('Gaston : « Fais-la connaître : le bar, les commandes et les partenariats comptent, pas le grossiste. »')
-          : tl('Gaston : « Une bière parfaite atteint les 100 points : soigne encore la recette. »');
-    if (tip) box.append(h('p', 'hint pop-tip', tip));
-    box.append(more);
-    return box;
+    line.append(h('span', 'pop-stars', starText(b.pop)));
+    for (const tr of trendsOf(b.tasting, g.trends)) line.append(h('span', 'trend-chip', `↗ ${tr.short}`));
+    return line;
   }
 
   // --- Bar : popularité, affluence et fûts branchés
   private barSheet(g: Game): void {
-    const body = this.frameSheet(tl('Les fûts'));
-    body.append(h('div', 'stats-line strong', tl('Marque {0} · {1} clients/h', starText(g.brand), fmtRate(g.barRate * 60))));
+    const body = this.frameSheet('Les fûts');
+    body.append(h('div', 'stats-line strong', `Marque ${starText(g.brand)} · ${fmtRate(g.barRate * 60)} clients/h`));
     const list = h('div', 'stock-list');
     g.taps.forEach((tap, i) => {
       const b = g.beer(tap.beerId);
@@ -1737,15 +1488,14 @@ export class App {
       if (b) {
         const thumb = h('canvas', 'label-thumb');
         drawLabel(thumb, b.label, b.name);
-        line.append(thumb, h('span', 'stock-name', b.name), h('span', 'stock-qty', tap.glasses > 0 ? tl('{0}/{1} verres', tap.glasses, tap.capacity) : tl('Vide')));
-      } else line.append(h('span', 'stock-name', tl('Tireuse {0}', i + 1)), h('span', 'stock-qty', '—'));
+        line.append(thumb, h('span', 'stock-name', b.name), h('span', 'stock-qty', tap.glasses > 0 ? `${tap.glasses}/${tap.capacity} verres` : 'Vide'));
+      } else line.append(h('span', 'stock-name', `Tireuse ${i + 1}`), h('span', 'stock-qty', '—'));
       line.append(h('span', 'tap-state', '⇄'));
       line.onclick = () => this.openKegSwap(i);
       list.append(line);
     });
     body.append(list);
-    if (!g.beers.some((b) => b.kegs.length)) body.append(h('p', 'hint', tl('Aucun fût plein : brasse en « Fûts » à l\'atelier.')));
-    body.append(h('p', 'hint', tl('Un fût vide se rebranche tout seul avec un fût plein du stockage, même pendant ton absence.')));
+    if (!g.beers.some((b) => b.kegs.length)) body.append(h('p', 'hint', 'Aucun fût plein : brasse en « Fûts » à l\'atelier.'));
   }
 
   /** Changer le fût d'une tireuse : on prend un fût plein au stockage. */
@@ -1754,21 +1504,20 @@ export class App {
     const tap = g.taps[i];
     if (!tap) return;
     this.barRoom.selected = `keg${i}`;
-    const card = this.modalCard(tl('Changer le fût'));
-    card.classList.add('keg-swap');
-    if (tap.glasses > 0) card.append(h('p', 'hint', tl('Il reste {0} verres, ils seront perdus.', tap.glasses)));
+    const card = this.modalCard('Changer le fût');
+    if (tap.glasses > 0) card.append(h('p', 'hint', `Il reste ${tap.glasses} verres, ils seront perdus.`));
     const list = h('div', 'stock-list');
     for (const b of g.beers) {
       const line = h('button', 'stock-line tap-line');
       const thumb = h('canvas', 'label-thumb');
       drawLabel(thumb, b.label, b.name);
-      line.append(thumb, h('span', 'stock-name', b.name), h('span', 'stock-qty', tl('{0} fût{1}', b.kegs.length, b.kegs.length > 1 ? 's' : '')));
+      line.append(thumb, h('span', 'stock-name', b.name), h('span', 'stock-qty', `${b.kegs.length} fût${b.kegs.length > 1 ? 's' : ''}`));
       line.disabled = !b.kegs.length;
       line.onclick = () => {
         const r = g.swapKeg(i, b.id);
         if (!r.ok) return this.toast(r.reason!, 'bad');
         sfx.play('crate');
-        this.toast(tl('Fût de {0} branché', b.name), 'good');
+        this.toast(`Fût de ${b.name} branché`, 'good');
         this.barRoom.selected = null;
         this.sheetKey = '';
         this.closeModal();
@@ -1776,8 +1525,8 @@ export class App {
       list.append(line);
     }
     card.append(list);
-    if (!g.beers.some((b) => b.kegs.length > 0)) card.append(h('p', 'note bad', tl('Aucun fût plein : brasse en « Fûts » à l\'atelier.')));
-    card.append(this.btn('btn', tl('Fermer'), () => {
+    if (!g.beers.some((b) => b.kegs.length > 0)) card.append(h('p', 'note bad', 'Aucun fût plein : brasse en « Fûts » à l\'atelier.'));
+    card.append(this.btn('btn', 'Fermer', () => {
       this.barRoom.selected = null;
       this.closeModal();
     }));
@@ -1786,18 +1535,18 @@ export class App {
   // --- Bar : l'agrandir (plus de places, de tireuses, une meilleure ambiance)
   private barUpSheet(g: Game): void {
     const lvl = g.bar;
-    const body = this.frameSheet(tl('Bar · {0}', lvl.name));
+    const body = this.frameSheet(`Bar · ${lvl.name}`);
     const next = BAR[g.barLevel];
     const levels = h('div', 'storage-levels');
-    for (const [l, tag, cls] of [[lvl, tl('Actuel'), 'done'], [next, tl('Suivant'), 'current']] as const) {
+    for (const [l, tag, cls] of [[lvl, 'Actuel', 'done'], [next, 'Suivant', 'current']] as const) {
       if (!l) continue;
       const cell = h('div', `storage-level ${cls}`);
-      cell.append(h('span', 'level-name', `${tag} : ${l.name}`), h('span', 'level-perk', tl('{0} tireuse{1} · {2} places', l.taps, l.taps > 1 ? 's' : '', l.seats)));
+      cell.append(h('span', 'level-name', `${tag} : ${l.name}`), h('span', 'level-perk', `${l.taps} tireuse${l.taps > 1 ? 's' : ''} · ${l.seats} places`));
       levels.append(cell);
     }
     body.append(levels);
     if (next) {
-      const b = this.btn('btn primary', tl('Agrandir · {0}', moneyInt(next.cost)), () => {
+      const b = this.btn('btn primary', `Agrandir · ${moneyInt(next.cost)}`, () => {
         const r = g.upgradeBar();
         if (!r.ok) return this.toast(r.reason!, 'bad');
         sfx.play('upgrade');
@@ -1808,20 +1557,50 @@ export class App {
       });
       this.costGate(b, next.cost);
       body.append(b);
-    } else body.append(h('p', 'note', tl('Niveau maximal')));
+    } else body.append(h('p', 'note', 'Niveau maximal'));
+  }
+
+  /** Barman en renfort : 8 h à rebrancher les fûts vides, à renouveler. */
+  openBarman(): void {
+    const g = this.game();
+    const card = this.modalCard('Barman en renfort');
+    const head = h('div', 'event-head');
+    head.append(iconCanvas('barman', 2), h('p', 'hint', `Pendant ${BARMAN.duration / 3600} h, il rebranche tout seul les fûts vides avec ceux du stockage, même quand tu n'es pas là. Pense à renouveler son contrat.`));
+    card.append(head);
+    const kegs = g.beers.reduce((s, b) => s + b.kegs.length, 0);
+    card.append(h('div', g.barmanOn ? 'note' : 'stats-line', g.barmanOn ? `En poste encore ${duration(g.barmanUntil - g.time)}` : 'Pas de barman en renfort'));
+    card.append(h('div', kegs ? 'stats-line strong' : 'note bad', `Fûts pleins au stockage : ${kegs}`));
+    const cost = g.barmanCost;
+    const tooLong = Math.max(g.time, g.barmanUntil) + BARMAN.duration - g.time > BARMAN.maxAhead;
+    const go = this.btn('btn primary big', tooLong ? 'Contrat déjà prolongé au maximum (24 h)' : `${g.barmanOn ? 'Prolonger de 8 h' : 'Embaucher pour 8 h'} · ${moneyInt(cost)}`, () => {
+      const r = g.hireBarman();
+      if (!r.ok) return this.toast(r.reason!, 'bad');
+      sfx.play('doorOpen');
+      this.toast(g.barmanUntil - g.time > BARMAN.duration + 1 ? 'Contrat prolongé' : 'Barman embauché !', 'good');
+      this.onSent?.();
+      this.closeModal();
+    });
+    const full = !g.barmanOn && g.staffBusy >= g.staffSlots;
+    if (full) go.textContent = `Aucun poste libre (${g.staffBusy}/${g.staffSlots})`;
+    go.disabled = tooLong || full;
+    if (!go.disabled) this.costGate(go, cost);
+    card.append(h('p', 'hint', `Personnel : ${g.staffBusy}/${g.staffSlots} postes occupés.`));
+    card.append(go, this.btn('btn', 'Tout le personnel (bureau)', () => this.openComputer('staff')), this.btn('btn', 'Fermer', () => this.closeModal()));
   }
 
   /** Les événements du bar : la fête, puis ceux qu'on débloque en achetant des objets au magasin. */
   openEvents(): void {
     const g = this.game();
     if (this.view !== 'bar') this.goRoom('bar');
-    const card = this.modalCard(tl('Événements'));
+    const card = this.modalCard('Événements');
     const kegs = g.beers.reduce((s, b) => s + b.kegs.length, 0);
-    if (g.partying) card.append(h('div', 'note', tl('{0} en cours · encore {1}', g.barEvent.name, clock(g.partyUntil - g.time))));
+    if (g.partying) card.append(h('div', 'note', `${g.barEvent.name} en cours · encore ${clock(g.partyUntil - g.time)}`));
+    else if (g.time < g.partyReadyAt) card.append(h('div', 'hint', `Le quartier se repose : prochain événement dans ${duration(g.partyReadyAt - g.time)}`));
     card.append(
-      h('p', 'hint', tl('Pendant un événement, les fûts vides sont rebranchés tout seuls avec ceux du stockage.')),
-      h('div', kegs ? 'stats-line strong' : 'note bad', tl('Fûts pleins au stockage : {0}', kegs)),
+      h('p', 'hint', 'Pendant un événement, les fûts vides sont rebranchés tout seuls avec ceux du stockage.'),
+      h('div', kegs ? 'stats-line strong' : 'note bad', `Fûts pleins au stockage : ${kegs}`),
     );
+    const can = !g.partying && g.time >= g.partyReadyAt;
     for (const ev of BAR_EVENTS) {
       const el = h('div', 'card event-card');
       const head = h('div', 'event-head');
@@ -1833,30 +1612,27 @@ export class App {
       if (item && !g.owns(item.id)) {
         el.classList.add('locked');
         const next = g.nextDecor;
-        el.append(this.btn('btn small', next?.id === item.id ? tl('🔒 Achète « {0} » au magasin', item.name) : tl('🔒 Au magasin, après « {0} »', next?.name), () => {
+        el.append(this.btn('btn small', next?.id === item.id ? `🔒 Achète « ${item.name} » au magasin` : `🔒 Au magasin, après « ${next?.name} »`, () => {
           this.closeModal();
           this.openShop('bar', item.id);
         }));
       } else {
         const cost = g.eventCost(ev.id);
-        const go = this.btn('btn primary', tl('Lancer · {0}', moneyInt(cost)), () => {
+        const go = this.btn('btn primary', `Lancer · ${moneyInt(cost)}`, () => {
           const r = g.startEvent(ev.id);
           if (!r.ok) return this.toast(r.reason!, 'bad');
           sfx.play('crowd');
-          this.toast(tl('{0} : c\'est parti !', ev.name), 'good');
+          this.toast(`${ev.name} : c'est parti !`, 'good');
           this.onSent?.();
           this.closeModal();
         });
-        const rested = g.eventRested(ev.id);
-        const can = !g.partying && rested;
         go.disabled = !can;
         if (can) this.costGate(go, cost);
         el.append(go);
-        if (!rested) el.append(h('div', 'hint', tl('Le quartier s\'en remet : de nouveau possible dans {0}', duration(g.eventReadyTime(ev.id) - g.time))));
       }
       card.append(el);
     }
-    card.append(this.btn('btn', tl('Fermer'), () => this.closeModal()));
+    card.append(this.btn('btn', 'Fermer', () => this.closeModal()));
   }
 
   // ------------------------------------------------------------------ ordinateur du bureau
@@ -1865,8 +1641,7 @@ export class App {
    * L'ordinateur du bureau : un écran de taille fixe, le fond d'écran flouté, et par-dessus le menu des applications
    * (tableau de bord, messages, commandes, tendances, grossiste) ; chaque application s'ouvre dans une fenêtre.
    */
-  openComputer(app: PcApp | null = null, toPartners = false): void {
-    for (const f of FEATURES) if (app && featureApp(f.id) === app && this.game().hasFeature(f.id)) this.game().seeFeature(f.id);
+  openComputer(app: PcApp | null = null): void {
     if (this.view !== 'office') this.goView('office');
     this.close();
     this.modal.replaceChildren();
@@ -1874,7 +1649,7 @@ export class App {
     const g = this.game();
     const pc = h('div', `pc computer pc-lv${Math.min(5, g.computerLevel)}`);
     pc.setAttribute('role', 'dialog');
-    pc.setAttribute('aria-label', tl('Ordinateur'));
+    pc.setAttribute('aria-label', 'Ordinateur');
     const screen = h('div', 'pc-screen');
     // fond d'écran : l'atelier, flouté
     const wall = h('canvas', 'pc-wall');
@@ -1886,10 +1661,9 @@ export class App {
     const chin = h('div', 'pc-chin');
     const led = h('span', 'pc-led');
     chin.append(led, h('span', 'pc-brand', COMPUTERS[g.computerLevel - 1]!.name), this.btn('pc-power', '⏻', () => this.closeModal()));
-    chin.lastElementChild!.setAttribute('aria-label', tl('Éteindre l\'ordinateur'));
+    chin.lastElementChild!.setAttribute('aria-label', 'Éteindre l\'ordinateur');
     pc.append(screen, chin);
     this.modal.append(pc);
-    if (app === 'orders') this.ordersView = toPartners ? 'partners' : 'orders';
     this.computer = { app, key: '', ui };
     this.renderComputer();
   }
@@ -1913,16 +1687,14 @@ export class App {
   /** Nouvelle partie : la boîte de réception repart de zéro, avec un mot de Gaston. */
   resetMessages(): void {
     this.messages = [];
-    this.log(tl('Gaston : bienvenue au bureau ! Les commandes et les nouvelles de la brasserie arrivent ici.'), 'info', 'bubble');
+    this.log('Gaston : bienvenue au bureau ! Les commandes, les tendances et les nouvelles de la brasserie arrivent ici.', 'info', 'bubble');
   }
 
   private computerKey(g: Game): string {
     const app = this.computer?.app;
     return JSON.stringify([app, g.computerLevel, g.orders.map((o) => o.id), g.readyOrders.length, this.messages.length, this.unread,
-      app === 'orders' ? [this.ordersView, g.staffOn('courier'), Math.ceil((g.staffEnd('courier') - g.time) / 600), g.gems >= g.staffCost('courier'), g.hasFeature('partners'),
-        g.beers.map((b) => [b.id, Math.round(b.pop * 100), b.stock > 0]), g.partnerSlots, g.partners.map((x) => [x.id, x.beerId, x.deliveries, g.partnerWait(x) > 0, Math.floor(g.partnerGauge(x) / 100)]), PARTNERS.map((p) => [g.partnerChecks(p).map((c) => c.ok), g.money >= p.fee]), popScore(g.brandBase)] : 0,
-      app === 'contests' ? [g.contests, g.contestNexts.map((t) => (t > g.time ? Math.ceil((t - g.time) / 60) : 0)), this.contestTier, g.breweryLevel, [0, 1, 2].map((t) => g.money >= g.contestFee(t as ContestTier)), g.beers.map((b) => [b.id, b.stock >= CONTEST_BOTTLES, Math.round(b.pop * 10), Math.round(b.tasting.quality * 200), b.medals?.length ?? 0]), this.contestPick] : 0,
-      app === 'orders' ? [g.computerLevel, g.money >= (COMPUTERS[g.computerLevel]?.cost ?? Infinity), g.beers.map((b) => [b.id, b.stock, b.kegs.length, Math.round(b.pop * 10)]), [...this.picks]] : 0]);
+      app === 'staff' ? [g.staffBusy, g.staffSlots, Math.floor(g.money >= g.staffCost('courier') ? 1 : 0), STAFF.map((x) => Math.ceil((g.staffEnd(x.id) - g.time) / 60))] : 0,
+      app === 'trends' || app === 'orders' || app === 'wholesale' ? [g.adId, g.advertising, ADS.map((a) => g.money >= g.adCost(a.id)), g.gems >= AD_EXTEND.gems, g.computerLevel, g.money >= (COMPUTERS[g.computerLevel]?.cost ?? Infinity), g.trends, g.beers.map((b) => [b.id, b.stock, b.kegs.length, Math.round(b.pop * 10), Math.round(b.wsToday)]), [...this.picks]] : 0]);
   }
 
   /** Reconstruit l'écran quand une commande arrive, expire, ou que le stock change ; le tableau de bord vit en direct. */
@@ -1934,8 +1706,7 @@ export class App {
     if (this.computerKey(g) !== st.key) return this.renderComputer();
     const pcClock = st.ui.querySelector('.pc-clock');
     if (pcClock) pcClock.textContent = gameClock(g.time);
-    // les statistiques vivent en direct : redessinées chaque seconde
-    if (st.app === 'stats') {
+    if (st.app === 'dashboard') {
       const now = Math.floor(performance.now() / 1000);
       const body = st.ui.querySelector<HTMLElement>('.pc-body');
       if (body && now !== this.dashAt) {
@@ -1961,7 +1732,7 @@ export class App {
     ui.replaceChildren();
     // barre du haut : le système, l'heure du jeu
     const bar = h('div', 'pc-bar');
-    bar.append(h('span', 'pc-os', tl('BREW OS')), h('span', 'pc-clock', gameClock(g.time)));
+    bar.append(h('span', 'pc-os', 'BREW OS'), h('span', 'pc-clock', gameClock(g.time)));
     ui.append(bar);
     if (!st.app) {
       ui.append(this.pcHome(g));
@@ -1974,23 +1745,25 @@ export class App {
       st.app = null;
       this.renderComputer();
     });
-    back.setAttribute('aria-label', tl('Retour au menu'));
+    back.setAttribute('aria-label', 'Retour au menu');
     const title = h('span', 'pc-win-title');
     title.append(iconCanvas(def.icon, 1, 'pc-win-icon'), h('span', '', def.name));
     const x = this.btn('pc-x', '✕', () => this.closeModal());
-    x.setAttribute('aria-label', tl('Éteindre l\'ordinateur'));
+    x.setAttribute('aria-label', 'Éteindre l\'ordinateur');
     head.append(back, title, x);
     const body = h('div', 'pc-body');
     body.setAttribute('data-app', st.app);
     win.append(head, body);
     ui.append(win);
-    if (st.app === 'stats') {
+    if (st.app === 'dashboard') {
       this.dashAt = Math.floor(performance.now() / 1000);
       this.dashPick = null;
       this.dashboardPage(g, body);
     } else if (st.app === 'messages') this.messagesTab(g, body);
     else if (st.app === 'orders') this.ordersTab(g, body);
-    else this.contestsTab(g, body);
+    else if (st.app === 'staff') this.staffTab(g, body);
+    else if (st.app === 'trends') this.trendsTab(g, body);
+    else this.wholesaleTab(g, body);
     body.scrollTop = scroll;
   }
 
@@ -1999,33 +1772,23 @@ export class App {
     const home = h('div', 'pc-home');
     const ready = g.readyOrders.length;
     const badge: Record<PcApp, { text: string; hot: boolean }> = {
+      dashboard: { text: '', hot: false },
       messages: { text: this.unread ? String(this.unread) : '', hot: false },
-      stats: { text: '', hot: false },
       orders: { text: g.orders.length ? String(g.orders.length) : '', hot: ready > 0 },
-      contests: (() => {
-        const open = ([0, 1, 2] as ContestTier[]).filter((t) => g.contestOf(t) && !g.contestOf(t)!.entry);
-        return { text: open.length ? '!' : '', hot: open.some((t) => g.beers.some((b) => g.contestChecks(t, b).every((x) => x.ok))) };
-      })(),
+      staff: { text: `${g.staffBusy}/${g.staffSlots}`, hot: false },
+      trends: { text: '', hot: false },
+      wholesale: { text: '', hot: false },
     };
     const grid = h('div', 'pc-apps');
-    // ouverture progressive : une application n'apparaît qu'une fois ouverte, avec « Nouveau » tant qu'on ne l'a pas vue
     for (const a of PC_APPS) {
-      const feature = featureById(a.id);
-      if (feature && !g.hasFeature(feature.id)) continue;
-      // une fonction qui s'ouvre dans cette application (les partenariats dans Commandes) l'allume aussi
-      const inside = FEATURES.filter((f) => featureApp(f.id) === a.id && g.hasFeature(f.id));
-      const fresh = inside.some((f) => !g.featuresSeen.includes(f.id));
-      const b = h('button', `pc-app${fresh ? ' fresh' : ''}`);
-      b.dataset.app = a.id;
+      const b = h('button', 'pc-app');
       const icon = h('span', 'pc-app-icon');
       icon.append(iconCanvas(a.icon, 3));
       b.append(icon, h('span', 'pc-app-name', a.name));
       const bd = badge[a.id];
-      if (fresh) b.append(h('span', 'pc-new', tl('Nouveau')));
-      else if (bd.text) b.append(h('span', `room-badge pc-badge${bd.hot ? ' hot' : ''}`, bd.text));
+      if (bd.text) b.append(h('span', `room-badge pc-badge${bd.hot ? ' hot' : ''}`, bd.text));
       b.setAttribute('aria-label', `${a.name}${bd.text ? ` (${bd.text})` : ''}`);
       b.onclick = () => {
-        for (const f of inside) g.seeFeature(f.id);
         this.computer!.app = a.id;
         this.renderComputer();
       };
@@ -2046,9 +1809,43 @@ export class App {
     return home;
   }
 
+  /** Le personnel : des postes selon le niveau de la brasserie, des contrats de 8 h qu'on prolonge jusqu'à 24 h. */
+  private staffTab(g: Game, card: HTMLElement): void {
+    const next = STAFF_SLOTS.findIndex((n, i) => i >= g.breweryLevel && n > g.staffSlots);
+    card.append(h('div', 'stats-line strong', `Postes occupés : ${g.staffBusy} / ${g.staffSlots}`));
+    card.append(h('p', 'hint', next >= 0 ? `Un poste de plus quand la brasserie passe ★${next + 1}.` : 'Tous les postes sont ouverts.'));
+    for (const def of STAFF) {
+      const on = g.staffOn(def.id);
+      const left = g.staffEnd(def.id) - g.time;
+      const el = h('div', `card staff${on ? ' banner' : ''}`);
+      const head = h('div', 'event-head');
+      const title = h('div', 'event-title');
+      title.append(h('span', 'beer-name', def.name), h('span', 'hint', def.role));
+      head.append(iconCanvas(def.id, 3), title);
+      el.append(head, h('p', 'hint', def.text));
+      const state = h('div', 'stats-line', on ? `En poste · encore ${duration(left)}` : 'Libre');
+      el.append(state);
+      const cost = g.staffCost(def.id);
+      const full = !on && g.staffBusy >= g.staffSlots;
+      const tooLong = on && left + STAFF_CONTRACT.duration > STAFF_CONTRACT.maxAhead;
+      const b = this.btn('btn primary', full ? 'Aucun poste libre' : tooLong ? 'Contrat au maximum (24 h)' : `${on ? 'Prolonger de 8 h' : 'Embaucher pour 8 h'} · ${moneyShort(cost)}`, () => {
+        const r = g.hire(def.id);
+        if (!r.ok) return this.toast(r.reason!, 'bad');
+        sfx.play('doorOpen');
+        this.toast(on ? 'Contrat prolongé' : `${def.name} embauché !`, 'good');
+        this.computer!.key = '';
+        this.refreshComputer();
+      });
+      b.disabled = full || tooLong;
+      if (!b.disabled) this.costGate(b, cost);
+      el.append(b);
+      card.append(el);
+    }
+  }
+
   /** La boîte de réception : tout ce qui s'est passé à la brasserie ; l'ouvrir marque tout comme lu. */
   private messagesTab(g: Game, card: HTMLElement): void {
-    if (!this.messages.length) card.append(h('p', 'hint', tl('Aucun message.')));
+    if (!this.messages.length) card.append(h('p', 'hint', 'Aucun message.'));
     for (const m of this.messages) {
       const el = h('div', `pc-msg ${m.kind}${m.read ? '' : ' unread'}`);
       el.append(iconCanvas(m.icon, 2, 'pc-msg-icon'));
@@ -2066,24 +1863,24 @@ export class App {
     const g = this.game();
     const cur = COMPUTERS[g.computerLevel - 1]!;
     const next = COMPUTERS[g.computerLevel];
-    const card = this.modalCard(tl('Améliorer l\'ordinateur'));
-    card.append(h('div', 'stats-line strong', tl('{0} · {1} places de commandes', cur.name, cur.slots)));
+    const card = this.modalCard('Améliorer l\'ordinateur');
+    card.append(h('div', 'stats-line strong', `${cur.name} · ${cur.slots} places de commandes`));
     if (!next) {
-      card.append(h('p', 'hint', tl('Ton ordinateur est au sommet.')), this.btn('btn', tl('Fermer'), () => this.closeModal()));
+      card.append(h('p', 'hint', 'Ton ordinateur est au sommet.'), this.btn('btn', 'Fermer', () => this.closeModal()));
       return;
     }
-    card.append(h('p', 'hint', tl('Suivant : {0}, {1} places au tableau des commandes, et un nouveau décor pour le bureau.', next.name, next.slots)));
-    const buy = this.btn('btn primary big', tl('Installer · {0}', moneyInt(next.cost)), () => {
+    card.append(h('p', 'hint', `Suivant : ${next.name}, ${next.slots} places au tableau des commandes, et un nouveau décor pour le bureau.`));
+    const buy = this.btn('btn primary big', `Installer · ${moneyInt(next.cost)}`, () => {
       const r = g.upgradeComputer();
       if (!r.ok) return this.toast(r.reason!, 'bad');
       sfx.play('upgrade');
-      this.toast(tl('{0} installé', next.name), 'good');
+      this.toast(`${next.name} installé`, 'good');
       this.closeModal();
     });
     this.costGate(buy, next.cost);
     card.append(buy);
-    if (g.money < next.cost) card.append(h('p', 'note bad', tl('Il te manque {0}.', moneyInt(next.cost - g.money))));
-    card.append(this.btn('btn', tl('Annuler'), () => this.closeModal()));
+    if (g.money < next.cost) card.append(h('p', 'note bad', `Il te manque ${moneyInt(next.cost - g.money)}.`));
+    card.append(this.btn('btn', 'Annuler', () => this.closeModal()));
   }
 
   /**
@@ -2094,38 +1891,18 @@ export class App {
     for (const id of this.picks.keys()) if (!g.orders.some((o) => o.id === id)) this.picks.delete(id);
     const ready = new Set(g.readyOrders.map((o) => o.id));
     const sorted = [...g.orders].sort((a, b) => Number(ready.has(b.id)) - Number(ready.has(a.id)) || a.expires - b.expires);
-    // le livreur, en haut ; puis les onglets : les commandes, et les grands partenaires une fois ouverts
-    card.append(this.staffLine(g, COURIER));
-    const partners = g.hasFeature('partners');
-    if (!partners) this.ordersView = 'orders';
-    if (partners) {
-      const tabs = h('div', 'contest-tabs');
-      tabs.style.gridTemplateColumns = 'repeat(2, 1fr)';
-      const tab = (id: 'orders' | 'partners', name: string, state: string, hot: boolean) => {
-        const t = this.btn(`contest-tab${this.ordersView === id ? ' active' : ''}${hot ? ' hot' : ''}`, '', () => {
-          this.ordersView = id;
-          this.renderComputer();
-        });
-        t.append(h('span', 'contest-tab-name', name), h('span', 'contest-tab-state', state));
-        tabs.append(t);
-      };
-      tab('orders', tl('Commandes'), ready.size ? tl('{0} à livrer', ready.size) : String(g.orders.length), ready.size > 0 && this.ordersView !== 'orders');
-      tab('partners', tl('Partenaires'), `${g.partners.length} / ${g.partnerSlots}`, false);
-      card.append(tabs);
-      if (this.ordersView === 'partners') return this.partnersTab(g, card);
-    }
     for (const o of sorted) card.append(this.orderCard(g, o));
     g.slotWaits.forEach((w, i) => card.append(this.emptySlot(g, w, i)));
     // l'ordinateur : une place de plus au tableau à chaque niveau
     const next = COMPUTERS[g.computerLevel];
     const foot = h('div', 'pc-foot');
-    foot.append(h('span', 'hint', tl('{0} · {1} emplacements', COMPUTERS[g.computerLevel - 1]!.name, g.boardSlots)));
+    foot.append(h('span', 'hint', `${COMPUTERS[g.computerLevel - 1]!.name} · ${g.boardSlots} emplacements`));
     if (next) {
-      const b = this.btn('btn small', tl('+1 place · {0}', moneyShort(next.cost)), () => {
+      const b = this.btn('btn small', `+1 place · ${moneyShort(next.cost)}`, () => {
         const r = g.upgradeComputer();
         if (!r.ok) return this.toast(r.reason!, 'bad');
         sfx.play('upgrade');
-        this.toast(tl('{0} installé', next.name), 'good');
+        this.toast(`${next.name} installé`, 'good');
         this.computer!.key = '';
         this.refreshComputer();
       });
@@ -2133,36 +1910,6 @@ export class App {
       foot.append(b);
     }
     card.append(foot);
-  }
-
-  /** Un employé : ce qu'il fait (ou le temps qui lui reste), et son contrat de 8 h en diamants. */
-  private staffLine(g: Game, x: typeof COURIER): HTMLElement {
-    const on = g.staffOn(x.id);
-    const left = g.staffEnd(x.id) - g.time;
-    const el = h('div', `courier-line${on ? ' on' : ''}`);
-    const info = h('div', 'courier-info');
-    info.append(h('span', 'courier-name', x.name), h('span', 'hint', on ? x.busy.replace('{0}', duration(left)) : x.idle));
-    el.append(iconCanvas(x.icon, 2, 'courier-icon'), info);
-    const cost = g.staffCost(x.id);
-    const tooLong = on && left + STAFF_CONTRACT.duration > STAFF_CONTRACT.maxAhead;
-    const b = this.btn('btn small courier-hire', '', () => {
-      const r = g.hire(x.id);
-      if (!r.ok) return this.toast(r.reason!, 'bad');
-      sfx.play('doorOpen');
-      this.toast(on ? tl('Contrat prolongé') : tl('{0} embauché !', x.name), 'good');
-      if (this.computer) {
-        this.computer.key = '';
-        this.refreshComputer();
-      } else this.refreshSheet();
-    });
-    // le prix en diamants, avec l'icône du diamant
-    if (tooLong) b.textContent = tl('24 h max');
-    else b.append(h('span', '', `${on ? '+8 h' : tl('8 h')} ·`), iconCanvas('gem', 1, 'gems-icon'), h('span', '', String(cost)));
-    b.setAttribute('aria-label', tooLong ? tl('Contrat au maximum (24 h)') : tl('{0} pour 8 h : {1}', x.name, gemsText(cost)));
-    b.disabled = tooLong;
-    b.classList.toggle('short', !tooLong && g.gems < cost);
-    el.append(b);
-    return el;
   }
 
   /** Minuteur lisible : une horloge et le temps, en clair sur fond d'encre ; sa couleur dit l'urgence. */
@@ -2178,33 +1925,33 @@ export class App {
     const t = this.timer(countdown(wait), 'wait');
     t.querySelector<HTMLElement>('.timer-text')!.dataset.slot = String(i);
     const info = h('div', 'slot-free-info');
-    info.append(h('span', 'slot-free-text', tl('Prochaine lettre')), t);
+    info.append(h('span', 'slot-free-text', 'Prochaine lettre'), t);
     el.append(iconCanvas('envelope', 2, 'slot-free-icon'), info);
     if (i === 0) {
-      const b = this.gemsBtn(tl('Prospecter'), g.boostCost('prospect'), () => {
+      const b = this.gemsBtn('Prospecter', g.boostCost('prospect'), () => {
         const r = g.buyBoost('prospect');
         if (!r.ok) return this.toast(r.reason!, 'bad');
         sfx.play('paper');
-        this.toast(tl('Une lettre arrive !'), 'good');
+        this.toast('Une lettre arrive !', 'good');
         this.computer!.key = '';
         this.refreshComputer();
       });
-      b.setAttribute('aria-label', tl('Prospecter : une lettre tout de suite, pour {0}', gemsText(g.boostCost('prospect'))));
+      b.setAttribute('aria-label', `Prospecter : une lettre tout de suite, pour ${gemsText(g.boostCost('prospect'))}`);
       // la même prospection contre une pub, 3 fois par jour au plus (le bouton disparaît ensuite jusqu'au lendemain)
       const left = g.adLeft('prospect');
       if (left > 0) {
         const ad = h('button', 'btn small ad-btn');
-        ad.append(h('span', '', tl('▶ Gratuit')), h('span', 'ad-left', `${left}/${AD_DAILY}`));
-        ad.setAttribute('aria-label', tl('Prospecter gratuitement en regardant une pub (encore {0} aujourd\'hui)', left));
+        ad.append(h('span', '', '▶ Gratuit'), h('span', 'ad-left', `${left}/${AD_DAILY}`));
+        ad.setAttribute('aria-label', `Prospecter gratuitement en regardant une pub (encore ${left} aujourd'hui)`);
         ad.onclick = async () => {
           ad.disabled = true;
           const seen = await showRewardedAd();
           ad.disabled = false;
-          if (!seen) return this.toast(tl('Pub interrompue : pas de lettre'), 'info');
+          if (!seen) return this.toast('Pub interrompue : pas de lettre', 'info');
           const r = g.prospectWithAd();
           if (!r.ok) return this.toast(r.reason!, 'bad');
           sfx.play('paper');
-          this.toast(tl('Une lettre arrive !'), 'good');
+          this.toast('Une lettre arrive !', 'good');
           this.computer!.key = '';
           this.refreshComputer();
         };
@@ -2238,24 +1985,24 @@ export class App {
     if (o.kind !== 'classic') ask.append(h('span', `ask-kind${o.kind === 'urgent' ? ' urgent' : ''}`, KIND_LABEL[o.kind]));
     ask.append(iconCanvas(o.kind === 'keg' ? 'keg' : 'range', 1, 'ask-icon'));
     const want = o.want ? trendById(o.want) : undefined;
-    const parts = [`${count(o.qty)}${o.kind === 'keg' ? tl(' fût{0}', o.qty > 1 ? 's' : '') : ''}`];
-    if (o.mix) parts.push(tl('{0} bières', o.mix));
+    const parts = [`${o.qty}${o.kind === 'keg' ? ` fût${o.qty > 1 ? 's' : ''}` : ''}`];
+    if (o.mix) parts.push(`${o.mix} bières`);
     if (want) parts.push(want.short);
     ask.append(h('span', 'ask-text', parts.join(' · ')));
     const q5 = Math.round(o.minQuality * 5);
     const quality = h('span', 'ask-quality', '★'.repeat(q5) + '☆'.repeat(5 - q5));
-    quality.setAttribute('aria-label', tl('Qualité minimale : {0} %', Math.round(o.minQuality * 100)));
+    quality.setAttribute('aria-label', `Qualité minimale : ${Math.round(o.minQuality * 100)} %`);
     ask.append(quality);
     card.append(ask);
     // ce qui partira
     const ok = g.suitable(o);
     const avail = (b: Beer) => (o.kind === 'keg' ? b.kegs.length : b.stock);
-    if (!ok.length) card.append(h('p', 'letter-status none', tl('✗ Aucune bière ne convient')));
+    if (!ok.length) card.append(h('p', 'letter-status none', '✗ Aucune bière ne convient'));
     else if (!this.editing.has(o.id)) {
       const line = h('div', `letter-status ${q.ok ? 'ok' : 'short'}`);
       const names = (q.take.length ? q.take.map((t) => t.beer) : ok).map((b) => b.name).join(', ');
-      line.append(h('span', 'letter-status-text', q.ok ? `✓ ${names}` : tl('Stock insuffisant : {0}', names)));
-      if (ok.length > 1) line.append(this.btn('btn small', tl('Changer'), () => {
+      line.append(h('span', 'letter-status-text', q.ok ? `✓ ${names}` : `Stock insuffisant : ${names}`));
+      if (ok.length > 1) line.append(this.btn('btn small', 'Changer', () => {
         this.editing.add(o.id);
         this.computer!.key = '';
         this.refreshComputer();
@@ -2265,7 +2012,7 @@ export class App {
       const chips = h('div', 'chips');
       for (const b of ok) {
         const on = pick.includes(b.id);
-        const chip = h('button', `chip${on ? ' active' : ''}`, `${b.name} · ${count(avail(b))}`);
+        const chip = h('button', `chip${on ? ' active' : ''}`, `${b.name} · ${avail(b)}`);
         chip.disabled = !on && avail(b) <= 0;
         chip.onclick = () => {
           this.picks.set(o.id, on ? pick.filter((x) => x !== b.id) : [...pick, b.id]);
@@ -2293,17 +2040,14 @@ export class App {
     // les diamants n'apparaissent que si la lettre en porte (commande difficile, ou pourboire d'une commande simple)
     gain.append(h('span', '', moneyInt(o.reward)));
     if (gems > 0) gain.append(h('span', 'order-gain-sep', '+'), iconCanvas('gem', 1, 'gems-icon'), h('span', '', String(gems)));
-    send.append(h('span', 'order-send-label', tl('Envoyer')), gain);
-    send.setAttribute('aria-label', tl('Envoyer : {0}{1}', moneyInt(o.reward), gems > 0 ? tl(' et {0}', gemsText(gems)) : ''));
-    // refuser : une croix (« Refuser ? » au premier appui), pour laisser la place au gain
-    const decline = this.confirmBtn('btn small letter-decline', '✕', tl('Refuser ?'), () => {
+    send.append(h('span', 'order-send-label', 'Envoyer'), gain);
+    send.setAttribute('aria-label', `Envoyer : ${moneyInt(o.reward)}${gems > 0 ? ` et ${gemsText(gems)}` : ''}`);
+    row.append(send, this.confirmBtn('btn small letter-decline', 'Refuser', 'Refuser ?', () => {
       g.declineOrder(o.id);
       this.picks.delete(o.id);
       this.computer!.key = '';
       this.refreshComputer();
-    });
-    decline.setAttribute('aria-label', tl('Refuser'));
-    row.append(send, decline);
+    }));
     card.append(row);
     return card;
   }
@@ -2326,7 +2070,7 @@ export class App {
   private deliver(card: HTMLElement, from: HTMLElement, amount: number, gems: number): void {
     this.deliveringUntil = performance.now() + 1300;
     card.classList.add('delivered');
-    card.append(h('div', 'letter-delivered', tl('LIVRÉ')));
+    card.append(h('div', 'letter-delivered', 'LIVRÉ'));
     this.gainToast(amount);
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (!reduce) {
@@ -2363,372 +2107,141 @@ export class App {
     }, 700);
   }
 
-  /**
-   * Partenariats, en un coup d'œil : le partenaire en image, et à sa droite la jauge de bière qui se remplit toute seule
-   * depuis le stock. Pleine, elle laisse la place au bouton « Livrer » (les bières volent vers le partenaire) ; puis
-   * on attend le lendemain. Sept livraisons remplissent le contrat. Dessous, les partenaires à signer, une ligne chacun.
-   */
-  private partnersTab(g: Game, card: HTMLElement): void {
-    card.append(h('div', 'stats-line strong', tl('Ta marque : {0} · {1} / 100', starText(g.brandBase), popScore(g.brandBase))),
-      h('div', 'stats-line', tl('Contrats : {0} / {1}', g.partners.length, g.partnerSlots)));
-    for (const ship of g.partners) card.append(this.partnerCard(g, ship));
-    const full = g.partners.length >= g.partnerSlots;
-    for (const p of PARTNERS) {
-      if (g.partnerOf(p.id)) continue;
-      const lock = g.partnerLock(p);
-      const el = h('div', `partner-row${lock ? ' locked' : ''}`);
-      const pic = h('div', 'partner-pic small');
-      const art = h('canvas', 'partner-art');
-      drawPartnerScene(art, p.id, 1);
-      pic.append(art);
-      const text = h('div', 'partner-row-text');
-      const done = g.partnersDone[p.id];
-      text.append(h('span', 'partner-name', `${p.name}${done ? ` ✓×${done}` : ''}`), h('span', 'partner-row-info', tl('{0} par livraison · ×{1}', liters(p.daily), p.pay.toLocaleString(locale))));
-      if (lock) text.append(h('span', 'partner-row-lock', `🔒 ${lock}`));
-      else if (full) text.append(h('span', 'partner-row-lock', tl('🔒 Plus de place : agrandis la brasserie')));
-      el.append(pic, text);
-      if (!lock && !full) {
-        const best = g.beers.filter((b) => b.tasting.quality >= p.minQuality).sort((a, b) => b.pop - a.pop)[0];
-        const sign = this.btn('btn primary small', moneyShort(p.fee), () => {
-          if (!best) return this.toast(tl('Aucune bière assez bonne dans ta gamme'), 'bad');
-          const r = g.signPartner(p.id, best.id);
+  /** Les campagnes de pub : une par niveau de l'ordinateur, une seule à la fois ; celle en cours se prolonge en diamants. */
+  private adsBox(g: Game): HTMLElement {
+    const cur = g.ad;
+    const box = h('div', `post${cur ? ' live' : ''}`);
+    const head = h('div', 'post-head');
+    head.append(h('span', 'post-name', 'Campagnes de pub'));
+    if (cur) {
+      const left = h('span', '', duration(g.adUntil - g.time));
+      left.dataset.expires = String(g.adUntil);
+      head.append(h('span', 'post-state on', ''));
+      head.lastElementChild!.append(left);
+    }
+    box.append(head);
+    for (const ad of ADS) {
+      const mine = cur?.id === ad.id;
+      const row = h('div', `boost-row ad-row${mine ? ' mine' : ''}`);
+      const icon = h('div', 'boost-icon');
+      icon.append(iconCanvas(AD_ICON[ad.id], 2));
+      const text = h('div', 'boost-text');
+      text.append(h('span', 'boost-name', ad.name), h('span', 'boost-effect', adEffect(ad)));
+      const cost = g.adCost(ad.id);
+      let b: HTMLButtonElement;
+      if (!g.adUnlocked(ad.id)) {
+        const pc = COMPUTERS[ad.computer - 1]!;
+        b = this.btn('btn price lock', `🔒 ${pc.name}`, () => this.toast(`${ad.name} : avec l'ordinateur « ${pc.name} »`, 'info'));
+      } else if (mine) {
+        b = this.gemsBtn(`+${AD_EXTEND.hours} h`, AD_EXTEND.gems, () => {
+          const r = g.extendAd();
           if (!r.ok) return this.toast(r.reason!, 'bad');
-          sfx.play('paper');
-          this.toast(tl('Partenariat signé : {0}', p.name), 'good');
-          this.renderComputer();
+          sfx.play('newspaper');
+          this.toast(`${ad.name} : prolongée de ${AD_EXTEND.hours} h`, 'good');
+          this.onSent?.();
+          this.computer!.key = '';
+          this.refreshComputer();
         });
-        sign.setAttribute('aria-label', tl('Signer · {0}', moneyInt(p.fee)));
-        this.costGate(sign, p.fee);
-        el.append(sign);
+        b.setAttribute('aria-label', `Prolonger ${ad.name} de ${AD_EXTEND.hours} heures : ${gemsText(AD_EXTEND.gems)}`);
+      } else if (cur) {
+        b = this.btn('btn price lock', 'occupé', () => this.toast(`${cur.name} est en cours : une seule campagne à la fois`, 'info'));
+      } else {
+        b = this.btn('btn primary price', moneyShort(cost), () => {
+          const r = g.advertise(ad.id);
+          if (!r.ok) return this.toast(r.reason!, 'bad');
+          sfx.play('newspaper');
+          this.toast(`${ad.name} : ta gamme fait parler d'elle`, 'good');
+          this.computer!.key = '';
+          this.refreshComputer();
+        });
+        b.setAttribute('aria-label', `Lancer ${ad.name} : ${moneyInt(cost)}`);
+        this.costGate(b, cost);
       }
+      row.append(icon, text, b);
+      box.append(row);
+    }
+    return box;
+  }
+
+  /** La popularité de la marque et les tendances du moment. */
+  private trendsTab(g: Game, card: HTMLElement): void {
+    card.append(h('div', 'stats-line strong', `Ta marque : ${starText(g.brand)}`));
+    card.append(this.adsBox(g));
+    for (const tr of g.trends) {
+      const def = trendById(tr.id);
+      if (!def) continue;
+      const el = h('div', 'card');
+      const head = h('div', 'beer-head');
+      const left = h('span', 'order-time');
+      left.dataset.expires = String(tr.until);
+      left.textContent = `⏳ ${duration(tr.until - g.time)}`;
+      head.append(h('span', 'beer-name', def.text), left);
+      el.append(head);
+      const fans = g.beers.filter((b) => def.test(b.tasting));
+      if (fans.length) el.append(h('div', 'note', `✓ ${fans.map((b) => b.name).join(', ')}`));
       card.append(el);
     }
-  }
-
-  /** Le bouton des missions : sa pastille dit l'avancement ; doré et « ! » quand la mission est remplie. */
-  private renderMission(g: Game): void {
-    const m = g.mission;
-    const show = !!m && g.tips >= TUTO_DONE;
-    this.missionEl.classList.toggle('hidden', !show);
-    if (!show || !m) return;
-    const key = `${m.def.id}|${m.value}|${m.done}`;
-    if (key === this.missionKey) return;
-    const fresh = m.done && !this.missionKey.endsWith('|true');
-    this.missionKey = key;
-    setFab(this.missionEl, m.done ? '!' : `${Math.floor((m.value / m.def.target) * 100)}%`, m.done ? 'ready' : '',
-      m.done ? tl('Mission remplie : {0}. Récupérer {1}', missionText(m.def), missionReward(m.def)) : tl('Mission : {0}', missionText(m.def)));
-    if (fresh) {
-      sfx.play('carillon');
-      if (!this.missionsOpen) {
-        this.toast(tl('Mission remplie : {0}', missionText(m.def)), 'good', { label: tl('Récupérer'), run: () => this.openMissions() }, 6000);
-        this.toasts.lastElementChild?.classList.add('mission-toast');
-      }
-    }
-    if (this.missionsOpen) this.fillMissions();
-  }
-
-  /** Le panneau des missions : la mission en cours (avancement, récompense, « Récupérer »), puis les suivantes. */
-  private missionsOpen: HTMLElement | null = null;
-  openMissions(): void {
-    const card = this.modalCard(tl('Missions'));
-    this.missionsOpen = card;
-    this.toasts.querySelectorAll('.mission-toast').forEach((t) => t.remove());
-    card.classList.add('missions-card');
-    this.fillMissions();
-  }
-
-  private fillMissions(): void {
-    const card = this.missionsOpen;
-    if (!card || !card.isConnected) {
-      this.missionsOpen = null;
-      return;
-    }
-    const g = this.game();
-    card.querySelector('.missions-body')?.remove();
-    const body = h('div', 'missions-body');
-    const m = g.mission;
-    if (!m) body.append(h('p', 'hint', tl('Toutes les missions sont remplies. Bravo !')));
-    else {
-      body.append(h('div', 'hint', tl('Mission {0} sur {1}', g.missionIndex + 1, MISSIONS.length)));
-      const cur = h('div', `mission-card${m.done ? ' done' : ''}`);
-      cur.append(h('div', 'mission-text', missionText(m.def)));
-      const bar = h('div', 'mission-bar');
-      const fill = h('i');
-      fill.style.width = `${Math.round((m.value / m.def.target) * 100)}%`;
-      bar.append(fill);
-      const foot = h('div', 'mission-foot');
-      foot.append(bar, h('span', 'mission-count', missionCounted(m.def) ? `${fmtRate(m.value)}/${m.def.target}` : ''));
-      cur.append(foot, h('div', 'mission-reward', tl('Récompense : {0}', missionReward(m.def))));
-      if (m.done) {
-        const claim = this.btn('btn primary big mission-claim', tl('Récupérer'), () => this.claimMission(claim));
-        cur.append(claim);
-      }
-      body.append(cur);
-      const next = MISSIONS.slice(g.missionIndex + 1, g.missionIndex + 3);
-      if (next.length) {
-        body.append(h('div', 'section-title', tl('Ensuite')));
-        for (const d of next) body.append(h('div', 'mission-next', `${missionText(d)} · ${missionReward(d)}`));
-      }
-    }
-    body.append(this.btn('btn', tl('Fermer'), () => this.closeModal()));
-    card.append(body);
-  }
-
-  /** Une pluie de confettis dorés (passage de niveau, contrat rempli). */
-  celebrate(): void {
-    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) confetti(document.body, 'gold', 60);
-  }
-
-  /** Récolte la mission : pièces et diamants volent vers le compteur, confettis. */
-  private claimMission(from: HTMLElement): void {
-    const g = this.game();
-    const r = g.claimMission();
-    if (!r) return;
-    sfx.play('cash');
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!reduce) {
-      if (r.money) this.fly(from, this.moneyPill, 6, () => h('span', 'fly coin'));
-      if (r.gems) this.fly(from, this.gemsPill, Math.min(6, r.gems), () => iconCanvas('gem', 1, 'fly fly-gem'));
-      confetti(document.body, 'gold', 40);
-    }
-    this.missionKey = '';
-    this.renderMission(g);
-    this.fillMissions();
-  }
-
-  /** Une fonction s'ouvre : Gaston la présente, et un bouton y mène tout de suite. */
-  onFeature(id: FeatureId): void {
-    const f = featureById(id);
-    const a = PC_APPS.find((x) => x.id === featureApp(id));
-    if (!f || !a) return;
-    sfx.play('carillon');
-    this.log(f.intro, 'good', a.icon);
-    this.toast(tl('Nouveau : {0}', id === 'partners' ? tl('Grands partenaires') : a.name), 'good', { label: tl('Voir'), run: () => {
-      this.game().seeFeature(id);
-      this.openComputer(a.id, id === 'partners');
-    } }, 6000);
-  }
-
-  /** Une livraison vient de partir : un mot, et si l'app est ouverte, les bières volent vers le partenaire. */
-  onPartnerDelivered(id: string, deliveries: number): void {
-    const p = partnerById(id);
-    if (!p) return;
-    sfx.play('crate');
-    this.toast(tl('{0} : livraison {1}/{2}', p.name, deliveries, PARTNER_DAYS), 'good');
-    const card = this.computer?.app === 'orders' ? this.computer.ui.querySelector<HTMLElement>(`[data-partner="${id}"]`) : null;
-    const zone = card?.querySelector<HTMLElement>('.partner-zone');
-    const pic = card?.querySelector<HTMLElement>('.partner-pic');
-    if (zone && pic) this.fly(zone, pic, 8, () => iconCanvas('range', 1, 'fly fly-bottle'));
-  }
-
-  /**
-   * Un contrat en cours, en un coup d'œil : la scène du partenaire dans son cadre, et à sa droite la jauge de bière
-   * qui se remplit toute seule depuis le stock (chaque litre est payé tout de suite). Pleine, la livraison part
-   * d'elle-même (les bières volent vers le partenaire) ; puis on attend le lendemain. Sept livraisons remplissent le contrat.
-   */
-  private partnerCard(g: Game, ship: Partnership): HTMLElement {
-    const cur = partnerById(ship.id)!;
-    const el = h('div', 'card partner-live');
-    el.dataset.partner = cur.id;
-    const row = h('div', 'partner-main');
-    const pic = h('div', 'partner-pic');
-    const art = h('canvas', 'partner-art');
-    drawPartnerScene(art, cur.id, 2);
-    pic.append(art);
-    const side = h('div', 'partner-side');
-    side.append(h('div', 'partner-name', cur.name));
-    // la zone de la jauge : la jauge qui se remplit, le bouton Livrer, ou l'attente du lendemain
-    const zone = h('div', 'partner-zone');
-    if (g.partnerWait(ship) > 0) {
-      const wait = h('span', 'partner-wait');
-      wait.dataset.expires = String(ship.readyAt);
-      wait.textContent = `⏳ ${duration(g.partnerWait(ship))}`;
-      zone.append(h('span', 'partner-wait-label', tl('Prochaine livraison')), wait);
-    } else {
-      const gauge = h('div', 'partner-gauge');
-      const fill = h('div', 'partner-gauge-fill');
-      fill.style.width = `${Math.min(100, (g.partnerGauge(ship) / cur.daily) * 100)}%`;
-      gauge.append(fill, h('span', 'partner-gauge-text', `${liters(g.partnerGauge(ship))} / ${liters(cur.daily)}`));
-      zone.append(gauge);
-      if (g.partnerStock(ship) < 1) zone.append(h('span', 'partner-empty', tl('Stock vide : brasse !')));
-    }
-    side.append(zone);
-    // les 7 livraisons
-    const pips = h('div', 'partner-pips');
-    for (let d = 0; d < PARTNER_DAYS; d++) pips.append(h('span', `partner-pip${d < ship.deliveries ? ' on' : ''}`));
-    side.append(pips);
-    row.append(pic, side);
-    el.append(row);
-    // la bière officielle : la toucher passe à la suivante (parmi celles assez bonnes)
-    const official = g.beer(ship.beerId);
-    const ok = g.beers.filter((b) => b.tasting.quality >= cur.minQuality);
-    const pick = this.btn('partner-official', '', () => {
-      const next = ok[(ok.findIndex((b) => b.id === ship.beerId) + 1) % ok.length];
-      if (next) g.setPartnerBeer(ship.id, next.id);
-      this.renderComputer();
-    });
-    if (official) {
-      const thumb = h('canvas', 'label-thumb');
-      drawLabel(thumb, official.label, official.name);
-      pick.append(thumb, h('span', 'partner-official-name', official.name), h('span', 'partner-official-pop', `+${cur.visibility} ★`));
-    }
-    pick.setAttribute('aria-label', tl('Bière officielle : {0}', official?.name ?? ''));
-    el.append(pick);
-    return el;
-  }
-
-  /** Les concours : le concours en cours (une lettre à cachet de cire), l'inscription, puis le palmarès. */
-  private contestsTab(g: Game, card: HTMLElement): void {
-    const tiers = openTiers(g.breweryLevel);
-    if (!tiers.length) {
-      const el = h('div', 'card locked');
-      el.append(h('div', 'beer-name', tl('🔒 Les concours s\'ouvrent avec la microbrasserie')),
-        h('p', 'hint', tl('Trois concours : régional, national puis international. Pour le national, il faut une médaille au régional ; pour l\'international, une médaille au national. Une médaille se porte en cocarde sur la bouteille : la bière se vend plus, et plus cher.')));
-      card.append(el);
-    } else {
-      // un seul concours à la fois : celui qui est ouvert, ou le prochain
-      const tier = g.contest?.tier ?? g.contestUpcoming;
-      this.contestTier = tier;
-      if (g.contestOf(tier)) card.append(this.contestLetter(g, tier));
-      else {
-        const el = h('div', 'card');
-        const wait = h('span', 'order-time');
-        wait.dataset.expires = String(g.contestNexts[tier]);
-        wait.textContent = `⏳ ${duration((g.contestNexts[tier] ?? 0) - g.time)}`;
-        const head = h('div', 'beer-head');
-        const name = h('span', 'beer-name');
-        name.append(cocardeCanvas({ tier, metal: 2 }, 1, 'cocarde small'), document.createTextNode(` ${tl('Prochain : {0}', CONTEST_TIERS[tier]!.name)}`));
-        head.append(name, wait);
-        el.append(head, h('p', 'hint', tl('Une lettre arrivera au bureau. Le concours suivant monte d\'un cran (national, puis international) dès qu\'une de tes bières y est qualifiée.')));
-        card.append(el);
-      }
-    }
-    // le barème des cocardes : plus le concours est prestigieux, plus elle rapporte
-    const scale = h('div', 'card');
-    scale.append(h('div', 'beer-name', tl('Cocardes')), h('p', 'hint', tl('La meilleure médaille d\'une bière fait vendre plus, et plus cher (bar et grossiste).')));
-    const grid = h('div', 'cocarde-grid');
-    CONTEST_TIERS.forEach((t, tier) => {
-      const row = h('div', `cocarde-row${tiers.includes(tier as 0 | 1 | 2) ? '' : ' locked'}`);
-      row.append(h('span', 'cocarde-tier', tl('{0} · {1} ★ ({2} points)', t.name, pointsAsStars(t.points), t.points)));
-      for (const metal of [0, 1, 2] as const) {
-        const cell = h('span', 'cocarde-cell');
-        cell.append(cocardeCanvas({ tier: tier as 0 | 1 | 2, metal }, 2), h('span', '', `+${Math.round(COCARDE_BONUS[tier * 3 + metal]! * 100)} %`));
-        row.append(cell);
-      }
-      grid.append(row);
-    });
-    scale.append(grid);
-    card.append(scale);
-    // le palmarès de la brasserie
-    const won = g.beers.flatMap((b) => (b.medals ?? []).map((m) => ({ b, m })));
-    if (won.length) {
-      const list = h('div', 'card');
-      list.append(h('div', 'beer-name', tl('Palmarès')));
-      won.sort((a, b) => cocardeRank(b.m) - cocardeRank(a.m));
-      for (const { b, m } of won) {
-        const line = h('div', 'palmares-line');
-        const text = h('div', 'palmares-text');
-        text.append(h('span', 'palmares-beer', b.name), h('span', 'palmares-detail', `${medalName(m)} · ${contestCategory(m.cat)?.short ?? ''} · ${m.score.toFixed(1)}/20`));
-        line.append(cocardeCanvas(m, 1, 'cocarde small'), text);
-        list.append(line);
-      }
-      card.append(list);
-    }
-  }
-
-  /** La lettre du concours en cours : la catégorie, les rivaux à battre, et la bière à inscrire. */
-  private contestLetter(g: Game, tierId: ContestTier): HTMLElement {
-    const c = g.contestOf(tierId)!;
-    const tier = CONTEST_TIERS[c.tier]!;
-    const cat = contestCategory(c.cat);
-    const el = h('div', 'letter contest-letter');
-    const head = h('div', 'letter-head');
-    const time = this.timer(duration(c.closes - g.time));
-    time.dataset.expires = String(c.closes);
-    time.dataset.received = String(c.closes - 12 * 3600);
-    head.append(h('span', 'letter-client', `🏆 ${tier.name}`), time);
-    el.append(head);
-    this.paintTimer(time, g.time);
-    el.append(h('div', 'letter-ask', tl('Catégorie : {0}', cat?.text ?? c.cat)));
-    // les rivaux ne se dévoilent qu'à la proclamation : seulement le nombre de participants
-    el.append(h('div', 'letter-ask', tl('Participants : {0} brasseries', c.rivals.length + 1)));
-    if (c.entry) {
-      const b = g.beer(c.entry.beerId);
-      el.append(h('p', 'letter-status ok', tl('✓ « {0} » est inscrite. Le jury goûte son lot à la clôture.', b?.name ?? '?')));
-      return el;
-    }
-    if (!g.beers.length) {
-      el.append(h('p', 'letter-status none', tl('Garde une bière dans ta gamme pour l\'inscrire.')));
-      return el;
-    }
-    if (this.contestPick == null || !g.beer(this.contestPick)) this.contestPick = g.contestCandidate(c.tier)?.id ?? null;
-    const pick = g.beer(this.contestPick)!;
-    // les bières de la gamme, en puces : on choisit la candidate
-    const chips = h('div', 'chips');
     for (const b of g.beers) {
-      const ok = g.contestChecks(c.tier, b).every((x) => x.ok);
-      const chip = this.btn(`chip${b.id === pick.id ? ' active' : ''}${ok ? ' ok' : ''}`, b.name, () => {
-        this.contestPick = b.id;
-        this.renderComputer();
-      });
-      chips.append(chip);
+      const el = h('div', 'stock-line');
+      const thumb = h('canvas', 'label-thumb');
+      drawLabel(thumb, b.label, b.name);
+      el.append(thumb, h('span', 'stock-name', b.name), h('span', 'pop-stars', starText(b.pop)));
+      card.append(el);
     }
-    el.append(h('div', 'letter-sub', tl('Ta candidate')), chips);
-    const note = Math.round(pick.tasting.quality * 200) / 10;
-    const checks = h('div', 'contest-checks');
-    for (const x of g.contestChecks(c.tier, pick)) checks.append(h('div', `contest-check${x.ok ? ' ok' : ''}`, `${x.ok ? '✓' : '✗'} ${x.text}`));
-    checks.append(h('div', 'contest-check info', tl('Dernier lot : {0}/20 (le jury varie de ± 0,3)', note.toFixed(1))));
-    el.append(checks);
-    const fee = g.contestFee(c.tier);
-    const ready = g.contestChecks(c.tier, pick).every((x) => x.ok);
-    const go = this.btn('btn primary', tl('Inscrire · {0}', moneyInt(fee)), () => {
-      const r = g.enterContest(c.tier, pick.id);
-      if (!r.ok) return this.toast(r.reason!, 'bad');
-      sfx.play('paper');
-      // le jury goûte tout de suite : l'ordinateur s'éteint et la proclamation commence
-      this.closeModal();
-    });
-    if (!ready) go.disabled = true;
-    else this.costGate(go, fee);
-    el.append(go);
-    if (!ready) {
-      const miss = g.contestChecks(c.tier, pick).find((x) => !x.ok)!;
-      el.append(h('p', 'letter-status short', this.contestAdvice(g, c.tier, pick, miss.text)));
-    }
-    return el;
   }
 
-  /** Ce qu'il faut faire pour remplir la condition qui manque. */
-  private contestAdvice(g: Game, tier: ContestTier, b: Beer, miss: string): string {
-    const checks = g.contestChecks(tier, b);
-    const kind = (text: string) => checks.findIndex((x) => x.text === text) - (tier > 0 ? 1 : 0);
-    if (tier > 0 && checks[0]?.text === miss) return tl('Inscris-la d\'abord au {0} et décroche une médaille.', CONTEST_TIERS[tier - 1]!.name.toLowerCase());
-    const k = kind(miss);
-    if (k === 0) return tl('Elle n\'entre pas dans la catégorie : brasse une recette exprès.');
-    if (k === 1) {
-      const p = g.popBreakdown(b);
-      const missing = Math.max(1, CONTEST_TIERS[tier]!.points - popScore(b.pop));
-      if (p.next) return tl('Il lui manque {0} points : vends-en davantage ({1} sur 7 jours donnent {2} / 50).', missing, liters(p.next.liters), Math.round(p.next.stars * 20));
-      return tl('Il lui manque {0} points : améliore la qualité.', missing);
+  /** Le grossiste : il reprend bouteilles et fûts à tout moment, à petit prix, dans la limite d'un quota par bière (en litres, rechargé à minuit). */
+  private wholesaleTab(g: Game, card: HTMLElement): void {
+    const auto = h('label', 'toggle');
+    const box = h('input');
+    box.type = 'checkbox';
+    box.checked = g.autoWholesale;
+    box.onchange = () => (g.autoWholesale = box.checked);
+    auto.append(box, h('span', '', 'Vendre automatiquement quand le stockage est plein'));
+    card.append(auto, h('p', 'hint', 'Bouteilles et fûts, à petit prix, dans la limite d\'un quota par bière qui se recharge à minuit. Plus une bière est populaire, plus il en reprend.'));
+    const beers = g.beers.filter((b) => (b.stock > 0 || b.kegs.length > 0) && b.tasting.quality >= DRINKABLE_MIN);
+    if (!beers.length) card.append(h('p', 'hint', 'Rien en stock.'));
+    for (const b of beers) {
+      const box = h('div', 'ws-beer');
+      const head = h('div', 'stock-line');
+      const thumb = h('canvas', 'label-thumb');
+      drawLabel(thumb, b.label, b.name);
+      const quota = g.wholesaleQuota(b);
+      const left = g.wholesaleLeft(b);
+      const open = !Number.isFinite(quota); // grossiste sans limite (boost)
+      head.append(thumb, h('span', 'stock-name', b.name), h('span', `ws-quota${left <= 0 ? ' full' : ''}`, open ? 'sans limite' : `${liters(quota - left)} / ${liters(quota)}`));
+      const bar = h('div', 'ws-bar');
+      const fill = h('div', 'ws-fill');
+      fill.style.width = `${open ? 0 : Math.min(100, quota ? (100 * (quota - left)) / quota : 100)}%`;
+      bar.append(fill);
+      box.append(head, bar);
+      const perL = wholesalePrice(b.tasting) / BOTTLE_L;
+      const row = (format: Format, have: number, what: string, one: { n: number; label: string }) => {
+        if (have <= 0) return;
+        const can = g.wholesaleSellable(b, format);
+        const el = h('div', 'ws-row');
+        el.append(h('span', 'ws-have', what));
+        const sell = (n: number, label: string) => {
+          const btn = this.btn('btn small', label, () => {
+            const r = g.sellWholesale(b.id, n, format);
+            if (!r.ok) return this.toast(r.reason!, 'bad');
+            sfx.play('cash');
+            this.gainToast(r.amount!);
+            this.refreshComputer();
+          });
+          btn.disabled = can <= 0;
+          return btn;
+        };
+        if (can > one.n) el.append(sell(one.n, one.label));
+        const kegL = [...b.kegs].sort((x, y) => x - y).slice(0, can).reduce((s, k) => s + k * GLASS_L, 0);
+        const value = (format === 'bottle' ? can * BOTTLE_L : kegL) * perL;
+        el.append(sell(can, can > 0 ? `${can === have ? 'Tout' : can} · ${moneyInt(value)}` : 'Quota atteint'));
+        box.append(el);
+      };
+      row('bottle', b.stock, `${b.stock} btl`, { n: CRATE, label: '1 caisse' });
+      row('keg', b.kegs.length, `${b.kegs.length} fût${b.kegs.length > 1 ? 's' : ''}`, { n: 1, label: '1 fût' });
+      card.append(box);
     }
-    return tl('Programme un brassin en bouteilles.');
-  }
-
-  /** La proclamation des résultats : les rivaux, le suspense de la note, puis la révélation (voir ceremony.ts). */
-  private openContestResult(r: ContestResult): void {
-    const g = this.game();
-    const card = this.modalCard(`🏆 ${CONTEST_TIERS[r.tier]!.name}`);
-    // la fenêtre reste en haut et s'agrandit vers le bas à mesure que les bières arrivent
-    this.modal.classList.add('top');
-    playCeremony({
-      card, layer: this.modal, result: r, brewery: tl('Ta brasserie'),
-      label: (r.beerId != null ? g.beer(r.beerId)?.label : undefined) ?? DEFAULT_LABEL,
-      onDone: () => {
-        g.seenContestResult();
-        this.closeModal();
-        this.sheetKey = '';
-      },
-    });
   }
 
   // ------------------------------------------------------------------ pièces
@@ -2775,10 +2288,10 @@ export class App {
     for (const hit of this.barRoom.hits(n, g.partying).slice(1)) {
       const el = h('button', 'station-hit');
       if (hit.id.startsWith('keg')) {
-        el.setAttribute('aria-label', tl('Fût de la tireuse {0} : les fûts', Number(hit.id.slice(3)) + 1));
+        el.setAttribute('aria-label', `Fût de la tireuse ${Number(hit.id.slice(3)) + 1} : les fûts`);
         el.onclick = () => this.open({ kind: 'bar' });
       } else {
-        el.setAttribute('aria-label', tl('{0} : événements', g.barEvent.name));
+        el.setAttribute('aria-label', `${g.barEvent.name} : événements`);
         el.onclick = () => this.openEvents();
       }
       this.barWrap.append(el);
@@ -2799,9 +2312,7 @@ export class App {
 
   /** Les boutons flottants proposent les actions de la pièce affichée (l'action principale en bas). */
   private setBottom(): void {
-    const room = this.view === 'workshop' ? [this.rangeBtn, this.brewBtn] : this.view === 'bar' ? [this.eventsBtn] : [];
-    // le bouton des missions, en haut de la colonne, dans toutes les pièces
-    const btns = isRoom(this.view) ? [this.missionEl, ...room] : room;
+    const btns = this.view === 'workshop' ? [this.rangeBtn, this.brewBtn] : this.view === 'bar' ? [this.barmanBtn, this.eventsBtn] : [];
     this.fabs.replaceChildren(...btns);
     this.fabs.classList.toggle('hidden', !btns.length || !!this.openSheet);
   }
@@ -2864,25 +2375,26 @@ export class App {
     const b = g.tastable;
     if (!b?.tasting) return;
     const t = b.tasting;
-    const card = this.modalCard(tl('Dégustation'));
+    const card = this.modalCard('Dégustation');
     this.tastingBody(card, t);
     const ok = t.quality >= DRINKABLE_MIN;
     const full = g.beers.length >= g.rangeSlots;
     const slotCost = g.nextSlotCost;
-    const keep = this.btn('btn primary big taste-keep', ok ? (full ? tl('Gamme pleine') : tl('Garder cette bière')) : tl('Imbuvable'), () => {
-      this.openLabelEditor(g.beers.length ? '' : tl('Blonde de Gaston'), { ...DEFAULT_LABEL }, (name, label) => {
+    const keep = this.btn('btn primary big', ok ? (full ? 'Gamme pleine' : 'Garder cette bière') : 'Imbuvable', () => {
+      this.openLabelEditor(g.beers.length ? '' : 'Blonde de Gaston', { ...DEFAULT_LABEL }, (name, label) => {
         const r = g.keepTrial(name, label);
         if (!r.ok) return this.toast(r.reason!, 'bad');
         sfx.play('pickup');
+        if (g.tips <= 4) g.tips = 4;
         this.closeModal();
-        this.toast(tl('Nouvelle bière dans ta gamme !'), 'good');
+        this.toast('Nouvelle bière dans ta gamme !', 'good');
         this.sheetKey = '';
       });
     });
     keep.disabled = !ok || full;
     if (full && ok) {
       if (slotCost != null) {
-        const buy = this.btn('btn', tl('Créer une gamme · {0}', moneyInt(slotCost)), () => {
+        const buy = this.btn('btn', `Créer une gamme · ${moneyInt(slotCost)}`, () => {
           const r = g.buySlot();
           if (!r.ok) return this.toast(r.reason!, 'bad');
           sfx.play('paper');
@@ -2894,11 +2406,11 @@ export class App {
       }
     }
     // le premier essai, guidé par Gaston, ne se jette pas
-    if (!g.beers.length && g.tips < TUTO_DONE) return void card.append(keep);
-    card.append(keep, this.confirmBtn('btn bad', tl('Jeter'), tl('Jeter ce brassin ? Toucher pour confirmer'), () => {
+    if (!g.beers.length && g.tips < 4) return void card.append(keep);
+    card.append(keep, this.confirmBtn('btn bad', 'Jeter', 'Jeter ce brassin ? Toucher pour confirmer', () => {
       g.discardTrial();
       this.closeModal();
-      this.toast(tl('Brassin jeté'), 'info');
+      this.toast('Brassin jeté', 'info');
       this.sheetKey = '';
     }));
   }
@@ -2910,7 +2422,7 @@ export class App {
    */
   openLabelEditor(name: string, initial: Label, onDone: (name: string, label: Label) => void, base: Label = initial): void {
     const label: Label = { ...initial };
-    const card = this.modalCard(tl('Ton étiquette'));
+    const card = this.modalCard('Ton étiquette');
     const preview = h('div', 'label-preview');
     const big = h('canvas', 'label-big');
     const bottle = h('div', 'shelf-bottle');
@@ -2920,7 +2432,7 @@ export class App {
     preview.append(big, bottle);
     const input = h('input', 'name-input');
     input.maxLength = 22;
-    input.placeholder = tl('Nom de ta bière');
+    input.placeholder = 'Nom de ta bière';
     input.value = name;
     let stones: HTMLElement | null = null;
     const redraw = () => {
@@ -2933,7 +2445,7 @@ export class App {
     };
     const g = this.game();
     input.oninput = redraw;
-    card.append(preview, h('div', 'section-title', tl('Nom')), input);
+    card.append(preview, h('div', 'section-title', 'Nom'), input);
     const isOpen = (kind: UnlockKind, value: string) => g.isUnlocked(kind, value) || String(base[kind]) === value;
     const chooser = <K extends keyof Label>(title: string, key: K, options: { id: Label[K]; name: string }[], kind?: UnlockKind) => {
       const row = h('div', 'chips');
@@ -2941,7 +2453,7 @@ export class App {
         const open = !kind || isOpen(kind, String(o.id));
         const x = LABEL_UNLOCKS.find((u) => u.kind === kind && u.value === o.id);
         const c = this.btn(`chip${(label[key] ?? 'classic') === o.id ? ' active' : ''}${open ? '' : ' locked'}`, open ? o.name : `🔒 ${o.name}`, () => {
-          if (!open) return this.toast(tl('« {0} » se débloque au magasin, rayon Étiquettes · {1}', o.name, x?.gems ? gemsText(x.gems) : moneyShort(x?.cost ?? 0)), 'info');
+          if (!open) return this.toast(`« ${o.name} » se débloque au magasin, rayon Étiquettes · ${x?.gems ? gemsText(x.gems) : moneyShort(x?.cost ?? 0)}`, 'info');
           label[key] = o.id;
           row.querySelectorAll('.chip').forEach((y) => y.classList.toggle('active', y === c));
           redraw();
@@ -2964,12 +2476,12 @@ export class App {
       }
       card.append(h('div', 'section-title', title), row);
     };
-    chooser(tl('Bouteille'), 'bottle', BOTTLES, 'bottle');
-    chooser(tl('Forme'), 'shape', SHAPES, 'shape');
-    colors(tl('Fond'), 'bg');
-    chooser(tl('Motif'), 'pattern', PATTERNS, 'pattern');
-    colors(tl('Couleur du motif'), 'patternColor');
-    chooser(tl('Emblème'), 'emblem', EMBLEMS, 'emblem');
+    chooser('Bouteille', 'bottle', BOTTLES, 'bottle');
+    chooser('Forme', 'shape', SHAPES, 'shape');
+    colors('Fond', 'bg');
+    chooser('Motif', 'pattern', PATTERNS, 'pattern');
+    colors('Couleur du motif', 'patternColor');
+    chooser('Emblème', 'emblem', EMBLEMS, 'emblem');
     // logo diamant : le choix de la pierre
     stones = h('div', 'gem-stones');
     const stoneRow = h('div', 'swatches');
@@ -2984,12 +2496,11 @@ export class App {
       sw.title = st.name;
       stoneRow.append(sw);
     }
-    stones.append(h('div', 'section-title', tl('Pierre du diamant')), stoneRow);
+    stones.append(h('div', 'section-title', 'Pierre du diamant'), stoneRow);
     card.append(stones);
-    chooser(tl('Police du nom'), 'font', FONTS);
-    colors(tl('Couleur du texte et du contour'), 'textColor');
-    card.classList.add('label-card');
-    card.append(this.btn('btn primary big label-done', tl('Valider l\'étiquette'), () => onDone(input.value, label)));
+    chooser('Police du nom', 'font', FONTS);
+    colors('Couleur du texte et du contour', 'textColor');
+    card.append(this.btn('btn primary big', 'Valider l\'étiquette', () => onDone(input.value, label)));
     redraw();
     void document.fonts?.ready.then(redraw);
   }
@@ -2997,50 +2508,40 @@ export class App {
   private openTastingView(name: string, t: Tasting): void {
     const card = this.modalCard(name);
     this.tastingBody(card, t);
-    card.append(this.btn('btn', tl('Fermer'), () => this.closeModal()));
+    card.append(this.btn('btn', 'Fermer', () => this.closeModal()));
   }
 
   private tastingBody(card: HTMLElement, t: Tasting): void {
     const v = verdictOf(t.quality);
-    card.append(h('div', `verdict big ${VERDICT_CLASS[v]}`, tl(v)), h('div', 'score', tl('{0} · note {1}/20', tl(t.style), Math.round(t.quality * 20))));
-    // un seul conseil de Gaston : le premier défaut, sinon la piste de finesse la plus utile
-    const advice = t.defects[0]?.label ?? (t.quality >= 0.6 ? t.tips?.[0] : undefined);
-    card.append(h('p', 'hint tasting-advice', advice ? tl('Gaston : « {0} »', advice) : tl('Gaston : « Rien à redire, bravo ! »')));
-    // le détail, replié : les caractéristiques, tous les défauts, les pistes de finesse
-    const detail = h('div', 'tasting-detail hidden');
+    card.append(h('div', `verdict big ${VERDICT_CLASS[v]}`, v), h('div', 'score', `${t.style} · note ${Math.round(t.quality * 20)}/20`));
     const stats = h('div', 'tasting-stats');
     const lab = (x: number, a: string, b: string, c: string) => (x > 0.66 ? a : x > 0.33 ? b : c);
     for (const [k, val] of [
-      [tl('Alcool'), `${t.abv.toFixed(1)} %`], [tl('Amertume'), tl('{0} IBU', Math.round(t.ibu))], [tl('Couleur'), colorName(t.color)],
-      [tl('Arôme'), lab(t.aroma, tl('Intense'), tl('Présent'), tl('Discret'))], [tl('Limpidité'), lab(t.clarity, tl('Limpide'), tl('Voilée'), tl('Trouble'))], [tl('Bulles'), t.co2 < 1.8 ? tl('Plate') : t.co2 > 3.2 ? tl('Excessives') : tl('Fines')],
+      ['Alcool', `${t.abv.toFixed(1)} %`], ['Amertume', `${Math.round(t.ibu)} IBU`], ['Couleur', t.color],
+      ['Arôme', lab(t.aroma, 'Intense', 'Présent', 'Discret')], ['Limpidité', lab(t.clarity, 'Limpide', 'Voilée', 'Trouble')], ['Bulles', t.co2 < 1.8 ? 'Plate' : t.co2 > 3.2 ? 'Excessives' : 'Fines'],
     ] as const) {
       const c = h('div', 'stat');
       c.append(h('div', 'section-title', k), h('div', 'stat-value', val));
       stats.append(c);
     }
-    detail.append(stats);
+    card.append(stats);
     if (t.defects.length) {
-      detail.append(h('div', 'section-title', tl('Ce qui ne va pas')));
+      card.append(h('div', 'section-title', 'Ce qui ne va pas'));
       const ul = h('ul', 'defects');
       for (const d of t.defects) ul.append(h('li', '', d.label));
-      detail.append(ul);
-    } else detail.append(h('p', 'note', tl('Aucun défaut')));
+      card.append(ul);
+    } else card.append(h('p', 'note', 'Aucun défaut'));
+    // au-delà des défauts : ce qui manque pour une grande bière
     if (t.tips?.length && t.quality >= 0.6) {
-      detail.append(h('div', 'section-title', tl('Pour plus de finesse')));
+      card.append(h('div', 'section-title', 'Pour plus de finesse'));
       const ul = h('ul', 'defects tips');
       for (const tip of t.tips.slice(0, 3)) ul.append(h('li', '', tip));
-      detail.append(ul);
+      card.append(ul);
     }
-    const more = this.btn('pop-more', tl('Voir le détail ▾'), () => {
-      const open = detail.classList.toggle('hidden');
-      more.textContent = open ? tl('Voir le détail ▾') : tl('Masquer le détail ▴');
-    });
-    card.append(more, detail);
   }
 
   /** La bourse pour laquelle le doublement a déjà été proposé (une nouvelle absence en crée une autre). */
   private offlineShown: object | null = null;
-  private ceremonyShown: ContestResult | null = null;
   /** Jusqu'à quand la bourse garde son ancien montant (les pièces du doublement sont en vol). */
   private harvestHoldUntil = 0;
 
@@ -3053,7 +2554,7 @@ export class App {
     const g = this.game();
     const o = g.offline;
     if (!o || o.earned <= 0 || o.doubled || g.adLeft('double') <= 0) return;
-    const card = this.modalCard(tl('Doubler tes gains ?'));
+    const card = this.modalCard('Doubler tes gains ?');
     card.classList.add('reward-card');
     // une ligne : la bourse, l'offre, et le bouton Play à côté (la croix du titre ferme la fenêtre)
     const row = h('div', 'reward-row');
@@ -3061,16 +2562,16 @@ export class App {
     const note = h('p', 'reward-note hidden');
     const amount = h('strong', 'reward-amount', moneyInt(o.earned));
     const text = h('p', 'reward-text');
-    text.append(tl('Regardez une pub pour gagner '), amount, tl(' supplémentaires !'));
+    text.append('Regardez une pub pour gagner ', amount, ' supplémentaires !');
     const play = h('button', 'btn primary reward-play', '▶');
-    play.setAttribute('aria-label', tl('Regarder une pub pour gagner {0} supplémentaires', moneyInt(o.earned)));
+    play.setAttribute('aria-label', `Regarder une pub pour gagner ${moneyInt(o.earned)} supplémentaires`);
     play.onclick = async () => {
       play.disabled = true;
       const seen = await showRewardedAd();
       play.disabled = false;
       if (!seen) {
         // pub passée : la fenêtre reste, on peut réessayer (rien n'est compté)
-        note.textContent = tl('La pub n\'a pas été vue jusqu\'au bout : tes gains ne sont pas doublés. Tu peux réessayer.');
+        note.textContent = 'La pub n\'a pas été vue jusqu\'au bout : tes gains ne sont pas doublés. Tu peux réessayer.';
         note.classList.remove('hidden');
         return;
       }
@@ -3114,8 +2615,8 @@ export class App {
     this.harvest.classList.add('hidden');
     const hrs = Math.floor(seconds / 3600);
     const min = Math.floor((seconds % 3600) / 60);
-    this.toast(tl('+{0} · {1}{2} min d\'absence, {3} vendus', moneyInt(earned), hrs ? `${hrs} h ` : '', min, liters(l ?? 0)), 'good');
-    this.log(tl('Pendant ton absence ({0}{1} min) : {2} de bière vendus, +{3}', hrs ? `${hrs} h ` : '', min, liters(l ?? 0), moneyInt(earned)), 'good', 'chart');
+    this.toast(`+${moneyInt(earned)} · ${hrs ? `${hrs} h ` : ''}${min} min d'absence, ${liters(l ?? 0)} vendus`, 'good');
+    this.log(`Pendant ton absence (${hrs ? `${hrs} h ` : ''}${min} min) : ${liters(l ?? 0)} de bière vendus, +${moneyInt(earned)}`, 'good', 'chart');
     this.onSent?.();
   }
 
@@ -3129,7 +2630,7 @@ export class App {
     g.collectOffline('gems');
     sfx.play('gem');
     this.harvestGems.classList.add('hidden');
-    this.toast(tl('+{0} gagnés pendant ton absence', gemsText(n)), 'good');
+    this.toast(`+${gemsText(n)} gagnés pendant ton absence`, 'good');
     this.onSent?.();
   }
 
@@ -3137,17 +2638,17 @@ export class App {
   openBrewery(levelUp = false): void {
     const g = this.game();
     const lv = g.breweryLevel;
-    const card = this.modalCard(levelUp ? tl('Ta brasserie grandit !') : tl('Ta brasserie'));
+    const card = this.modalCard(levelUp ? 'Ta brasserie grandit !' : 'Ta brasserie');
     card.append(h('div', 'verdict big v-top', `★ ${lv} · ${g.breweryName}`));
     const opened = CLIENT_TYPES.filter((d) => d.level === lv && d.level > 1);
-    if (levelUp && opened.length) card.append(h('p', 'note', tl('Nouveaux clients : {0}', opened.map((d) => d.label).join(', '))));
+    if (levelUp && opened.length) card.append(h('p', 'note', `Nouveaux clients : ${opened.map((d) => d.label).join(', ')}`));
     if (lv < MAX_LEVEL) {
-      card.append(h('div', 'section-title', tl('Prochain : ★{0} {1}', lv + 1, BREWERY_NAMES[lv])));
+      card.append(h('div', 'section-title', `Prochain : ★${lv + 1} ${BREWERY_NAMES[lv]}`));
       const list = h('div', 'brewery-list');
       for (const id of STATION_ORDER) {
         const ok = g.level(id) > lv;
         const row = h('div', `brewery-row${ok ? ' ok' : ''}`);
-        row.append(img(stationCanvas(id, g.level(id)), 'pix brewery-pic'), h('span', '', STATIONS[id].step), h('span', 'brewery-state', ok ? '✓' : tl('niv. {0}', g.level(id))));
+        row.append(img(stationCanvas(id, g.level(id)), 'pix brewery-pic'), h('span', '', STATIONS[id].step), h('span', 'brewery-state', ok ? '✓' : `niv. ${g.level(id)}`));
         row.onclick = () => {
           this.closeModal();
           this.goRoom('workshop');
@@ -3157,23 +2658,23 @@ export class App {
       }
       const next = CLIENT_TYPES.filter((d) => d.level === lv + 1);
       card.append(list);
-      if (next.length) card.append(h('p', 'hint', tl('Débloque : {0}', next.map((d) => d.label).join(', '))));
-    } else card.append(h('p', 'note', tl('Niveau maximal')));
-    card.append(this.btn('btn primary', tl('Fermer'), () => this.closeModal()));
+      if (next.length) card.append(h('p', 'hint', `Débloque : ${next.map((d) => d.label).join(', ')}`));
+    } else card.append(h('p', 'note', 'Niveau maximal'));
+    card.append(this.btn('btn primary', 'Fermer', () => this.closeModal()));
   }
 
   private openOptions(): void {
     const g = this.game();
-    const card = this.modalCard(tl('Options'));
-    card.append(h('div', 'stats-line', tl('{0} brassins · {1} vendus · {2}', g.batchesDone, liters(g.totalLiters), moneyInt(g.totalRevenue))));
-    const fresh = this.btn('btn bad', tl('Nouvelle partie'), () => {
+    const card = this.modalCard('Options');
+    card.append(h('div', 'stats-line', `${g.batchesDone} brassins · ${liters(g.totalLiters)} vendus · ${moneyInt(g.totalRevenue)}`));
+    const fresh = this.btn('btn bad', 'Nouvelle partie', () => {
       if (fresh.dataset.confirm) {
         this.closeModal();
         this.cb.newGame();
         return;
       }
       fresh.dataset.confirm = '1';
-      fresh.textContent = tl('Sûr ? Ta brasserie sera effacée. Toucher pour confirmer');
+      fresh.textContent = 'Sûr ? Ta brasserie sera effacée. Toucher pour confirmer';
     });
     const sound = h('div', 'card');
     const vol = h('input', 'volume-range');
@@ -3182,124 +2683,40 @@ export class App {
     vol.max = '100';
     vol.step = '5';
     vol.value = String(sfx.prefs.volume);
-    vol.setAttribute('aria-label', tl('Volume des bruitages'));
+    vol.setAttribute('aria-label', 'Volume des bruitages');
     vol.oninput = () => sfx.setVolume(Number(vol.value));
     vol.onchange = () => sfx.play('pop');
-    const toggle = this.btn(`chip${sfx.prefs.effects ? ' active' : ''}`, sfx.prefs.effects ? tl('Activés') : tl('Coupés'), () => {
+    const toggle = this.btn(`chip${sfx.prefs.effects ? ' active' : ''}`, sfx.prefs.effects ? 'Activés' : 'Coupés', () => {
       sfx.setEffects(!sfx.prefs.effects);
       toggle.classList.toggle('active', sfx.prefs.effects);
-      toggle.textContent = sfx.prefs.effects ? tl('Activés') : tl('Coupés');
+      toggle.textContent = sfx.prefs.effects ? 'Activés' : 'Coupés';
       vol.disabled = !sfx.prefs.effects;
       sfx.play('pop');
     });
     vol.disabled = !sfx.prefs.effects;
     const row = h('div', 'volume-row');
     row.append(toggle, vol);
-    sound.append(h('div', 'section-title', tl('Bruitages')), row);
+    sound.append(h('div', 'section-title', 'Bruitages'), row);
     card.append(sound);
-    // la langue : celle du système par défaut (l'anglais si le jeu ne la parle pas)
-    const langCard = h('div', 'card');
-    const langs = h('div', 'chips');
-    const chosen = chosenLang();
-    const sys = LANGS.find((l) => l.id === systemLang())!;
-    const opt = (id: Lang | null, name: string) => {
-      const c = this.btn(`chip${chosen === id ? ' active' : ''}`, name, () => {
-        if (chosen === id) return;
-        setLang(id);
-      });
-      langs.append(c);
-    };
-    opt(null, tl('Système ({0})', sys.name));
-    for (const l of LANGS) opt(l.id, l.name);
-    langCard.append(h('div', 'section-title', tl('Langue')), langs);
-    card.append(langCard);
-    if (this.notifier) card.append(this.notifOptions(this.notifier));
     // Accélération du temps : réservée aux tests (elle fausserait l'équilibrage du jeu).
     const speed = h('div', 'card');
     const chips = h('div', 'chips');
     for (const v of [1, 2, 4, 10]) {
-      const c = this.btn(`chip${this.cb.getSpeed() === v ? ' active' : ''}`, tl('×{0}', v), () => {
+      const c = this.btn(`chip${this.cb.getSpeed() === v ? ' active' : ''}`, `×${v}`, () => {
         this.cb.setSpeed(v);
         chips.querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x === c));
       });
       chips.append(c);
     }
-    speed.append(h('div', 'section-title', tl('Mode test : vitesse')), chips);
+    speed.append(h('div', 'section-title', 'Mode test : vitesse'), chips);
     if (import.meta.env.DEV) card.append(speed);
-    card.append(fresh, this.btn('btn', tl('Fermer'), () => this.closeModal()));
-  }
-
-  /** Réglages des notifications : une puce par catégorie, et l'état de l'autorisation iOS. */
-  private notifOptions(n: Notifier): HTMLElement {
-    const card = h('div', 'card');
-    const chips = h('div', 'chips');
-    const names: Record<NotifCategory, string> = {
-      brewery: tl('Brasserie'), orders: tl('Commandes'), contests: tl('Concours'), reminders: tl('Rappels'),
-    };
-    for (const c of Object.keys(names) as NotifCategory[]) {
-      const chip = this.btn(`chip${n.prefs.enabled[c] ? ' active' : ''}`, names[c], () => {
-        n.setCategory(c, !n.prefs.enabled[c]);
-        chip.classList.toggle('active', n.prefs.enabled[c]);
-        sfx.play('pop');
-      });
-      chips.append(chip);
-    }
-    const state = h('p', 'hint', '');
-    card.append(h('div', 'section-title', tl('Notifications')), chips, state);
-    void n.permission().then((p) => {
-      if (p === 'denied') state.textContent = tl('Les notifications sont coupées dans les Réglages de l\'iPhone (Brew It → Notifications).');
-      else if (p === 'prompt') {
-        state.textContent = tl('Gaston peut te prévenir quand ta bière a besoin de toi.');
-        card.append(this.btn('btn small', tl('Autoriser les notifications'), () => void n.request().then(() => this.openOptions())));
-      } else if (p === 'unsupported') state.textContent = tl('Sur iPhone, Gaston te prévient quand ta bière a besoin de toi.');
-      else state.textContent = tl('Rien entre 22 h et 8 h, et jamais plus d\'une toutes les 2 h.');
-    });
-    return card;
-  }
-
-  /**
-   * Gaston propose les notifications au bon moment : après la visite guidée et la première commande livrée,
-   * une seule fois, avant que la question d'iOS n'apparaisse.
-   */
-  private maybeAskNotifications(): void {
-    const n = this.notifier;
-    const g = this.game();
-    if (!n?.native || n.prefs.asked || this.notifAsked) return;
-    if (g.tips < TUTO_DONE || g.ordersDone < 1 || this.modalOpen || this.openSheet || this.tour.active) return;
-    this.notifAsked = true;
-    void n.permission().then((p) => {
-      if (p !== 'prompt') return n.markAsked();
-      const card = this.modalCard(tl('Gaston'));
-      const av = h('canvas', 'mentor-avatar');
-      drawGaston(av);
-      card.append(av, h('p', '', tl('Je peux te prévenir quand ton essai est prêt à goûter, qu\'un concours ouvre ou que la brasserie s\'arrête. Jamais la nuit, promis. D\'accord ?')));
-      card.append(
-        this.btn('btn primary', tl('Oui, préviens-moi'), () => {
-          this.closeModal();
-          void n.request();
-        }),
-        this.btn('btn', tl('Plus tard'), () => {
-          n.markAsked();
-          this.closeModal();
-        }),
-      );
-    });
-  }
-
-  /** Le joueur a touché une notification : on l'emmène où ça se passe. */
-  openFromNotification(kind: NotifKind): void {
-    if (this.tour.active) return;
-    if (kind === 'taste') this.goRoom('workshop');
-    else if (kind === 'eventReady') this.openEvents();
-    else if (kind === 'contestOpen' || kind === 'contestClosing') this.openComputer('contests');
-    else if (kind === 'partnerDone') this.openComputer('orders', true);
-    else if (kind === 'courier' || kind === 'boardFull' || kind === 'urgentOrder' || kind === 'prestigeOrder') this.openComputer('orders');
+    card.append(fresh, this.btn('btn', 'Fermer', () => this.closeModal()));
   }
 
   /** Le message qui défile sur le panneau lumineux du comptoir. */
   private openBarMessage(): void {
     const g = this.game();
-    const card = this.modalCard(tl('Panneau lumineux'));
+    const card = this.modalCard('Panneau lumineux');
     const input = h('input', 'name-input');
     input.maxLength = BAR_MESSAGE_MAX;
     input.placeholder = BAR_MESSAGE;
@@ -3310,16 +2727,15 @@ export class App {
     };
     input.onkeydown = (e) => { if (e.key === 'Enter') save(); };
     card.append(
-      h('div', 'stats-line', tl('Le message qui défile sur la façade du comptoir ({0} caractères au plus).', BAR_MESSAGE_MAX)),
+      h('div', 'stats-line', `Le message qui défile sur la façade du comptoir (${BAR_MESSAGE_MAX} caractères au plus).`),
       input,
-      this.btn('btn primary', tl('Afficher ce message'), save),
+      this.btn('btn primary', 'Afficher ce message', save),
     );
     input.focus();
   }
 
   private modalCard(title: string): HTMLElement {
     this.computer = null;
-    this.modal.classList.remove('top');
     this.modal.replaceChildren();
     this.modal.classList.remove('hidden');
     const card = h('div', 'modal-card');
@@ -3333,7 +2749,6 @@ export class App {
   private closeModal(): void {
     this.computer = null;
     this.modal.classList.add('hidden');
-    this.modal.classList.remove('top');
     this.modal.replaceChildren();
   }
 
@@ -3343,7 +2758,7 @@ export class App {
 
   // ------------------------------------------------------------------ pages
 
-  /** Statistiques (application de l'ordinateur) : un aperçu en direct des ventes et de la brasserie. */
+  /** Tableau de bord (application de l'ordinateur) : un aperçu en direct des ventes et de la brasserie. */
   private dashboardPage(g: Game, page: HTMLElement): void {
     const scroll = page.scrollTop;
     page.replaceChildren();
@@ -3358,15 +2773,15 @@ export class App {
     const minutes = g.salesMinutes();
     const hour = g.revenueLastHour;
     const last5 = minutes.slice(-5).reduce((s, m) => s + m.bar + m.orders + m.wholesale, 0);
-    kpi(tl('Dernière heure'), moneyShort(hour), tl('{0}/min ces 5 min', moneyInt(last5 / 5)));
-    kpi(tl('Recettes totales'), moneyShort(g.totalRevenue), tl('{0} vendus', liters(g.totalLiters)));
-    kpi(tl('Marque'), starText(g.brand), tl('{0} clients/h au bar', fmtRate(g.barRate * 60)));
-    kpi(tl('Brassins'), String(g.batchesDone), tl('{0} en cours', g.batches.length));
+    kpi('Dernière heure', moneyShort(hour), `${moneyInt(last5 / 5)}/min ces 5 min`);
+    kpi('Recettes totales', moneyShort(g.totalRevenue), `${liters(g.totalLiters)} vendus`);
+    kpi('Marque', starText(g.brand), `${fmtRate(g.barRate * 60)} clients/h au bar`);
+    kpi('Brassins', String(g.batchesDone), `${g.batches.length} en cours`);
     page.append(kpis);
 
     // ventes minute par minute
     const chart = h('div', 'card dash-chart');
-    chart.append(h('div', 'section-title', tl('Ventes · 60 dernières minutes')));
+    chart.append(h('div', 'section-title', 'Ventes · 60 dernières minutes'));
     const legend = h('div', 'legend');
     for (const src of SALE_SOURCES) {
       const it = h('span', 'legend-item');
@@ -3378,23 +2793,23 @@ export class App {
     const tip = h('div', 'chart-tip');
     const canvas = h('canvas', 'sales-canvas');
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', tl('Ventes de la dernière heure : {0}', moneyInt(hour)));
+    canvas.setAttribute('aria-label', `Ventes de la dernière heure : ${moneyInt(hour)}`);
     const axis = h('div', 'chart-axis');
-    axis.append(h('span', '', tl('−60 min')), h('span', '', '−30'), h('span', '', 'maintenant'));
+    axis.append(h('span', '', '−60 min'), h('span', '', '−30'), h('span', '', 'maintenant'));
     chart.append(legend, tip, canvas, axis);
     page.append(chart);
     const showTip = () => {
       const i = this.dashPick;
       const m = i != null ? minutes[i] : undefined;
       if (!m) {
-        tip.textContent = hour ? tl('Touche une barre pour le détail') : tl('Pas encore de vente cette heure-ci');
+        tip.textContent = hour ? 'Touche une barre pour le détail' : 'Pas encore de vente cette heure-ci';
         tip.classList.add('dim');
         return;
       }
       tip.classList.remove('dim');
       const ago = minutes.length - 1 - i!;
       const parts = SALE_SOURCES.filter((s) => m[s] > 0).map((s) => `${SOURCE[s].name} ${moneyInt(m[s])}`);
-      tip.textContent = `${ago ? tl('Il y a {0} min', ago) : tl('Cette minute')} : ${moneyInt(m.bar + m.orders + m.wholesale)}${parts.length ? ` · ${parts.join(' · ')}` : ''}`;
+      tip.textContent = `${ago ? `Il y a ${ago} min` : 'Cette minute'} : ${moneyInt(m.bar + m.orders + m.wholesale)}${parts.length ? ` · ${parts.join(' · ')}` : ''}`;
     };
     const draw = () => this.drawSales(canvas, minutes);
     const pick = (e: PointerEvent) => {
@@ -3417,7 +2832,7 @@ export class App {
 
     // d'où vient l'argent (depuis le début)
     const split = h('div', 'card');
-    split.append(h('div', 'section-title', tl('Répartition des recettes')));
+    split.append(h('div', 'section-title', 'Répartition des recettes'));
     const totals: Record<SaleSource, number> = { bar: g.barRevenue, orders: g.ordersRevenue, wholesale: g.wholesaleRevenue };
     const sum = Math.max(1e-9, totals.bar + totals.orders + totals.wholesale);
     for (const src of SALE_SOURCES) {
@@ -3434,45 +2849,41 @@ export class App {
 
     // la brasserie en direct
     const live = h('div', 'card');
-    live.append(h('div', 'section-title', tl('En direct')));
+    live.append(h('div', 'section-title', 'En direct'));
     const line = (k: string, v: string, cls = '') => {
       const r = h('div', `live-row ${cls}`);
       r.append(h('span', '', k), h('span', 'live-value', v));
       live.append(r);
     };
     const sorted = [...g.batches].sort((a, b) => b.stage - a.stage);
-    if (!sorted.length) line(tl('Atelier'), tl('à l\'arrêt'), 'dim');
+    if (!sorted.length) line('Atelier', 'à l\'arrêt', 'dim');
     for (const b of sorted) {
       const id = STATION_ORDER[b.stage]!;
-      const name = g.beer(b.beerId)?.name ?? tl('Essai');
+      const name = g.beer(b.beerId)?.name ?? 'Essai';
       line(`${name} · ${STATIONS[id].step}`, b.waiting ? '⏸' : clock(b.duration - b.elapsed));
     }
-    if (g.tastable) line(tl('Essai'), tl('à goûter 🍺'));
-    line(tl('Stockage'), g.storageFull ? tl('plein !') : `${Math.round((g.stored / g.storageCap) * 100)} %`, g.storageFull ? 'bad' : '');
+    if (g.tastable) line('Essai', 'à goûter 🍺');
+    line('Stockage', g.storageFull ? 'plein !' : `${Math.round((g.stored / g.storageCap) * 100)} %`, g.storageFull ? 'bad' : '');
     const taps = g.taps.filter((t) => t.glasses > 0).length;
-    line(tl('Bar'), tl('{0}/{1} tireuses · {2} verres', taps, g.taps.length, g.glassesLeft));
-    if (g.partying) line(tl('Fête'), `🎉 ${clock(g.partyUntil - g.time)}`);
+    line('Bar', `${taps}/${g.taps.length} tireuses · ${g.glassesLeft} verres`);
+    if (g.partying) line('Fête', `🎉 ${clock(g.partyUntil - g.time)}`);
+    if (g.ad) line(g.ad.name, `📣 ${clock(g.adUntil - g.time)}`);
     const fc = this.forecast(g);
-    if (fc) line(tl('File de brassins'), `${g.planned} · ${fc.res.done ? tl('fin dans {0}', clock(fc.at + fc.res.total - g.time)) : BLOCKED_TEXT[fc.res.blocked ?? 'slow']}`, fc.res.done ? '' : 'bad');
-    else line(tl('File de brassins'), 'vide');
-    line(tl('Commandes'), g.orders.length ? tl('{0} en attente{1}', g.orders.length, g.readyOrders.length ? tl(' · {0} prête{1}', g.readyOrders.length, g.readyOrders.length > 1 ? 's' : '') : '') : 'aucune');
+    if (fc) line('File de brassins', `${g.planned} · ${fc.res.done ? `fin dans ${clock(fc.at + fc.res.total - g.time)}` : BLOCKED_TEXT[fc.res.blocked ?? 'slow']}`, fc.res.done ? '' : 'bad');
+    else line('File de brassins', 'vide');
+    line('Commandes', g.orders.length ? `${g.orders.length} en attente${g.readyOrders.length ? ` · ${g.readyOrders.length} prête${g.readyOrders.length > 1 ? 's' : ''}` : ''}` : 'aucune');
     page.append(live);
 
     // les bières qui rapportent le plus
     if (g.beers.length) {
       const top = h('div', 'card');
-      top.append(h('div', 'section-title', tl('Ma gamme')));
+      top.append(h('div', 'section-title', 'Ma gamme'));
       const list = h('div', 'stock-list');
       for (const b of [...g.beers].sort((a, c) => c.revenue - a.revenue)) {
         const el = h('div', 'stock-line');
         const thumb = h('canvas', 'label-thumb');
         drawLabel(thumb, b.label, b.name);
-        // deux lignes : le nom et les étoiles, puis les litres vendus et la recette (rien ne dépasse sur un petit écran)
-        const info = h('div', 'dash-beer-info');
-        const top1 = h('div', 'dash-beer-top');
-        top1.append(h('span', 'stock-name', b.name), h('span', 'pop-stars', starText(b.pop)));
-        info.append(top1, h('span', 'stock-qty', `${liters(b.liters)} · ${moneyShort(b.revenue)}`));
-        el.append(thumb, info);
+        el.append(thumb, h('span', 'stock-name', b.name), h('span', 'stock-qty', `${liters(b.liters)} · ${moneyShort(b.revenue)}`), h('span', 'pop-stars', starText(b.pop)));
         list.append(el);
       }
       top.append(list);
@@ -3571,21 +2982,12 @@ export class App {
       const b = p.id ? g.boostOf(p.id) : null;
       return b && p.id ? [{ ch: p.id, ...b }] : [];
     });
-    // le concours en cours a sa case, dorée, avec le temps qui reste avant la clôture des inscriptions
-    const contest = g.contest;
-    // les partenariats : une seule case, qui montre le contrat le plus avancé (prêt à livrer, sinon la jauge la plus pleine)
-    const ships = g.partners;
-    const ship = [...ships].sort((a, b) => {
-      const score = (x: Partnership) => (g.partnerWait(x) > 0 ? -g.partnerWait(x) / 1e6 : g.partnerGauge(x) / (partnerById(x.id)?.daily ?? 1));
-      return score(b) - score(a);
-    })[0];
-    const shipDef = ship && partnerById(ship.id);
-    const hide = (!live.length && !contest && !ship) || this.view === 'shop' || this.modalOpen || !!this.openSheet;
+    const hide = !live.length || this.view === 'shop' || this.modalOpen;
     this.boostHud.classList.toggle('hidden', hide);
     this.boostHud.classList.toggle('below-harvest', !this.harvest.classList.contains('hidden') || !this.harvestGems.classList.contains('hidden'));
     if (hide) return;
     const mult = (id: string) => BOOSTS.find((x) => x.id === id)?.mult ?? 1;
-    const key = live.map((b) => `${b.ch}:${mult(b.id)}`).join('|') + (contest ? `|contest:${contest.tier}:${g.contests.map((c) => (c ? (c.entry ? 'e' : 'o') : '-')).join('')}` : '') + (ship ? `|partner:${ships.length}` : '');
+    const key = live.map((b) => `${b.ch}:${mult(b.id)}`).join('|');
     if (key !== this.boostHudKey) {
       this.boostHudKey = key;
       this.boostHud.replaceChildren();
@@ -3594,69 +2996,22 @@ export class App {
         // un cadran qui se vide en balayant au fil du boost, et le temps qui reste au centre
         const el = h('button', `boost-chip effect-${b.ch}`);
         const face = h('span', 'boost-chip-face');
-        face.append(h('span', 'boost-chip-dial'), iconCanvas(EFFECT_ICON[b.ch], 2), h('span', 'boost-chip-time'));
-        el.append(face, h('span', 'boost-chip-mult', tl('×{0}', mult(b.id).toLocaleString(locale))));
+        // le grossiste sans limite : une caisse marquée « ∞ »
+        const gate = b.id === 'openGate';
+        face.append(h('span', 'boost-chip-dial'), iconCanvas(gate ? 'crate' : EFFECT_ICON[b.ch], 2), h('span', 'boost-chip-time'));
+        el.append(face, h('span', 'boost-chip-mult', gate ? '∞' : `×${String(mult(b.id)).replace('.', ',')}`));
         el.onclick = () => this.openShop('boosts');
         this.boostHud.append(el);
       }
-      if (contest) {
-        const el = h('button', `boost-chip contest-chip t${contest.tier}`);
-        const face = h('span', 'boost-chip-face');
-        face.append(h('span', 'boost-chip-dial'), iconCanvas('trophy', 2), h('span', 'boost-chip-time'));
-        // inscrite : une coche ; pas encore : un point d'exclamation
-        const waiting = g.contests.some((c) => c && !c.entry);
-        el.append(face, h('span', `boost-chip-mult contest-flag${waiting ? '' : ' in'}`, waiting ? '!' : '✓'));
-        el.onclick = () => {
-          // ouvre l'onglet du concours qui ferme le plus tôt sans bière inscrite (sinon le plus proche)
-          const open = ([0, 1, 2] as ContestTier[]).filter((t) => g.contestOf(t));
-          const todo = open.filter((t) => !g.contestOf(t)!.entry).sort((a, b) => g.contestOf(a)!.closes - g.contestOf(b)!.closes)[0];
-          this.contestTier = todo ?? g.contest?.tier ?? 0;
-          this.contestPick = null;
-          this.openComputer('contests');
-        };
-        this.boostHud.append(el);
-      }
-      if (ship) {
-        // le partenariat : la jauge du jour se remplit dans le cadran, le jour du contrat dans un coin
-        const el = h('button', 'boost-chip partner-chip');
-        const face = h('span', 'boost-chip-face');
-        face.append(h('span', 'boost-chip-dial'), iconCanvas('pennant', 2), h('span', 'boost-chip-time'));
-        el.append(face, h('span', 'boost-chip-mult partner-flag', `${ship.deliveries}/${PARTNER_DAYS}`));
-        el.onclick = () => this.openComputer('orders', true);
-        this.boostHud.append(el);
-      }
     }
-    if (ship && shipDef) {
-      const el = this.boostHud.querySelector<HTMLElement>('.partner-chip')!;
-      // le cadran : la jauge qui se remplit ; pleine, « Livrer ! » ; en attente, le temps avant la suivante
-      const done = g.partnerGauge(ship);
-      const wait = g.partnerWait(ship);
-      el.style.setProperty('--left', (wait > 0 ? 0 : Math.min(1, done / shipDef.daily)).toFixed(4));
-      const t = wait > 0 ? dialTime(wait) : `${Math.floor((done / shipDef.daily) * 100)}%`;
-      const span = el.querySelector('.boost-chip-time')!;
-      if (span.textContent !== t) span.textContent = t;
-      const corner = el.querySelector('.partner-flag');
-      const c = ships.length > 1 ? `×${ships.length}` : `${ship.deliveries}/${PARTNER_DAYS}`;
-      if (corner && corner.textContent !== c) corner.textContent = c;
-      el.setAttribute('aria-label', tl('{0} : {1} livraisons sur {2}', shipDef.name, ship.deliveries, PARTNER_DAYS));
-    }
-    if (contest) {
-      const el = this.boostHud.querySelector<HTMLElement>('.contest-chip')!;
-      const left = Math.max(0, contest.closes - g.time);
-      el.style.setProperty('--left', (left / CONTEST_OPEN_S).toFixed(4));
-      const t = dialTime(left);
-      const span = el.querySelector('.boost-chip-time')!;
-      if (span.textContent !== t) span.textContent = t;
-      el.setAttribute('aria-label', tl('{0} : {1}, encore {2}', CONTEST_TIERS[contest.tier]!.name, contest.entry ? tl('bière inscrite') : tl('inscriptions ouvertes'), duration(left)));
-    }
-    this.boostHud.querySelectorAll<HTMLElement>('.boost-chip:not(.contest-chip):not(.partner-chip)').forEach((el, i) => {
+    this.boostHud.querySelectorAll<HTMLElement>('.boost-chip').forEach((el, i) => {
       const b = live[i]!;
       const left = Math.max(0, b.until - g.time);
       el.style.setProperty('--left', g.boostLeftShare(b.ch).toFixed(4));
       const t = dialTime(left);
       const span = el.querySelector('.boost-chip-time')!;
       if (span.textContent !== t) span.textContent = t;
-      el.setAttribute('aria-label', tl('{0} : encore {1}', tl('{0} ×{1}', EFFECT_NAME[b.ch], mult(b.id).toLocaleString(locale)), duration(left)));
+      el.setAttribute('aria-label', `${b.id === 'openGate' ? 'Grossiste sans limite' : `${EFFECT_NAME[b.ch]} ×${String(mult(b.id)).replace('.', ',')}`} : encore ${duration(left)}`);
     });
   }
 
@@ -3713,7 +3068,7 @@ export class App {
     b.classList.toggle('short', short);
     b.onclick = () => {
       const missing = gems - this.game().gems;
-      if (missing > 0) return this.toast(tl('Il te manque {0} : les commandes livrées en rapportent', gemsText(missing)), 'bad');
+      if (missing > 0) return this.toast(`Il te manque ${gemsText(missing)} : les commandes livrées en rapportent`, 'bad');
       run();
     };
     return b;
@@ -3735,8 +3090,8 @@ export class App {
     const kind = this.cb.storeKind();
     const head = h('div', 'gems-head');
     const count = h('div', 'gems-count');
-    count.append(iconCanvas('gem', 2, 'gems-count-icon'), h('span', '', g.gems.toLocaleString(locale)));
-    head.append(count, h('p', 'gems-why', tl('Les diamants font gagner du temps : boosts, prospection, pièces rares d\'étiquette.')));
+    count.append(iconCanvas('gem', 2, 'gems-count-icon'), h('span', '', g.gems.toLocaleString('fr-FR')));
+    head.append(count, h('p', 'gems-why', 'Les diamants font gagner du temps : boosts, prospection, pièces rares d\'étiquette.'));
     this.shopBody.append(head);
     const card = (pack: GemPack, big: boolean) => {
       const el = h('div', `gem-pack${big ? ' big' : ''}`);
@@ -3746,12 +3101,12 @@ export class App {
       const n = pack.gems >= 2000 ? 5 : pack.gems >= 1000 ? 4 : pack.gems >= 400 ? 3 : pack.gems >= 200 ? 2 : 1;
       for (let i = 0; i < n; i++) pile.append(iconCanvas('gem', big ? 3 : 2, 'gem-pack-gem'));
       const text = h('div', 'gem-pack-text');
-      text.append(h('span', 'gem-pack-n', tl('{0} diamants', pack.gems.toLocaleString(locale))), h('span', 'gem-pack-name', pack.name));
+      text.append(h('span', 'gem-pack-n', `${pack.gems.toLocaleString('fr-FR')} diamants`), h('span', 'gem-pack-name', pack.name));
       const price = this.gemPrices?.get(pack.productId) ?? pack.price;
       const busy = this.gemBuying != null;
       const b = this.btn(`btn primary price gem-pack-buy${busy ? ' short' : ''}`, this.gemBuying === pack.id ? '…' : price, () => {
         if (this.gemBuying) return;
-        if (kind === 'none') return this.toast(tl('Les achats de diamants se font dans l\'app iPhone'), 'info');
+        if (kind === 'none') return this.toast('Les achats de diamants se font dans l\'app iPhone', 'info');
         this.gemBuying = pack.id;
         this.shopKey = '';
         this.renderShop();
@@ -3760,17 +3115,17 @@ export class App {
           this.shopKey = '';
           if (r.ok) {
             sfx.play('gem');
-            this.toast(tl('+{0} diamants, merci !', r.gems!.toLocaleString(locale)), 'good');
+            this.toast(`+${r.gems!.toLocaleString('fr-FR')} diamants, merci !`, 'good');
             // le bouton a été redessiné pendant l'achat : on part de celui qui est à l'écran
             const from = this.shopBody.querySelector<HTMLElement>(`[data-pack="${pack.id}"]`) ?? this.gemsPill;
             this.fly(from, this.gemsPill, 6, () => iconCanvas('gem', 1, 'fly fly-gem'));
             this.onSent?.();
-          } else if (!r.cancelled) this.toast(r.reason ?? tl('Achat impossible pour le moment'), 'bad');
+          } else if (!r.cancelled) this.toast(r.reason ?? 'Achat impossible pour le moment', 'bad');
           this.renderShop();
         });
       });
       b.dataset.pack = pack.id;
-      b.setAttribute('aria-label', tl('Acheter {0} diamants pour {1}', pack.gems, price));
+      b.setAttribute('aria-label', `Acheter ${pack.gems} diamants pour ${price}`);
       el.append(pile, text, b);
       return el;
     };
@@ -3779,9 +3134,9 @@ export class App {
     const grid = h('div', 'gem-grid');
     for (const p of GEM_PACKS.filter((x) => !x.once)) grid.append(card(p, false));
     this.shopBody.append(grid);
-    this.shopBody.append(this.btn('btn small gems-boosts', tl('Voir les boosts'), () => this.openShop('boosts')));
-    if (kind === 'dev') this.shopBody.append(h('p', 'hint', tl('Développement : les achats sont simulés.')));
-    if (kind === 'none') this.shopBody.append(h('p', 'hint', tl('Les achats de diamants se font dans l\'app iPhone.')));
+    this.shopBody.append(this.btn('btn small gems-boosts', 'Voir les boosts', () => this.openShop('boosts')));
+    if (kind === 'dev') this.shopBody.append(h('p', 'hint', 'Développement : les achats sont simulés.'));
+    if (kind === 'none') this.shopBody.append(h('p', 'hint', 'Les achats de diamants se font dans l\'app iPhone.'));
   }
 
   /** Rayon Bar : la vitrine (la pièce choisie, montrée dans le bar), puis toute la piste de la décoration. */
@@ -3797,25 +3152,25 @@ export class App {
     const card = h('div', `vitrine${isNext ? ' next' : ''}`);
     const scene = h('div', 'vitrine-scene');
     scene.style.height = `${SHOWCASE_H}px`;
-    scene.append(this.showcase.canvas, h('span', 'vitrine-pin', owned ? tl('Dans ton bar') : tl('Aperçu dans ton bar')));
+    scene.append(this.showcase.canvas, h('span', 'vitrine-pin', owned ? 'Dans ton bar' : 'Aperçu dans ton bar'));
     this.showcase.showcase = d.event ? { event: DECOR_EVENT[pick] } : { furniture: pick as (typeof FURNITURE)[number]['id'] };
     this.showcaseScene = scene;
     const body = h('div', 'vitrine-body');
     const name = h('div', 'vitrine-name');
-    name.append(h('span', 'beer-name', d.name), h('span', `kind-tag ${d.event ? 'kind-prestige' : 'kind-style'}`, d.event ? tl('Événement') : tl('Mobilier')));
+    name.append(h('span', 'beer-name', d.name), h('span', `kind-tag ${d.event ? 'kind-prestige' : 'kind-style'}`, d.event ? 'Événement' : 'Mobilier'));
     const fx = h('div', 'fx');
-    for (const t of d.event ? [ev!.name, tl('{0} fois plus de clients', ev!.mult)] : furnitureEffects(pick)) fx.append(h('span', 'fx-chip', t));
+    for (const t of d.event ? [ev!.name, `${ev!.mult} fois plus de clients`] : furnitureEffects(pick)) fx.append(h('span', 'fx-chip', t));
     body.append(name, fx, h('p', 'hint', ev ? ev.text : d.text));
     if (owned) {
-      body.append(this.btn('btn price own', tl('✓ Au bar · voir'), () => this.goView('bar')));
+      body.append(this.btn('btn price own', '✓ Au bar · voir', () => this.goView('bar')));
     } else if (isNext) {
-      const b = this.btn('btn primary price', `${d.event ? tl('Acheter') : tl('Installer')} · ${moneyShort(d.cost)}`, () => {
+      const b = this.btn('btn primary price', `${d.event ? 'Acheter' : 'Installer'} · ${moneyShort(d.cost)}`, () => {
         const r = g.buyDecor(pick);
         if (!r.ok) return this.toast(r.reason!, 'bad');
         sfx.play('repair');
         this.decorPick = null;
         this.onSent?.();
-        this.toast(d.event ? tl('{0} : nouvel événement au bar !', d.name) : tl('{0} : au bar !', d.name), 'good', { label: tl('Voir'), run: () => this.goView('bar') });
+        this.toast(d.event ? `${d.name} : nouvel événement au bar !` : `${d.name} : au bar !`, 'good', { label: 'Voir', run: () => this.goView('bar') });
         this.shopKey = '';
         this.renderShop();
       });
@@ -3823,7 +3178,7 @@ export class App {
       body.append(b);
     } else {
       const before = g.decorDef(DECOR_ORDER[idx - 1]!);
-      body.append(this.btn('btn price lock', tl('🔒 Après « {0} » · {1}', before.name, moneyShort(d.cost)), () => {
+      body.append(this.btn('btn price lock', `🔒 Après « ${before.name} » · ${moneyShort(d.cost)}`, () => {
         this.decorPick = null;
         this.shopKey = '';
         this.renderShop();
@@ -3833,13 +3188,13 @@ export class App {
     // la piste
     const count = DECOR_ORDER.filter((id) => g.ownsDecor(id)).length;
     const head = h('div', 'shop-section');
-    head.append(h('span', '', tl('La suite')), h('span', 'shop-section-n', tl('{0} / {1} au bar', count, DECOR_ORDER.length)));
+    head.append(h('span', '', 'La suite'), h('span', 'shop-section-n', `${count} / ${DECOR_ORDER.length} au bar`));
     const track = h('div', 'decor-track');
     for (const id of DECOR_ORDER) {
       const dd = g.decorDef(id);
       const own = g.ownsDecor(id);
       const slot = h('button', `decor-slot${own ? ' owned' : next?.id === id ? ' next' : ' locked'}${id === pick ? ' picked' : ''}`);
-      slot.setAttribute('aria-label', `${dd.name}${own ? tl(' : au bar') : ` : ${moneyShort(dd.cost)}`}`);
+      slot.setAttribute('aria-label', `${dd.name}${own ? ' : au bar' : ` : ${moneyShort(dd.cost)}`}`);
       if (dd.event) slot.append(h('i', 'decor-ev'));
       slot.append(iconCanvas(DECOR_ICON[id], 2), h('span', 'decor-slot-price', own ? '✓' : moneyShort(dd.cost)));
       slot.onclick = () => {
@@ -3849,7 +3204,7 @@ export class App {
       };
       track.append(slot);
     }
-    this.shopBody.append(card, head, track, h('p', 'hint', tl('Le carré doré marque un objet d\'événement. Toucher une case la montre dans la vitrine.')));
+    this.shopBody.append(card, head, track, h('p', 'hint', 'Le carré doré marque un objet d\'événement. Toucher une case la montre dans la vitrine.'));
   }
 
   /** Le bar de la vitrine : redessiné à chaque image, cadré sur l'objet en vente. */
@@ -3890,19 +3245,19 @@ export class App {
         text.append(h('span', 'boost-name', def.name), h('span', 'boost-effect', def.text));
         const blocked = g.boostBlocked(def.id);
         let b: HTMLButtonElement;
-        if (blocked && cur) b = this.btn('btn price lock', tl('occupé'), () => this.toast(tl('{0} : celui-ci attend la fin.', blocked), 'info'));
+        if (blocked && cur) b = this.btn('btn price lock', 'occupé', () => this.toast(`${blocked} : celui-ci attend la fin.`, 'info'));
         else {
           const extend = !!cur;
           b = this.gemsBtn('', def.gems, () => {
             const r = g.buyBoost(def.id);
             if (!r.ok) return this.toast(r.reason!, 'bad');
             sfx.play('recharge');
-            this.toast(extend ? tl('{0} : prolongé !', def.name) : `${def.name} !`, 'good');
+            this.toast(extend ? `${def.name} : prolongé !` : `${def.name} !`, 'good');
             this.onSent?.();
             this.renderShop();
           });
           if (blocked) b.classList.add('short');
-          b.setAttribute('aria-label', `${extend ? tl('Prolonger avec') : tl('Lancer')} ${def.name} : ${gemsText(def.gems)}`);
+          b.setAttribute('aria-label', `${extend ? 'Prolonger avec' : 'Lancer'} ${def.name} : ${gemsText(def.gems)}`);
         }
         row.append(icon, text, b);
         box.append(row);
@@ -3928,7 +3283,7 @@ export class App {
     }
     const beer = g.beers[0];
     const sample = beer?.label ?? DEFAULT_LABEL;
-    const name = beer?.name ?? tl('Ma bière');
+    const name = beer?.name ?? 'Ma bière';
     const grid = h('div', `unlock-grid${kind === 'bottle' ? ' bottles' : ''}`);
     for (const x of LABEL_UNLOCKS.filter((y) => y.kind === kind)) {
       const owned = g.unlocked.includes(x.id);
@@ -3953,13 +3308,13 @@ export class App {
       }
       cell.append(preview, h('span', 'unlock-name', x.name));
       let b: HTMLButtonElement;
-      if (owned) b = this.btn('btn price own', tl('✓ Débloqué'), () => this.toast(tl('{0} est dans l\'éditeur d\'étiquette (Ma gamme → Étiquette)', x.name), 'info'));
+      if (owned) b = this.btn('btn price own', '✓ Débloqué', () => this.toast(`${x.name} est dans l'éditeur d'étiquette (Ma gamme → Étiquette)`, 'info'));
       else {
         const buy = () => {
           const r = g.buyUnlock(x.id);
           if (!r.ok) return this.toast(r.reason!, 'bad');
           sfx.play('pickup');
-          this.toast(tl('{0} : dans l\'éditeur d\'étiquette !', x.name), 'good');
+          this.toast(`${x.name} : dans l'éditeur d'étiquette !`, 'good');
           this.onSent?.();
           this.shopKey = '';
           this.renderShop();
@@ -3969,15 +3324,42 @@ export class App {
           b = this.btn('btn primary price', moneyShort(x.cost), buy);
           this.costGate(b, x.cost);
         }
-        b.setAttribute('aria-label', tl('Débloquer {0}', x.name));
+        b.setAttribute('aria-label', `Débloquer ${x.name}`);
       }
       cell.append(b);
       grid.append(cell);
     }
-    this.shopBody.append(tabs, grid, h('p', 'hint', tl('Ce que tu débloques apparaît dans l\'éditeur d\'étiquette (Ma gamme → Étiquette).')));
+    this.shopBody.append(tabs, grid, h('p', 'hint', 'Ce que tu débloques apparaît dans l\'éditeur d\'étiquette (Ma gamme → Étiquette).'));
   }
 
   // ------------------------------------------------------------------ Gaston
+
+  private renderMentor(): void {
+    const g = this.game();
+    const tips: Record<number, { text: string; action?: string }> = {
+      0: { text: 'Salut, moi c\'est Gaston ! Le malt entre en haut, la bière sort en bas. J\'ai réglé les machines pour ma blonde.', action: 'Continuer' },
+      1: { text: 'Touche une machine pour la régler : leurs noms brillent.' },
+      2: { text: 'Touche la cuve de cuivre, en bas à droite, pour lancer ton premier brassin.' },
+      3: { text: 'Je t\'aide pour celui-ci : ça ira vite. On goûte à la première bouteille !' },
+      4: { text: 'Glisse l\'écran : au bureau, touche l\'ordinateur pour les commandes et les nouvelles ; au bar, touche les fûts pour les brancher. Bonne brasse !', action: 'Compris' },
+    };
+    const tip = this.modalOpen || this.openSheet?.kind === 'brew' || !isRoom(this.view) ? undefined : tips[g.tips];
+    this.mentor.classList.toggle('hidden', !tip);
+    // la bulle ne cache pas ce dont elle parle : en bas quand elle montre le haut de l'atelier (étapes 0 et 1)
+    this.mentor.classList.toggle('low', !!tip && this.view === 'workshop' && g.tips <= 1);
+    for (const o of this.overlays.values()) o.label.classList.toggle('tuto', !!tip && g.tips === 1);
+    if (!tip) return;
+    const key = `${g.tips}`;
+    if (key === this.mentorKey) return;
+    this.mentorKey = key;
+    const body = this.mentor.querySelector('.mentor-body')!;
+    body.replaceChildren(h('strong', 'mentor-name', 'Gaston'), h('p', 'mentor-text', tip.text));
+    if (tip.action) body.append(this.btn('btn primary small', tip.action, () => {
+      g.tips++;
+      this.mentorKey = '';
+      this.renderMentor();
+    }));
+  }
 
   // ------------------------------------------------------------------ notifications
 
