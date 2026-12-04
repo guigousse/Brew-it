@@ -514,8 +514,8 @@ const dict: Record<string, string> = {
   '⏸ fonds insuffisants': '⏸ not enough money',
   'plus de 24 h': 'over 24 h',
   'La file se bloque après {0} brassin{1}': 'The queue stalls after {0} brew{1}',
-  '{0} : le stockage sera plein de fûts. Sers-les au bar, livre des commandes de fûts ou vends-en au grossiste (dans la limite de son quota du jour) ; sinon programme moins de fûts, ou agrandis le stockage.': '{0}: storage will be full of kegs. Serve them at the bar, deliver keg orders or sell some to the wholesaler (within his daily quota); otherwise schedule fewer kegs, or enlarge storage.',
-  '{0} : le stockage sera plein. Livre des commandes, vends au grossiste (dans la limite de son quota du jour) ou agrandis le stockage.': '{0}: storage will be full. Deliver orders, sell to the wholesaler (within his daily quota) or enlarge storage.',
+  '{0} : le stockage sera plein de fûts. Sers-les au bar, livre des commandes de fûts ou vends-en au grossiste ; sinon programme moins de fûts, ou agrandis le stockage.': '{0}: storage will be full of kegs. Serve them at the bar, deliver keg orders or sell some to the wholesaler; otherwise schedule fewer kegs, or enlarge storage.',
+  '{0} : le stockage sera plein. Livre des commandes, vends au grossiste ou agrandis le stockage.': '{0}: storage will be full. Deliver orders, sell to the wholesaler or enlarge storage.',
   '{0} : il n\'y aura plus de quoi payer les ingrédients.': '{0}: there won\'t be enough to pay for ingredients.',
   'La file entière prendra plus de 24 h.': 'The whole queue will take more than 24 h.',
   'Magasin': 'Shop',
@@ -952,5 +952,7 @@ const dict: Record<string, string> = {
   "{0} : voir ses réglages": "{0}: see its settings",
   "Améliorer {0} : {1}": "Upgrade {0}: {1}",
   "★{0} {1} quand toutes les machines sont au niveau {0}.": "★{0} {1} once every machine is at level {0}.",
+  'Il reprend tout, bouteilles et fûts, sans limite, à peine plus cher que ce qu\'ils t\'ont coûté : de quoi toujours pouvoir rebrasser. Pour gagner de l\'argent, livre des commandes.': 'He takes everything, bottles and kegs, with no limit, for barely more than they cost you: enough to always brew again. To make money, deliver orders.',
+  '{0} la bouteille': '{0} per bottle',
 };
 export default dict;

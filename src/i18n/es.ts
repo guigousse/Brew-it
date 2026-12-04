@@ -514,8 +514,8 @@ const dict: Record<string, string> = {
   '⏸ fonds insuffisants': '⏸ fondos insuficientes',
   'plus de 24 h': 'más de 24 h',
   'La file se bloque après {0} brassin{1}': 'La cola se bloquea después de {0} lote{1}',
-  '{0} : le stockage sera plein de fûts. Sers-les au bar, livre des commandes de fûts ou vends-en au grossiste (dans la limite de son quota du jour) ; sinon programme moins de fûts, ou agrandis le stockage.': '{0}: el almacén estará lleno de barriles. Sírvelos en el bar, entrega pedidos de barriles o véndelos al mayorista (dentro de su cupo diario); si no, programa menos barriles o amplía el almacén.',
-  '{0} : le stockage sera plein. Livre des commandes, vends au grossiste (dans la limite de son quota du jour) ou agrandis le stockage.': '{0}: el almacén estará lleno. Entrega pedidos, vende al mayorista (dentro de su cupo diario) o amplía el almacén.',
+  '{0} : le stockage sera plein de fûts. Sers-les au bar, livre des commandes de fûts ou vends-en au grossiste ; sinon programme moins de fûts, ou agrandis le stockage.': '{0}: el almacén estará lleno de barriles. Sírvelos en el bar, entrega pedidos de barriles o véndelos al mayorista; si no, programa menos barriles o amplía el almacén.',
+  '{0} : le stockage sera plein. Livre des commandes, vends au grossiste ou agrandis le stockage.': '{0}: el almacén estará lleno. Entrega pedidos, vende al mayorista o amplía el almacén.',
   '{0} : il n\'y aura plus de quoi payer les ingrédients.': '{0}: no habrá con qué pagar los ingredientes.',
   'La file entière prendra plus de 24 h.': 'La cola entera tardará más de 24 h.',
   'Magasin': 'Tienda',
@@ -952,5 +952,7 @@ const dict: Record<string, string> = {
   "{0} : voir ses réglages": "{0}: ver sus ajustes",
   "Améliorer {0} : {1}": "Mejorar {0}: {1}",
   "★{0} {1} quand toutes les machines sont au niveau {0}.": "★{0} {1} cuando todas las máquinas estén en el nivel {0}.",
+  'Il reprend tout, bouteilles et fûts, sans limite, à peine plus cher que ce qu\'ils t\'ont coûté : de quoi toujours pouvoir rebrasser. Pour gagner de l\'argent, livre des commandes.': 'Se lo lleva todo, botellas y barriles, sin límite, por apenas un poco más de lo que te costaron: lo justo para poder volver a elaborar siempre. Para ganar dinero, entrega pedidos.',
+  '{0} la bouteille': '{0} la botella',
 };
 export default dict;

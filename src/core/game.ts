@@ -34,8 +34,8 @@ export const TICK_RATE = 20;
 export const TICK_DT = 1 / TICK_RATE;
 export const BOTTLE_L = 0.33;
 
-/** Quota du grossiste, par bière et par jour, en brassins : base + pop × popularité (0 à 1). */
-export const WHOLESALE_QUOTA = { base: 4, pop: 20 } as const;
+/** Le grossiste paie le coût de production plus 10 % : un filet de sécurité, pas une source de profit. */
+export const WHOLESALE_MARGIN = 1.1;
 /** Pubs vidéo récompensées : chaque usage est limité à 3 par jour (jour local). */
 export type AdReward = 'double' | 'prospect';
 export const AD_DAILY = 3;
@@ -101,7 +101,7 @@ export interface Beer {
   pop: number;
   /** Litres vendus (bar, commandes et grossiste). */
   liters: number;
-  /** Litres repris par le grossiste aujourd'hui (le quota se recharge à minuit). */
+  /** Litres repris par le grossiste aujourd'hui (l'ancien quota ; il n'y en a plus). */
   wsToday: number;
 }
 
@@ -267,7 +267,7 @@ export class Game {
   computerLevel = 1;
   /** Litres repris par le grossiste. */
   wholesaleLiters = 0;
-  /** Le grossiste reprend automatiquement de quoi débloquer la production quand le stockage est plein (dans la limite du quota). */
+  /** Le grossiste reprend automatiquement de quoi débloquer la production quand le stockage est plein. */
   autoWholesale = true;
   private wholesaleClock = 0;
   /** Heure réelle (ms depuis 1970) : le quota du grossiste se recharge à minuit, heure locale. */
@@ -569,8 +569,7 @@ export class Game {
   /**
    * Combien de brassins de ce format on peut encore programmer (ou porter, pour le groupe `index`) :
    * il faut une place dans la file, et que le stockage puisse les accueillir, en comptant ce qui est déjà sur la ligne
-   * et dans la file. Si le grossiste vend tout seul quand le stockage est plein, ce qu'il peut encore reprendre
-   * aujourd'hui (le quota restant de chaque bière) compte comme de la place en plus.
+   * et dans la file. Si le grossiste vend tout seul quand le stockage est plein, le stockage ne limite plus la file.
    */
   planLimit(format: Format, index = -1): number {
     const own = this.plan[index];
@@ -579,8 +578,9 @@ export class Game {
     const queued = this.plan.reduce((s, p, i) => s + (i !== index ? p.count * this.batchSpace(p.format) : 0), 0);
     const used = this.stored + pending + queued;
     const unit = this.batchSpace(format);
-    const extra = this.autoWholesale ? this.beers.reduce((s, b) => s + (b.tasting.quality >= DRINKABLE_MIN ? Math.floor(this.wholesaleLeft(b) / BOTTLE_L) : 0), 0) : 0;
-    const cap = this.storageCap + extra;
+    // le grossiste reprend tout (sans quota) quand la vente automatique est active : le stockage ne limite plus la file
+    if (this.autoWholesale) return Math.max(0, room);
+    const cap = this.storageCap;
     // un brassin plus gros que tout le stockage peut partir quand tout est vide (il se rangera au fil des ventes)
     const fits = used === 0 && unit > this.storageCap ? 1 : Math.floor(Math.max(0, cap - used) / Math.max(1, unit));
     return Math.max(0, Math.min(room, fits));
@@ -1367,36 +1367,24 @@ export class Game {
     return this.orders.filter((o) => this.quote(o, this.autoPick(o)).ok);
   }
 
-  /** Quota du grossiste pour une bière, en litres par jour : il grandit avec sa popularité (et avec le matériel). */
-  wholesaleQuota(beer: Beer): number {
-    // pendant un boost de production, le grossiste suit la cadence : sans ça, produire plus ne rapporterait rien
-    if (this.boostOf('wholesale')?.id === 'openGate') return Infinity; // grossiste sans limite
-    const boost = Math.max(this.boostMult('brew'), this.boostMult('yeast') > 1 ? 1.5 : 1);
-    return Math.round(this.batchLiters * (WHOLESALE_QUOTA.base + WHOLESALE_QUOTA.pop * beer.pop) * boost);
+  /**
+   * Prix du grossiste, au litre, pour une bière : son coût de production (ingrédients et contenants, au volume des
+   * brassins actuels) plus une petite marge (`WHOLESALE_MARGIN`). Il n'enrichit pas, mais rembourse toujours la
+   * production : on ne manque jamais de fonds pour brasser. Le boost « Grossiste généreux » le multiplie.
+   */
+  wholesalePerLiter(beer: Beer, format: Format = 'bottle'): number {
+    const L = Math.max(1, this.batchLiters);
+    return (this.brewCost(beer.recipe, L, format) / L) * WHOLESALE_MARGIN * this.boostMult('wholesale');
   }
 
-  /** Litres que le grossiste reprend encore aujourd'hui pour cette bière. */
-  wholesaleLeft(beer: Beer): number {
-    return Math.max(0, this.wholesaleQuota(beer) - beer.wsToday);
-  }
-
-  /** Bouteilles ou fûts que le grossiste peut reprendre maintenant (stock et quota du jour). */
+  /** Bouteilles ou fûts que le grossiste peut reprendre : tout ce qui se boit, sans quota. */
   wholesaleSellable(beer: Beer, format: Format): number {
     if (beer.tasting.quality < DRINKABLE_MIN) return 0;
-    let left = this.wholesaleLeft(beer) + 1e-9;
-    if (format === 'bottle') return Math.min(beer.stock, Math.floor(left / BOTTLE_L));
-    let n = 0;
-    for (const g of [...beer.kegs].sort((a, b) => a - b)) {
-      if (g * GLASS_L > left) break;
-      left -= g * GLASS_L;
-      n++;
-    }
-    return n;
+    return format === 'bottle' ? beer.stock : beer.kegs.length;
   }
 
   /**
-   * Le grossiste reprend bouteilles et fûts à tout moment, à petit prix (le même au litre), dans la limite
-   * d'un quota quotidien par bière, en litres, rechargé à minuit.
+   * Le grossiste reprend bouteilles et fûts à tout moment, sans quota, à peine plus cher que leur coût de production.
    */
   sellWholesale(beerId: number, n: number, format: Format = 'bottle'): CommandResult & { amount?: number; sold?: number } {
     const beer = this.beer(beerId);
@@ -1404,16 +1392,14 @@ export class Game {
     if (beer.tasting.quality < DRINKABLE_MIN) return { ok: false, reason: tl('Imbuvable') };
     const have = format === 'bottle' ? beer.stock : beer.kegs.length;
     if (Math.floor(n) <= 0 || have <= 0) return { ok: false, reason: tl('Rien à vendre') };
-    n = Math.min(Math.floor(n), this.wholesaleSellable(beer, format));
-    if (n <= 0) return { ok: false, reason: tl('Quota du grossiste atteint pour aujourd\'hui') };
+    n = Math.min(Math.floor(n), have);
     let liters = n * BOTTLE_L;
     if (format === 'bottle') beer.stock -= n;
     else {
       beer.kegs.sort((a, b) => a - b);
       liters = beer.kegs.splice(0, n).reduce((s, g) => s + g * GLASS_L, 0);
     }
-    const amount = (liters / BOTTLE_L) * wholesalePrice(beer.tasting) * this.boostMult('wholesale');
-    beer.wsToday += liters;
+    const amount = liters * this.wholesalePerLiter(beer, format);
     beer.sold += n;
     beer.liters += liters;
     beer.revenue += amount;
@@ -1426,14 +1412,6 @@ export class Game {
     this.money += amount;
     this.events.emit({ type: 'sale', amount });
     return { ok: true, amount, sold: n };
-  }
-
-  /** Recharge les quotas du grossiste au premier passage après minuit. */
-  private refillQuota(): void {
-    const day = localDay(this.wall);
-    if (day === this.quotaDay) return;
-    this.quotaDay = day;
-    for (const b of this.beers) b.wsToday = 0;
   }
 
   /**
@@ -1514,7 +1492,6 @@ export class Game {
   step(dt = TICK_DT): void {
     this.time += dt;
     this.wall += dt * 1000;
-    this.refillQuota();
     // De l'aval vers l'amont : un appareil se libère avant que le lot précédent n'y entre.
     const sorted = [...this.batches].sort((a, b) => b.stage - a.stage);
     for (const b of sorted) this.advance(b, dt);
@@ -1746,7 +1723,7 @@ export class Game {
 
   /**
    * Vente automatique : seulement quand le stockage est plein (la production attend de la place), le grossiste reprend
-   * de quoi la débloquer, dans la limite des quotas. Les bouteilles d'abord (elles prennent plus de place par litre),
+   * de quoi la débloquer. Les bouteilles d'abord (elles prennent plus de place par litre),
    * puis les fûts ; la bière qui occupe le plus de place d'abord.
    */
   private sellWhenFull(): void {
@@ -1940,11 +1917,13 @@ export class Game {
     g.boosts ??= {};
     g.purchases ??= [];
     g.packsBought ??= [];
-    // le grossiste sans limite avait son propre poste avant d'être rangé avec le grossiste
-    const gate = (g.boosts as Record<string, { id: BoostId; until: number } | undefined>).quota;
-    if (gate) {
-      if (!g.boosts.wholesale || g.boosts.wholesale.until < g.time) g.boosts.wholesale = gate;
-      delete (g.boosts as Record<string, unknown>).quota;
+    // plus de quota chez le grossiste : le boost « Grossiste sans limite » a disparu ; un boost en cours rend ses 50 diamants
+    const boosts = g.boosts as Record<string, { id: string; until: number } | undefined>;
+    for (const k of ['quota', 'wholesale']) {
+      const gate = boosts[k];
+      if (gate?.id !== 'openGate') continue;
+      if (gate.until > g.time) g.gems += 50;
+      delete boosts[k];
     }
     // la monnaie premium s'appelait « capsules » : elles deviennent des diamants, à nombre égal
     const oldCaps = (g as unknown as { caps?: number }).caps;

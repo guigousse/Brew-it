@@ -316,78 +316,35 @@ describe('jeu', () => {
     expect(g.boostLeftShare('brew')).toBe(0);
   });
 
-  it('pendant un boost de production, le grossiste suit la cadence (sinon produire plus ne rapporterait rien)', () => {
+  it('une ancienne partie avec un « Grossiste sans limite » en cours récupère ses 50 diamants', () => {
     const g = withBeer(0);
-    const beer = g.beers[0]!;
-    const base = g.wholesaleQuota(beer);
-    g.gems = 100;
-    expect(g.buyBoost('cadence').ok).toBe(true);
-    expect(g.wholesaleQuota(beer)).toBe(base * 2);
-    g.boosts = {};
-    expect(g.buyBoost('yeast').ok).toBe(true);
-    expect(g.wholesaleQuota(beer)).toBe(Math.round(base * 1.5));
+    const raw = JSON.parse(JSON.stringify(g.toJSON()));
+    raw.boosts = { wholesale: { id: 'openGate', until: g.time + 3600 } };
+    const back = Game.fromJSON(raw);
+    expect(back.gems).toBe(g.gems + 50);
+    expect(back.boostOf('wholesale')).toBeNull();
   });
-
-  it('le grossiste sans limite reprend tout pendant 4 h, et se prolonge comme les autres boosts', () => {
-    const g = withBeer(0);
-    const beer = g.beers[0]!;
-    g.gems = 200;
-    expect(Number.isFinite(g.wholesaleQuota(beer))).toBe(true);
-    expect(g.buyBoost('openGate').ok).toBe(true);
-    expect(g.wholesaleQuota(beer)).toBe(Infinity);
-    beer.stock = 5000;
-    expect(g.wholesaleSellable(beer, 'bottle')).toBe(5000);
-    expect(g.boostBlocked('broker')).toMatch(/en cours/); // un seul effet au poste du grossiste
-    expect(g.buyBoost('openGate').ok).toBe(true); // prolongé : 8 h
-    g.time += 8 * 3600 + 1;
-    expect(Number.isFinite(g.wholesaleQuota(beer))).toBe(true);
-  });
-
-  it('le grossiste reprend bouteilles et fûts, à petit prix, dans la limite d\'un quota par bière en litres', () => {
+  it('le grossiste reprend tout, sans quota, au coût de production plus 10 %', () => {
     const g = withBeer(0);
     g.autoWholesale = false;
     const beer = g.beers[0]!;
-    beer.pop = 0;
-    expect(g.wholesaleQuota(beer)).toBe(20); // lots de 5 L : 4 brassins par jour pour une bière inconnue
+    beer.stock = 10_000;
+    const cost = g.brewCost(beer.recipe, g.batchLiters, 'bottle') / g.batchLiters; // au litre
+    const r = g.sellWholesale(beer.id, 10_000);
+    expect(r.sold).toBe(10_000); // pas de quota
+    expect(r.amount!).toBeCloseTo(10_000 * 0.33 * cost * 1.1, 5);
+    expect(r.amount! / (10_000 * 0.33)).toBeGreaterThan(cost); // toujours un peu plus que ce qu'elle a coûté
+    // les fûts aussi
+    beer.kegs = [20, 20, 20];
+    expect(g.sellWholesale(beer.id, 9, 'keg').sold).toBe(3);
+    expect(beer.kegs).toHaveLength(0);
+    // le grossiste généreux paie 50 % de plus
     beer.stock = 100;
-    const r = g.sellWholesale(beer.id, 30);
-    expect(r.ok).toBe(true);
-    expect(beer.stock).toBe(70);
-    expect(r.amount! / 30).toBeLessThanOrEqual(WHOLESALE_PRICE * 1.4); // une commande paie environ le double
-    expect(g.money).toBeCloseTo(r.amount!);
-    expect(beer.wsToday).toBeCloseTo(30 * 0.33);
-    // le reste du quota : 10,1 L, soit 30 bouteilles de plus
-    expect(g.sellWholesale(beer.id, 100).sold).toBe(30);
-    expect(g.sellWholesale(beer.id, 1)).toEqual({ ok: false, reason: 'Quota du grossiste atteint pour aujourd\'hui' });
-    // les fûts remplissent le même quota, au même prix au litre
-    beer.wsToday = 0;
-    beer.kegs = [20, 20, 20, 20, 20]; // fûts de 5 L
-    const k = g.sellWholesale(beer.id, 9, 'keg');
-    expect(k.sold).toBe(4); // 20 L
-    expect(beer.kegs).toHaveLength(1);
-    expect(k.amount!).toBeCloseTo((20 / 0.33) * (r.amount! / 30));
-    expect(g.wholesaleLiters).toBeCloseTo(60 * 0.33 + 20);
-    // une bière populaire : un quota plus grand
-    beer.pop = 0.5;
-    expect(g.wholesaleQuota(beer)).toBe(70);
+    g.gems = 50;
+    expect(g.buyBoost('broker').ok).toBe(true);
+    expect(g.sellWholesale(beer.id, 100).amount!).toBeCloseTo(100 * 0.33 * cost * 1.1 * 1.5, 5);
   });
-
-  it('le quota du grossiste se recharge à minuit, heure locale', () => {
-    const g = withBeer(0);
-    const beer = g.beers[0]!;
-    g.wall = new Date(2026, 10, 8, 23, 59, 0).getTime();
-    g.step(1);
-    beer.wsToday = 15;
-    g.step(30);
-    expect(beer.wsToday).toBe(15); // toujours le même jour
-    g.step(40);
-    expect(beer.wsToday).toBe(0); // minuit est passé
-    const back = Game.fromJSON(JSON.parse(JSON.stringify(g)));
-    expect(back.wall).toBe(g.wall);
-    expect(back.quotaDay).toBe(g.quotaDay);
-  });
-
-  it('vente automatique : seulement quand le stockage plein bloque la production, et dans la limite du quota', () => {
+  it('vente automatique : seulement quand le stockage plein bloque la production', () => {
     const g = withBeer(1e5);
     runUntil(g, () => g.batches.length === 0);
     const beer = g.beers[0]!;
@@ -401,14 +358,7 @@ describe('jeu', () => {
     expect(g.storageShortfall).toBe(15);
     g.step(1);
     expect(beer.stock).toBe(105);
-    // quota épuisé : plus rien ne part, la file attend
-    beer.stock = 120;
-    beer.wsToday = g.wholesaleQuota(beer);
-    g.plan = [{ beerId: beer.id, format: 'bottle', count: 1 }];
-    g.step(1);
-    expect(beer.stock).toBe(120);
     // les fûts aussi, quand il n'y a plus de bouteilles
-    beer.wsToday = 0;
     beer.stock = 0;
     beer.kegs = Array(10).fill(20); // 10 fûts de 5 L, 12 places chacun
     g.plan = [{ beerId: beer.id, format: 'bottle', count: 1 }];
@@ -663,10 +613,11 @@ describe('jeu', () => {
     expect(g.forecast({ beerId: id, format: 'bottle', count: 2 }).ends).toHaveLength(2);
   });
 
-  it('programmer : pas plus que le stockage n\'en peut recevoir, plus ce que le grossiste reprend encore aujourd\'hui', () => {
+  it('programmer : sans vente automatique, pas plus que le stockage n\'en peut recevoir ; avec, le grossiste fait la place', () => {
     const g = withBeer(1e5);
     runUntil(g, () => g.batches.length === 0);
     const id = g.beers[0]!.id;
+    g.autoWholesale = false;
     const kegs = g.planLimit('keg');
     expect(kegs).toBeGreaterThan(0);
     expect(kegs).toBeLessThan(g.planCap);
@@ -676,18 +627,15 @@ describe('jeu', () => {
     g.setPlanCount(0, 999);
     expect(g.plan[0]!.count).toBe(kegs); // on ne peut pas dépasser la place en ajustant
     g.plan = [];
-    const auto = g.planLimit('bottle');
-    expect(auto).toBeLessThan(g.planRoom);
-    g.autoWholesale = false;
-    expect(g.planLimit('bottle')).toBeLessThan(auto); // sans vente automatique, le quota restant ne compte pas
+    expect(g.planLimit('bottle')).toBe(Math.floor((g.storageCap - g.stored) / 15)); // la place libre seule
     g.autoWholesale = true;
-    g.beers[0]!.wsToday = g.wholesaleQuota(g.beers[0]!);
-    expect(g.planLimit('bottle')).toBe(Math.floor((g.storageCap - g.stored) / 15)); // quota épuisé : la place libre seule
+    expect(g.planLimit('bottle')).toBe(g.planRoom); // le grossiste reprend tout : seule la file limite
   });
 
     it('prévision : une file de fûts qui remplit le stockage est annoncée bloquée, sans tourner 24 h', () => {
     const g = withBeer(1e5);
     runUntil(g, () => g.batches.length === 0);
+    g.autoWholesale = false; // sinon le grossiste reprend tout : plus rien ne bloque
     // 40 fûts (programmés avant la limite, ou le stockage s'est rempli entre-temps) : il n'en tient qu'une dizaine
     g.plan = [{ beerId: g.beers[0]!.id, format: 'keg', count: 40 }];
     const t = performance.now();

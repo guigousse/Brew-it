@@ -514,8 +514,8 @@ const dict: Record<string, string> = {
   '⏸ fonds insuffisants': '⏸ 资金不足',
   'plus de 24 h': '超过 24 小时',
   'La file se bloque après {0} brassin{1}': '队列在第 {0} 批后会卡住',
-  '{0} : le stockage sera plein de fûts. Sers-les au bar, livre des commandes de fûts ou vends-en au grossiste (dans la limite de son quota du jour) ; sinon programme moins de fûts, ou agrandis le stockage.': '{0}：仓库会堆满桶装酒。拿去酒吧卖、完成桶装订单或卖给批发商（每日有配额）；或者少排桶装，或扩建仓库。',
-  '{0} : le stockage sera plein. Livre des commandes, vends au grossiste (dans la limite de son quota du jour) ou agrandis le stockage.': '{0}：仓库会满。完成订单、卖给批发商（每日有配额）或扩建仓库。',
+  '{0} : le stockage sera plein de fûts. Sers-les au bar, livre des commandes de fûts ou vends-en au grossiste ; sinon programme moins de fûts, ou agrandis le stockage.': '{0}：仓库会堆满桶装酒。拿去酒吧卖、完成桶装订单或卖给批发商；或者少排桶装，或扩建仓库。',
+  '{0} : le stockage sera plein. Livre des commandes, vends au grossiste ou agrandis le stockage.': '{0}：仓库会满。完成订单、卖给批发商或扩建仓库。',
   '{0} : il n\'y aura plus de quoi payer les ingrédients.': '{0}：到时候会没钱买原料。',
   'La file entière prendra plus de 24 h.': '整个队列要超过 24 小时。',
   'Magasin': '商店',
@@ -952,5 +952,7 @@ const dict: Record<string, string> = {
   "{0} : voir ses réglages": "{0}：查看设置",
   "Améliorer {0} : {1}": "升级{0}：{1}",
   "★{0} {1} quand toutes les machines sont au niveau {0}.": "所有机器达到 {0} 级时，升为 ★{0} {1}。",
+  'Il reprend tout, bouteilles et fûts, sans limite, à peine plus cher que ce qu\'ils t\'ont coûté : de quoi toujours pouvoir rebrasser. Pour gagner de l\'argent, livre des commandes.': '他什么都收，瓶装和桶装，不限数量，价格只比你的成本略高一点：足够让你一直有钱继续酿造。想赚钱，就去完成订单。',
+  '{0} la bouteille': '每瓶 {0}',
 };
 export default dict;

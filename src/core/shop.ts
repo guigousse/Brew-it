@@ -53,7 +53,7 @@ export const gemPackByProduct = (productId: string) => GEM_PACKS.find((p) => p.p
 
 /** Un boost occupe un « poste » : un seul effet actif par poste, que l'on peut prolonger. */
 export type BoostChannel = 'brew' | 'yeast' | 'bar' | 'wholesale';
-export type BoostId = 'rush' | 'cadence' | 'fullSpeed' | 'nightShift' | 'yeast' | 'happyHour' | 'buzz' | 'prospect' | 'broker' | 'openGate';
+export type BoostId = 'rush' | 'cadence' | 'fullSpeed' | 'nightShift' | 'yeast' | 'happyHour' | 'buzz' | 'prospect' | 'broker';
 
 export interface BoostDef {
   id: BoostId;
@@ -88,7 +88,6 @@ export const BOOSTS: readonly BoostDef[] = [
   { id: 'happyHour', channel: 'bar', name: tl('Happy hour'), text: tl('Clients ×2, verres −20 % · 2 h'), mult: 2, minutes: 120, priceMult: 0.8, gems: 6 },
   { id: 'buzz', channel: 'bar', name: tl('Bouche-à-oreille'), text: tl('50 % de clients en plus · 8 h'), mult: 1.5, minutes: 480, gems: 15 },
   { id: 'broker', channel: 'wholesale', name: tl('Grossiste généreux'), text: tl('Le grossiste paie +50 % · 4 h'), mult: 1.5, minutes: 240, gems: 8 },
-  { id: 'openGate', channel: 'wholesale', name: tl('Grossiste sans limite'), text: tl('Le grossiste reprend tout · 4 h'), mult: 1, minutes: 240, gems: 50 },
   { id: 'prospect', name: tl('Prospection'), text: tl('Une commande arrive tout de suite'), mult: 1, minutes: 0, gems: 3 },
 ];
 export const boostById = (id: string) => BOOSTS.find((b) => b.id === id);

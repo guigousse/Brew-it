@@ -111,6 +111,22 @@ Popularité de la marque : ~30 % au début, 50-60 % en milieu de partie, 70 % et
 - Les **cuves en parallèle** (fermentation et garde) multiplient la cadence. D'abord trop bon marché, elles faisaient finir le jeu en 8 jours. Elles coûtent désormais le prix de l'appareil du niveau suivant × le nombre de cuves, et améliorer un appareil coûte autant de fois que de cuves.
 - Pour compenser la production plus forte, le **grossiste** est descendu à 1,50 € de base (puis remonté à 1,60 €, voir plus haut).
 
+## Grossiste sans quota, au coût + 10 % (décembre 2026)
+
+Le grossiste reprend tout, sans quota, au coût de production × 1,1 (`WHOLESALE_MARGIN`, `game.ts`) : il assure la trésorerie mais ne fait plus gagner d'argent. Le boost « Grossiste sans limite » est retiré (remboursé s'il était en cours). Les sections plus bas, sur le quota et ses boosts, sont historiques.
+
+Mesure (`npm run balance 50`, 4 visites par jour, sans diamants achetés) :
+
+| | Avant (1,40 €, quota) | Après (coût + 10 %) |
+|---|---|---|
+| Fin de partie | J31 | **non finie au J50** (brasserie niv. 4, stockage 3, gamme 3/4) |
+| Chiffre d'affaires du J20 | ~810 k€ | ~85 k€ |
+| Grossiste | 1,0 M L, 5,4 M€ | 2,3 M L, 3,7 M€ |
+| Bar | 5,3 M€ | 0,05 M€ |
+| Commandes | 288, 9,4 M€ | 325, 1,0 M€ |
+
+La progression repose désormais sur les commandes et le bar : à rééquilibrer (récompenses, prix des améliorations) si la partie doit garder sa durée.
+
 ## Tableau de commandes, grossiste (v7)
 
 - Les **contrats et négociations** ont disparu, au profit d'un tableau de commandes variées : moins nombreuses, plus petites au début, et toujours payées le montant annoncé.

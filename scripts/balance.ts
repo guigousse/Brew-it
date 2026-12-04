@@ -188,7 +188,7 @@ function spendGems() {
     g.gems = 1e7;
   }
   const cover = g.time + 13 * 3600;
-  const all: [string, BoostChannel, BoostId[]][] = [['wholesale', 'wholesale', ['broker']], ['brew', 'brew', ['nightShift', 'cadence', 'rush']], ['yeast', 'yeast', ['yeast']], ['gate', 'wholesale', ['openGate']], ['bar', 'bar', ['buzz']]];
+  const all: [string, BoostChannel, BoostId[]][] = [['wholesale', 'wholesale', ['broker']], ['brew', 'brew', ['nightShift', 'cadence', 'rush']], ['yeast', 'yeast', ['yeast']], ['bar', 'bar', ['buzz']]];
   // CH=gate,brew : seulement ces postes (mesurer un boost) ; par défaut les trois plus rentables
   const only = process.env.CH?.split(',');
   const plans = only ? all.filter(([c]) => only.includes(c)) : all.slice(0, 3);
@@ -233,8 +233,9 @@ function session(minutes: number) {
   // avant de partir, un barman pour changer les fûts pendant l'absence (s'il y en a de quoi)
   // (il se paie en diamants : il ne prend rien sur l'argent)
   if (g.beers.some((b) => b.kegs.length) && !g.barmanOn && g.gems >= g.barmanCost) g.hireBarman();
-  // avant de partir, on remplit la file de brassins (en bouteilles, la gamme à tour de rôle)
-  for (let i = 0; g.beers.length && g.planRoom > 0 && i < 500; i++) g.planBrew(g.beers[i % g.beers.length]!.id, 'bottle');
+  // avant de partir, on remplit la file de brassins (en bouteilles, la gamme à tour de rôle),
+  // en laissant deux places pour les fûts du bar au retour
+  for (let i = 0; g.beers.length && g.planRoom > 2 && i < 500; i++) g.planBrew(g.beers[i % g.beers.length]!.id, 'bottle');
 }
 
 const done = () => STATION_ORDER.every((id) => g.level(id) >= MAX_LEVEL) && g.storageLevel >= STORAGE.length && g.nextSlotCost == null && g.barLevel >= BAR.length && g.computerLevel >= COMPUTERS.length && g.tankCost('fermenter') == null && g.tankCost('conditioning') == null;

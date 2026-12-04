@@ -76,7 +76,7 @@ En bas, au **premier plan**, la ligne d'embouteillage déroule le parcours de ch
 5. **Gamme** : une bière de la gamme se rebrasse en la programmant dans la file. Un essai lancé par le joueur passe toujours en priorité, et s'il trouve le moulin occupé, il attend son tour. L'étiquette reste modifiable.
 6. **Vendre**, de deux façons :
    - des **commandes** arrivent sur l'ordinateur du bureau, envoyées par une clientèle variée. On les remplit et on les envoie : elles sont payées aussitôt, et bien mieux que le reste ;
-   - le **grossiste** reprend automatiquement le surplus, à petit prix ;
+   - le **grossiste** reprend automatiquement le surplus, sans quota, à peine plus cher que son coût de production ;
    - le **bar** sert des verres tirés des **fûts** branchés dans sa cave, même appli fermée. Il fait surtout connaître la marque.
    Chaque brassin se fait **en bouteilles ou en fûts**, et on peut **programmer les prochains brassins**.
 7. **Progresser** : améliorer les machines (volume, cadence, qualité), agrandir le stockage, le bar et l'ordinateur, ouvrir de nouvelles places dans la gamme. On peut améliorer une machine même pendant un brassin.
@@ -289,9 +289,9 @@ L'ordinateur du bureau rassemble les applications **Commandes**, **Tendances** e
 | Intelligence logistique | 6 | 2 M€ |
 
 ## Le grossiste
-Le grossiste reprend n'importe quelle bouteille buvable, à environ la moitié du prix d'une commande : 1,40 € × (0,6 + 0,8 × qualité), soit 1,18 € à 1,96 € la bouteille. Les ingrédients et la bouteille coûtent environ 0,46 € (blonde de Gaston) à 0,65 € (recette très maltée) : il reste rentable, avec une marge d'au moins ×1,8. Par défaut, il reprend **automatiquement le surplus**, même appli fermée : tout ce qui dépasse la moitié du stockage, la bière la plus en stock d'abord. L'autre moitié reste pour les commandes. L'application Grossiste permet de couper cette vente automatique, ou de vendre à la main une caisse ou tout le stock d'une bière.
+Le grossiste est un **filet de sécurité, pas une source de profit** : il reprend tout ce qui se boit, bouteilles et fûts, **sans quota**, au **coût de production plus 10 %** (ingrédients et contenant, au prix des machines du moment), soit environ 0,50 € à 0,72 € la bouteille. Le joueur ne manque donc jamais de quoi relancer la production ; pour gagner de l'argent, il faut livrer des commandes et servir au bar. Par défaut, il reprend **automatiquement** ce qui empêche la production de continuer (stockage plein), même appli fermée, les bouteilles avant les fûts : programmer n'est alors limité que par la file. L'application Grossiste affiche son prix par bouteille pour chaque bière, permet de couper la vente automatique, ou de vendre à la main une caisse, un fût ou tout le stock d'une bière. Le Grossiste généreux (boost) paie 50 % de plus.
 
-Le grossiste reprend chaque jour une quantité limitée de chaque bière (4 à 24 brassins selon sa popularité). **Pendant un boost de production, il suit la cadence** : son quota est multiplié par celui des machines (×2 ou ×3), ou par 1,5 pendant une Levure express. Le Grossiste sans limite (boost) lève le quota. Sans ça, produire plus ne rapporterait rien et les boosts des machines seraient inutiles.
+Le boost « Grossiste sans limite » n'existe plus : une ancienne partie où il était en cours récupère ses 50 💎.
 
 ## Gamme : l'étagère
 La gamme est une étagère de grandes bouteilles portant leur étiquette. À côté de la dernière, une silhouette « + » permet d'acheter une nouvelle place (8 au maximum) ; un essai gardé vient la remplir. Prix des places : 150 €, 8 000 €, 50 000 €, 200 000 €, 600 000 €, 1,5 M€ puis 3 M€.

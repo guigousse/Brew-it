@@ -105,7 +105,7 @@ const EFFECT_ICON: Record<BoostChannel, IconId> = { brew: 'brew', yeast: 'flask'
 const EFFECT_NAME: Record<BoostChannel, string> = { brew: tl('Machines'), yeast: tl('Fermentation et garde'), bar: tl('Clients du bar'), wholesale: tl('Grossiste') };
 /** Icône de chaque boost, dans le magasin. */
 const BOOST_ICON: Record<BoostId, IconId> = {
-  rush: 'flame', cadence: 'fast2', nightShift: 'moon', fullSpeed: 'fast3', yeast: 'yeast', happyHour: 'mug', buzz: 'bubble', broker: 'truck', openGate: 'crate', prospect: 'envelope',
+  rush: 'flame', cadence: 'fast2', nightShift: 'moon', fullSpeed: 'fast3', yeast: 'yeast', happyHour: 'mug', buzz: 'bubble', broker: 'truck', prospect: 'envelope',
 };
 /** L'événement qu'ouvre chaque objet d'événement de la décoration. */
 const DECOR_EVENT: Partial<Record<DecorId, 'darts' | 'foot' | 'party'>> = { darts: 'darts', tv: 'foot', disco: 'party' };
@@ -132,7 +132,6 @@ function boostShort(b: BoostDef): string {
   if (!b.channel) return tl('immédiat');
   if (b.channel === 'bar') return tl('clients ×{0}{1} · {2}', n(b.mult), b.priceMult ? tl(' · verres −{0} %', Math.round((1 - b.priceMult) * 100)) : '', dur);
   if (b.channel === 'wholesale') return tl('prix ×{0} · {1}', n(b.mult), dur);
-  if (b.id === 'openGate') return tl('sans limite · {0}', dur);
   return tl('×{0} · {1}', n(b.mult), dur);
 }
 
@@ -155,8 +154,8 @@ function blockedHint(res: { ends: number[]; blocked: 'storage' | 'money' | 'slow
   const after = tl('La file se bloque après {0} brassin{1}', n, n > 1 ? 's' : '');
   if (res.blocked === 'storage') {
     return format === 'keg'
-      ? tl('{0} : le stockage sera plein de fûts. Sers-les au bar, livre des commandes de fûts ou vends-en au grossiste (dans la limite de son quota du jour) ; sinon programme moins de fûts, ou agrandis le stockage.', after)
-      : tl('{0} : le stockage sera plein. Livre des commandes, vends au grossiste (dans la limite de son quota du jour) ou agrandis le stockage.', after);
+      ? tl('{0} : le stockage sera plein de fûts. Sers-les au bar, livre des commandes de fûts ou vends-en au grossiste ; sinon programme moins de fûts, ou agrandis le stockage.', after)
+      : tl('{0} : le stockage sera plein. Livre des commandes, vends au grossiste ou agrandis le stockage.', after);
   }
   if (res.blocked === 'money') return tl('{0} : il n\'y aura plus de quoi payer les ingrédients.', after);
   return tl('La file entière prendra plus de 24 h.');
@@ -2246,7 +2245,7 @@ export class App {
     }
   }
 
-  /** Le grossiste : il reprend bouteilles et fûts à tout moment, à petit prix, dans la limite d'un quota par bière (en litres, rechargé à minuit). */
+  /** Le grossiste : il reprend bouteilles et fûts à tout moment, sans quota, au prix de revient plus 10 %. */
   private wholesaleTab(g: Game, card: HTMLElement): void {
     const auto = h('label', 'toggle');
     const box = h('input');
@@ -2254,7 +2253,7 @@ export class App {
     box.checked = g.autoWholesale;
     box.onchange = () => (g.autoWholesale = box.checked);
     auto.append(box, h('span', '', tl('Vendre automatiquement quand le stockage est plein')));
-    card.append(auto, h('p', 'hint', tl('Bouteilles et fûts, à petit prix, dans la limite d\'un quota par bière qui se recharge à minuit. Plus une bière est populaire, plus il en reprend.')));
+    card.append(auto, h('p', 'hint', tl('Il reprend tout, bouteilles et fûts, sans limite, à peine plus cher que ce qu\'ils t\'ont coûté : de quoi toujours pouvoir rebrasser. Pour gagner de l\'argent, livre des commandes.')));
     const beers = g.beers.filter((b) => (b.stock > 0 || b.kegs.length > 0) && b.tasting.quality >= DRINKABLE_MIN);
     if (!beers.length) card.append(h('p', 'hint', tl('Rien en stock.')));
     for (const b of beers) {
@@ -2262,16 +2261,8 @@ export class App {
       const head = h('div', 'stock-line');
       const thumb = h('canvas', 'label-thumb');
       drawLabel(thumb, b.label, b.name);
-      const quota = g.wholesaleQuota(b);
-      const left = g.wholesaleLeft(b);
-      const open = !Number.isFinite(quota); // grossiste sans limite (boost)
-      head.append(thumb, h('span', 'stock-name', b.name), h('span', `ws-quota${left <= 0 ? ' full' : ''}`, open ? tl('sans limite') : `${liters(quota - left)} / ${liters(quota)}`));
-      const bar = h('div', 'ws-bar');
-      const fill = h('div', 'ws-fill');
-      fill.style.width = `${open ? 0 : Math.min(100, quota ? (100 * (quota - left)) / quota : 100)}%`;
-      bar.append(fill);
-      box.append(head, bar);
-      const perL = wholesalePrice(b.tasting) / BOTTLE_L;
+      head.append(thumb, h('span', 'stock-name', b.name), h('span', 'ws-quota', tl('{0} la bouteille', money(Math.round(g.wholesalePerLiter(b, 'bottle') * BOTTLE_L * 100) / 100))));
+      box.append(head);
       const row = (format: Format, have: number, what: string, one: { n: number; label: string }) => {
         if (have <= 0) return;
         const can = g.wholesaleSellable(b, format);
@@ -2290,8 +2281,8 @@ export class App {
         };
         if (can > one.n) el.append(sell(one.n, one.label));
         const kegL = [...b.kegs].sort((x, y) => x - y).slice(0, can).reduce((s, k) => s + k * GLASS_L, 0);
-        const value = (format === 'bottle' ? can * BOTTLE_L : kegL) * perL;
-        el.append(sell(can, can > 0 ? `${can === have ? tl('Tout') : can} · ${moneyInt(value)}` : tl('Quota atteint')));
+        const value = (format === 'bottle' ? can * BOTTLE_L : kegL) * g.wholesalePerLiter(b, format);
+        el.append(sell(can, `${can === have ? tl('Tout') : can} · ${moneyInt(value)}`));
         box.append(el);
       };
       row('bottle', b.stock, tl('{0} btl', b.stock), { n: CRATE, label: '1 caisse' });
@@ -3133,10 +3124,8 @@ export class App {
         // un cadran qui se vide en balayant au fil du boost, et le temps qui reste au centre
         const el = h('button', `boost-chip effect-${b.ch}`);
         const face = h('span', 'boost-chip-face');
-        // le grossiste sans limite : une caisse marquée « ∞ »
-        const gate = b.id === 'openGate';
-        face.append(h('span', 'boost-chip-dial'), iconCanvas(gate ? 'crate' : EFFECT_ICON[b.ch], 2), h('span', 'boost-chip-time'));
-        el.append(face, h('span', 'boost-chip-mult', gate ? '∞' : tl('×{0}', mult(b.id).toLocaleString(locale))));
+        face.append(h('span', 'boost-chip-dial'), iconCanvas(EFFECT_ICON[b.ch], 2), h('span', 'boost-chip-time'));
+        el.append(face, h('span', 'boost-chip-mult', tl('×{0}', mult(b.id).toLocaleString(locale))));
         el.onclick = () => this.openShop('boosts');
         this.boostHud.append(el);
       }
@@ -3148,7 +3137,7 @@ export class App {
       const t = dialTime(left);
       const span = el.querySelector('.boost-chip-time')!;
       if (span.textContent !== t) span.textContent = t;
-      el.setAttribute('aria-label', tl('{0} : encore {1}', b.id === 'openGate' ? tl('Grossiste sans limite') : tl('{0} ×{1}', EFFECT_NAME[b.ch], mult(b.id).toLocaleString(locale)), duration(left)));
+      el.setAttribute('aria-label', tl('{0} : encore {1}', tl('{0} ×{1}', EFFECT_NAME[b.ch], mult(b.id).toLocaleString(locale)), duration(left)));
     });
   }
 
