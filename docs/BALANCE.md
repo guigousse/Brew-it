@@ -121,6 +121,8 @@ Fin de partie selon la marge (`npm run balance 50`, 4 visites par jour, sans dia
 |---|---|---|---|---|---|---|---|---|---|---|
 | Fin | non finie au J50 | non finie au J50 | J43,8 | J36,9 | **J29,3 à J33,5** (3 tirages) | J28,5 | J25,8 | J24,8 | J17,8 | J13,5 |
 
+**Vente pour financer la production** : quand le prochain brassin attend de l'argent, le grossiste automatique vend juste de quoi le payer. La production ne s'arrête plus pendant les absences : à × 1,75, la fin passe à J26,5 / J27,8 / J32,5 (3 tirages). Une marge plus basse tombe dans la zone instable (× 1,7 : J29 à J45 ; × 1,65 : J35 à J40 ; × 1,6 : non finie), on garde donc × 1,75.
+
 Très sensible sous × 1,6 : sans assez de marge, les premières améliorations n'arrivent pas, et le bar et les commandes ne décollent jamais. À × 1,75, la partie retrouve la durée d'avant (J31 avec le quota) : bar ~1,9 M€, commandes ~7 M€ (≈ 260 livrées), grossiste ~20 M€ ; 16 à 18 % de visites sans achat.
 
 ## Tableau de commandes, grossiste (v7)

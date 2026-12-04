@@ -366,6 +366,33 @@ describe('jeu', () => {
     expect(beer.kegs).toHaveLength(8); // 15 places : 2 fûts
   });
 
+  it('vente automatique : quand le prochain brassin attend de l\'argent, le grossiste reprend de quoi le payer', () => {
+    const g = withBeer(0);
+    runUntil(g, () => g.batches.length === 0);
+    const beer = g.beers[0]!;
+    beer.pop = 0;
+    beer.stock = 60;
+    g.money = 0;
+    g.plan = [{ beerId: beer.id, format: 'bottle', count: 1 }];
+    const cost = g.brewCost(beer.recipe, g.batchLiters, 'bottle');
+    expect(g.fundsShortfall).toBeCloseTo(cost);
+    g.step(1); // vente
+    g.step(1); // lancement
+    expect(beer.stock).toBeLessThan(60);
+    expect(beer.stock).toBeGreaterThan(0); // juste ce qu'il faut, pas tout le stock
+    expect(g.batches).toHaveLength(1);
+    expect(g.money).toBeGreaterThanOrEqual(0);
+    // sans vente automatique, on n'y touche pas
+    const h = withBeer(0);
+    runUntil(h, () => h.batches.length === 0);
+    h.autoWholesale = false;
+    h.beers[0]!.stock = 60;
+    h.money = 0;
+    h.plan = [{ beerId: h.beers[0]!.id, format: 'bottle', count: 1 }];
+    h.step(2);
+    expect(h.beers[0]!.stock).toBe(60);
+  });
+
   it('le volume vendu se compte en litres : verres de 25 cl, bouteilles et fûts', () => {
     const g = withBeer(0);
     g.autoWholesale = false;

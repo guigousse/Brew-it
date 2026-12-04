@@ -437,8 +437,10 @@ export class Game {
    * (le brassin est gratuit) pour que le joueur puisse toujours repartir.
    */
   get broke(): boolean {
-    // rien ne peut rapporter d'argent : ni brassin en cours, ni fût qui coule, ni commande à remplir avec le stock
-    return this.money < this.brewCost(this.recipe, this.batchLiters, this.brewFormat) && this.batches.length === 0 && !this.barServing && this.readyOrders.length === 0;
+    // rien ne peut rapporter d'argent : ni brassin en cours, ni fût qui coule, ni commande à remplir avec le stock,
+    // ni bière que le grossiste reprendrait tout seul
+    return this.money < this.brewCost(this.recipe, this.batchLiters, this.brewFormat) && this.batches.length === 0 && !this.barServing && this.readyOrders.length === 0
+      && !(this.autoWholesale && this.beers.some((b) => this.wholesaleSellable(b, 'bottle') > 0 || this.wholesaleSellable(b, 'keg') > 0));
   }
 
   /** Bouteilles d'une bière encore sur la ligne (pas encore rangées). */
@@ -1721,12 +1723,45 @@ export class Game {
     return Math.max(0, need);
   }
 
+  /** Argent qui manque pour lancer le prochain brassin de la file (la ligne est libre, seul l'argent le retient). */
+  get fundsShortfall(): number {
+    const head = this.plan[0];
+    const beer = head && this.beer(head.beerId);
+    if (!head || !beer || this.queued || this.batchAt('mill')) return 0;
+    return Math.max(0, this.brewCost(beer.recipe, this.batchLiters, head.format) - this.money);
+  }
+
+  /**
+   * Vente automatique : quand le prochain brassin attend de l'argent, le grossiste reprend juste de quoi le payer.
+   * Les bouteilles d'abord (la bière la plus en stock), puis les fûts.
+   */
+  private sellToFund(): void {
+    let need = this.fundsShortfall;
+    if (need <= 0) return;
+    for (const format of ['bottle', 'keg'] as const) {
+      while (need > 0) {
+        let best: Beer | undefined;
+        for (const b of this.beers) {
+          if (this.wholesaleSellable(b, format) <= 0) continue;
+          if (!best || this.wholesaleSellable(b, format) > this.wholesaleSellable(best, format)) best = b;
+        }
+        if (!best) break;
+        const unit = this.wholesalePerLiter(best, format) * (format === 'bottle' ? BOTTLE_L : Math.min(...best.kegs) * GLASS_L);
+        const n = Math.min(this.wholesaleSellable(best, format), Math.max(1, Math.ceil(need / Math.max(0.01, unit))));
+        const r = this.sellWholesale(best.id, n, format);
+        if (!r.ok) break;
+        need -= r.amount ?? 0;
+      }
+    }
+  }
+
   /**
    * Vente automatique : seulement quand le stockage est plein (la production attend de la place), le grossiste reprend
    * de quoi la débloquer. Les bouteilles d'abord (elles prennent plus de place par litre),
    * puis les fûts ; la bière qui occupe le plus de place d'abord.
    */
   private sellWhenFull(): void {
+    this.sellToFund();
     let need = this.storageShortfall;
     for (const format of ['bottle', 'keg'] as const) {
       while (need > 0) {
