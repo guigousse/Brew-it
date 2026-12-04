@@ -60,6 +60,8 @@ interface Step {
   /** Les fiches et fenêtres où l'étape reste affichée (ailleurs, elle attend qu'on les ferme). */
   sheets?: readonly string[];
   modals?: readonly string[];
+  /** Gaston se tait (ni bulle ni doigt) : l'écran parle de lui-même ; seul l'élément montré reste touchable. */
+  quiet?: (g: Game, host: TourHost) => boolean;
 }
 
 const ROOM_NAME: Record<TourView, string> = { office: tl('au bureau'), workshop: tl('à l\'atelier'), storage: tl('au stockage'), bar: tl('au bar'), shop: tl('au magasin') };
@@ -121,6 +123,8 @@ export const TOUR: readonly Step[] = [
   },
   {
     view: 'workshop', modals: ['taste', 'label'], done: (g) => g.beers.length > 0,
+    // l'éditeur d'étiquette affiche lui-même le conseil de Gaston : sa bulle ne le cache pas
+    quiet: (_, h) => h.modal() === 'label',
     target: (g, h) => (h.modal() === 'taste' ? 'tasteKeep' : h.modal() === 'label' ? 'labelCard' : g.tastable ? 'taste' : undefined),
     text: (g, h) => (h.modal() === 'taste' ? tl('Le verdict du jury… euh, le mien ! Garde-la dans ta gamme.')
       : h.modal() === 'label' ? tl('Baptise ta bière : un nom, des couleurs, puis « Valider l\'étiquette ».')
@@ -335,7 +339,8 @@ export class Tour {
         this.actions.append(skip);
       }
     }
-    this.bubble.classList.remove('hidden');
+    const quiet = !!s.quiet?.(g, this.host);
+    this.bubble.classList.toggle('hidden', quiet);
     const r = union(el);
     const visible = !!r && r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
     if (!visible) {
@@ -358,7 +363,7 @@ export class Tour {
     const y = low ? r.top + Math.min(10, r.height / 3) - fh : r.bottom - Math.min(10, r.height / 3);
     Object.assign(this.finger.style, { left: `${Math.round(cx - TIP_X * SCALE)}px`, top: `${Math.round(y)}px` });
     this.finger.classList.toggle('down', low);
-    this.finger.classList.remove('hidden');
+    this.finger.classList.toggle('hidden', quiet);
     // la bulle ne cache pas ce qu'elle montre
     this.bubble.classList.toggle('low', r.top + r.height / 2 < window.innerHeight * 0.5);
   }

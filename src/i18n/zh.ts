@@ -931,5 +931,18 @@ const dict: Record<string, string> = {
   "Dernière chose : retournons à l'atelier.": "最后一件事：回车间吧。",
   "Parfait ! Tes brassins partent tout seuls, même appli fermée : reviens récolter tes gains, et double-les avec une pub. Prochain objectif : améliorer tes machines (la flèche verte te prévient). Bonne brasse !": "完美！即使关闭应用，你的酿造也会自动进行：回来领取收益，还能看广告翻倍。下一个目标：升级机器（绿色箭头会提醒你）。酿酒愉快！",
   "À moi de jouer !": "轮到我了！",
+  "Comment s'appelle ta bière ?": "你的啤酒叫什么名字？",
+  "Sa silhouette sur l'étagère.": "它在货架上的瓶型。",
+  "La forme de l'étiquette.": "酒标的形状。",
+  "La couleur de fond.": "底色。",
+  "Un motif, et sa couleur.": "图案及其颜色。",
+  "Le petit dessin au centre.": "中间的小图标。",
+  "Texte": "文字",
+  "La police du nom, et sa couleur.": "名字的字体及颜色。",
+  "Gaston : « Baptise ta bière, étape par étape. Valide quand tu veux ! »": "Gaston：「一步步给你的啤酒起名。随时都可以确认！」",
+  "Étape {0}/{1} · {2}": "第 {0}/{1} 步 · {2}",
+  "‹ Précédent": "‹ 上一步",
+  "Suivant ›": "下一步 ›",
+  "Valider maintenant": "现在确认",
 };
 export default dict;

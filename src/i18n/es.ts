@@ -931,5 +931,18 @@ const dict: Record<string, string> = {
   "Dernière chose : retournons à l'atelier.": "Una última cosa: volvamos al taller.",
   "Parfait ! Tes brassins partent tout seuls, même appli fermée : reviens récolter tes gains, et double-les avec une pub. Prochain objectif : améliorer tes machines (la flèche verte te prévient). Bonne brasse !": "¡Perfecto! Tus elaboraciones salen solas, incluso con la app cerrada: vuelve a recoger tus ganancias y duplícalas con un anuncio. Próximo objetivo: mejorar tus máquinas (la flecha verde te avisará). ¡Buena elaboración!",
   "À moi de jouer !": "¡Me toca jugar!",
+  "Comment s'appelle ta bière ?": "¿Cómo se llama tu cerveza?",
+  "Sa silhouette sur l'étagère.": "Su silueta en la estantería.",
+  "La forme de l'étiquette.": "La forma de la etiqueta.",
+  "La couleur de fond.": "El color de fondo.",
+  "Un motif, et sa couleur.": "Un motivo y su color.",
+  "Le petit dessin au centre.": "El pequeño dibujo del centro.",
+  "Texte": "Texto",
+  "La police du nom, et sa couleur.": "La fuente del nombre y su color.",
+  "Gaston : « Baptise ta bière, étape par étape. Valide quand tu veux ! »": "Gaston: «Bautiza tu cerveza paso a paso. ¡Valida cuando quieras!»",
+  "Étape {0}/{1} · {2}": "Paso {0}/{1} · {2}",
+  "‹ Précédent": "‹ Anterior",
+  "Suivant ›": "Siguiente ›",
+  "Valider maintenant": "Validar ahora",
 };
 export default dict;

@@ -931,5 +931,18 @@ const dict: Record<string, string> = {
   "Dernière chose : retournons à l'atelier.": "One last thing: back to the workshop.",
   "Parfait ! Tes brassins partent tout seuls, même appli fermée : reviens récolter tes gains, et double-les avec une pub. Prochain objectif : améliorer tes machines (la flèche verte te prévient). Bonne brasse !": "Perfect! Your brews start on their own, even with the app closed: come back to collect your earnings, and double them with an ad. Next goal: upgrade your machines (the green arrow will tell you). Happy brewing!",
   "À moi de jouer !": "My turn to play!",
+  "Comment s'appelle ta bière ?": "What's your beer called?",
+  "Sa silhouette sur l'étagère.": "Its shape on the shelf.",
+  "La forme de l'étiquette.": "The shape of the label.",
+  "La couleur de fond.": "The background colour.",
+  "Un motif, et sa couleur.": "A pattern, and its colour.",
+  "Le petit dessin au centre.": "The little emblem in the middle.",
+  "Texte": "Text",
+  "La police du nom, et sa couleur.": "The name's font, and its colour.",
+  "Gaston : « Baptise ta bière, étape par étape. Valide quand tu veux ! »": "Gaston: “Name your beer, step by step. Confirm whenever you like!”",
+  "Étape {0}/{1} · {2}": "Step {0}/{1} · {2}",
+  "‹ Précédent": "‹ Back",
+  "Suivant ›": "Next ›",
+  "Valider maintenant": "Confirm now",
 };
 export default dict;

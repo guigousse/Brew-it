@@ -326,7 +326,7 @@ Voir [BALANCE.md](BALANCE.md) : l'audit, les objectifs de rythme et le joueur si
 
 1. **Accueil** : « Bienvenue chez toi ! Moi c'est Gaston, vieux maître brasseur. Cette brasserie est la tienne, et on va en faire la meilleure du pays ! Touche simplement ce que je te montre du doigt. »
 2. **Premier brassin** : l'atelier, Brasser, « Brasser l'essai ». Pendant la visite, l'essai va très vite : la première bouteille sort en moins de 5 secondes.
-3. **Dégustation** : goûter, « Garder cette bière », puis **la baptiser** (nom et couleurs de l'étiquette) : le joueur s'attache à sa bière.
+3. **Dégustation** : goûter, « Garder cette bière », puis **la baptiser** (nom et couleurs de l'étiquette) : le joueur s'attache à sa bière. Pendant l'étiquette, la bulle et le doigt de Gaston s'effacent ; son conseil s'affiche dans l'éditeur.
 4. **Première commande** : une lettre arrive tout de suite au bureau (une commande de démarrage, que la blonde suffit à remplir) ; l'ordinateur, Commandes, « Envoyer » : de l'argent, et un diamant en pourboire.
 5. **Programmer des brassins** (3 en bouteilles, guidés écran par écran dans l'assistant) : la brasserie tourne même appli fermée, il y aura des gains à récolter au retour.
 6. **Le mot de la fin** : « reviens récolter tes gains, et double-les avec une pub. Prochain objectif : améliorer tes machines (la flèche verte te prévient) » ; « À moi de jouer ! ».
@@ -334,3 +334,7 @@ Voir [BALANCE.md](BALANCE.md) : l'audit, les objectifs de rythme et le joueur si
 **Seul ce que montre Gaston répond au doigt** : des caches transparents couvrent le reste de l'écran ; toucher ailleurs fait trembler la bulle et taper le doigt. Sur une étape à « Suivant », seul le bouton fait avancer. La dégustation, l'étiquette, l'ordinateur et l'assistant Brasser sont guidés de l'intérieur (la bulle passe au-dessus). « Passer la visite » reste toujours possible. Hors de la pièce de l'étape, Gaston montre l'onglet pour y revenir ; une étape déjà accomplie passe toute seule.
 
 Si le joueur n'a plus d'argent et que rien ne peut en rapporter (aucun brassin en cours, aucun fût qui coule, aucune commande remplissable avec le stock), Gaston avance les ingrédients, y compris pour les brassins programmés.
+
+
+## Éditeur d'étiquette
+**Étape par étape** : l'aperçu reste en haut (l'étiquette en grand et la bouteille, mis à jour à chaque choix), puis un élément à la fois, avec « Étape 2/7 · Bouteille », une phrase, et des pastilles pour sauter à une étape : **Nom**, **Bouteille**, **Forme**, **Fond**, **Motif** (et sa couleur), **Emblème** (et la pierre du diamant), **Texte** (police et couleur). « ‹ Précédent » / « Suivant › », « Valider l'étiquette » à la dernière étape, et « Valider maintenant » à tout moment. Ce qui n'est pas débloqué porte un cadenas et renvoie au magasin.

@@ -2466,13 +2466,16 @@ export class App {
   }
 
   /**
-   * Éditeur d'étiquette : forme, fond, motif, couleurs, emblème, police ; aperçu en direct.
-   * Ce qui n'est pas débloqué porte un cadenas et renvoie au magasin. `base` est l'étiquette d'origine :
+   * Éditeur d'étiquette, étape par étape : l'aperçu en haut (l'étiquette en grand et la bouteille), puis un élément à
+   * la fois : nom, bouteille, forme, fond, motif, emblème, texte. « Précédent » / « Suivant », et « Valider » à tout
+   * moment. Ce qui n'est pas débloqué porte un cadenas et renvoie au magasin. `base` est l'étiquette d'origine :
    * ce qu'elle porte déjà reste utilisable.
    */
   openLabelEditor(name: string, initial: Label, onDone: (name: string, label: Label) => void, base: Label = initial): void {
     const label: Label = { ...initial };
+    const g = this.game();
     const card = this.modalCard(tl('Ton étiquette'));
+    card.classList.add('label-card');
     const preview = h('div', 'label-preview');
     const big = h('canvas', 'label-big');
     const bottle = h('div', 'shelf-bottle');
@@ -2480,24 +2483,17 @@ export class App {
     const small = h('canvas', 'shelf-label');
     bottle.append(glass, small);
     preview.append(big, bottle);
-    const input = h('input', 'name-input');
-    input.maxLength = 22;
-    input.placeholder = tl('Nom de ta bière');
-    input.value = name;
-    let stones: HTMLElement | null = null;
+    let beerName = name;
     const redraw = () => {
-      stones?.classList.toggle('hidden', label.emblem !== 'gem');
-      drawLabel(big, label, input.value);
-      drawLabel(small, label, input.value);
+      drawLabel(big, label, beerName);
+      drawLabel(small, label, beerName);
       drawShelfBottle(glass, 'beer', label.bottle);
       const spot = labelSpot(label.bottle);
       Object.assign(small.style, { left: `${spot.x * BOTTLE_SCALE}px`, top: `${spot.y * BOTTLE_SCALE}px` });
     };
-    const g = this.game();
-    input.oninput = redraw;
-    card.append(preview, h('div', 'section-title', tl('Nom')), input);
     const isOpen = (kind: UnlockKind, value: string) => g.isUnlocked(kind, value) || String(base[kind]) === value;
-    const chooser = <K extends keyof Label>(title: string, key: K, options: { id: Label[K]; name: string }[], kind?: UnlockKind) => {
+    // un choix parmi des options (les verrouillées renvoient au magasin)
+    const chooser = <K extends keyof Label>(box: HTMLElement, key: K, options: { id: Label[K]; name: string }[], kind?: UnlockKind) => {
       const row = h('div', 'chips');
       for (const o of options) {
         const open = !kind || isOpen(kind, String(o.id));
@@ -2507,12 +2503,13 @@ export class App {
           label[key] = o.id;
           row.querySelectorAll('.chip').forEach((y) => y.classList.toggle('active', y === c));
           redraw();
+          if (key === 'emblem') show();
         });
         row.append(c);
       }
-      card.append(h('div', 'section-title', title), row);
+      box.append(row);
     };
-    const colors = (title: string, key: 'bg' | 'patternColor' | 'textColor') => {
+    const colors = (box: HTMLElement, title: string, key: 'bg' | 'patternColor' | 'textColor') => {
       const row = h('div', 'swatches');
       for (const col of LABEL_COLORS) {
         const sw = this.btn(`swatch${label[key] === col ? ' active' : ''}`, '', () => {
@@ -2524,34 +2521,70 @@ export class App {
         sw.setAttribute('aria-label', col);
         row.append(sw);
       }
-      card.append(h('div', 'section-title', title), row);
+      if (title) box.append(h('div', 'section-title', title));
+      box.append(row);
     };
-    chooser(tl('Bouteille'), 'bottle', BOTTLES, 'bottle');
-    chooser(tl('Forme'), 'shape', SHAPES, 'shape');
-    colors(tl('Fond'), 'bg');
-    chooser(tl('Motif'), 'pattern', PATTERNS, 'pattern');
-    colors(tl('Couleur du motif'), 'patternColor');
-    chooser(tl('Emblème'), 'emblem', EMBLEMS, 'emblem');
-    // logo diamant : le choix de la pierre
-    stones = h('div', 'gem-stones');
-    const stoneRow = h('div', 'swatches');
-    for (const st of GEMSTONES) {
-      const sw = this.btn(`swatch stone${(label.gem ?? 'diamond') === st.id ? ' active' : ''}`, '', () => {
-        label.gem = st.id;
-        stoneRow.querySelectorAll('.swatch').forEach((x) => x.classList.toggle('active', x === sw));
-        redraw();
-      });
-      sw.style.background = `linear-gradient(135deg, ${st.a} 0 22%, ${st.b} 22% 55%, ${st.d} 55%)`;
-      sw.setAttribute('aria-label', st.name);
-      sw.title = st.name;
-      stoneRow.append(sw);
-    }
-    stones.append(h('div', 'section-title', tl('Pierre du diamant')), stoneRow);
-    card.append(stones);
-    chooser(tl('Police du nom'), 'font', FONTS);
-    colors(tl('Couleur du texte et du contour'), 'textColor');
-    card.classList.add('label-card');
-    card.append(this.btn('btn primary big label-done', tl('Valider l\'étiquette'), () => onDone(input.value, label)));
+    // les étapes : un titre, une phrase, et ce qu'on choisit
+    const steps: { title: string; hint: string; fill: (box: HTMLElement) => void }[] = [
+      { title: tl('Nom'), hint: tl('Comment s\'appelle ta bière ?'), fill: (box) => {
+        const input = h('input', 'name-input');
+        input.maxLength = 22;
+        input.placeholder = tl('Nom de ta bière');
+        input.value = beerName;
+        input.oninput = () => { beerName = input.value; redraw(); };
+        box.append(input);
+      } },
+      { title: tl('Bouteille'), hint: tl('Sa silhouette sur l\'étagère.'), fill: (box) => chooser(box, 'bottle', BOTTLES, 'bottle') },
+      { title: tl('Forme'), hint: tl('La forme de l\'étiquette.'), fill: (box) => chooser(box, 'shape', SHAPES, 'shape') },
+      { title: tl('Fond'), hint: tl('La couleur de fond.'), fill: (box) => colors(box, '', 'bg') },
+      { title: tl('Motif'), hint: tl('Un motif, et sa couleur.'), fill: (box) => { chooser(box, 'pattern', PATTERNS, 'pattern'); colors(box, tl('Couleur du motif'), 'patternColor'); } },
+      { title: tl('Emblème'), hint: tl('Le petit dessin au centre.'), fill: (box) => {
+        chooser(box, 'emblem', EMBLEMS, 'emblem');
+        if (label.emblem !== 'gem') return;
+        // logo diamant : le choix de la pierre
+        const stoneRow = h('div', 'swatches');
+        for (const st of GEMSTONES) {
+          const sw = this.btn(`swatch stone${(label.gem ?? 'diamond') === st.id ? ' active' : ''}`, '', () => {
+            label.gem = st.id;
+            stoneRow.querySelectorAll('.swatch').forEach((x) => x.classList.toggle('active', x === sw));
+            redraw();
+          });
+          sw.style.background = `linear-gradient(135deg, ${st.a} 0 22%, ${st.b} 22% 55%, ${st.d} 55%)`;
+          sw.setAttribute('aria-label', st.name);
+          sw.title = st.name;
+          stoneRow.append(sw);
+        }
+        box.append(h('div', 'section-title', tl('Pierre du diamant')), stoneRow);
+      } },
+      { title: tl('Texte'), hint: tl('La police du nom, et sa couleur.'), fill: (box) => { chooser(box, 'font', FONTS); colors(box, tl('Couleur du texte et du contour'), 'textColor'); } },
+    ];
+    let at = 0;
+    const head = h('div', 'label-step-head');
+    const dots = h('div', 'label-dots');
+    const box = h('div', 'label-step');
+    const nav = h('div', 'label-nav');
+    // pendant la visite, le conseil de Gaston s'affiche ici (sa bulle ne cache pas l'éditeur)
+    if (g.tips < TUTO_DONE) card.append(h('p', 'hint label-tip', tl('Gaston : « Baptise ta bière, étape par étape. Valide quand tu veux ! »')));
+    card.append(preview, head, dots, box, nav);
+    const done = () => onDone(beerName, label);
+    const show = () => {
+      const st = steps[at]!;
+      head.replaceChildren(h('span', 'section-title', tl('Étape {0}/{1} · {2}', at + 1, steps.length, st.title)), h('span', 'hint', st.hint));
+      dots.replaceChildren(...steps.map((x, i) => {
+        const d = this.btn(`label-dot${i === at ? ' active' : i < at ? ' done' : ''}`, '', () => { at = i; show(); });
+        d.setAttribute('aria-label', x.title);
+        return d;
+      }));
+      box.replaceChildren();
+      st.fill(box);
+      const prev = this.btn('btn', tl('‹ Précédent'), () => { at--; show(); });
+      prev.disabled = at === 0;
+      const last = at === steps.length - 1;
+      const next = last ? this.btn('btn primary label-done', tl('Valider l\'étiquette'), done) : this.btn('btn primary', tl('Suivant ›'), () => { at++; show(); });
+      nav.replaceChildren(prev, next);
+      if (!last) nav.append(this.btn('label-quick label-done', tl('Valider maintenant'), done));
+    };
+    show();
     redraw();
     void document.fonts?.ready.then(redraw);
   }
