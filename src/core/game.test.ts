@@ -961,6 +961,20 @@ describe('emplacements du tableau des commandes', () => {
 });
 
 describe('personnel', () => {
+  it('un contrat de 8 h se paie en diamants : barman 3, livreur 4, apprenti 3', () => {
+    const g = withBeer(1e6);
+    for (const id of STATION_ORDER) g.stations[id] = { level: 5 };
+    g.gems = 10;
+    const money = g.money;
+    expect(g.hire('courier').ok).toBe(true);
+    expect(g.gems).toBe(6);
+    expect(g.money).toBe(money);
+    expect(g.hire('apprentice').ok).toBe(true);
+    expect(g.hireBarman().ok).toBe(true);
+    expect(g.gems).toBe(0);
+    expect(g.hire('courier').ok).toBe(false); // plus assez de diamants pour prolonger
+  });
+
   it('les postes dépendent du niveau de la brasserie', () => {
     const g = withBeer(1e6);
     expect(g.staffSlots).toBe(1);
@@ -1029,7 +1043,7 @@ describe('mobilier et étiquettes', () => {
     g.hire('courier');
     const back = Game.fromJSON(JSON.parse(JSON.stringify(g.toJSON())));
     expect(back.isUnlocked('emblem', 'bee')).toBe(true);
-    expect(back.gems).toBe(40);
+    expect(back.gems).toBe(40 - 4); // le livreur se paie en diamants (4 💎 les 8 h)
     expect(back.boostMult('brew')).toBe(2);
     expect(back.staffOn('courier')).toBe(true);
   });

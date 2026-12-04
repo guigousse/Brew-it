@@ -2,13 +2,13 @@ import { brew, GASTON_RECIPE, DRINKABLE_MIN, REF_LITERS, type Actual, type Level
 import { EventBus } from './events';
 import type { Label } from './label';
 import { PARTY } from './market';
-import { AD_EXTEND, AD_REF, adById, adCost, ADS, BAR, BAR_BASE_SHARE, BAR_MIN_QUALITY, GLASS_L, glassPrice, kegGlasses, kegLiters, kegSpace, PARTY_COST, BARMAN, BARMAN_COST, barEventById, SHOP_ITEMS, variety, type AdDef, type AdId, type BarEventId, type ShopItemId } from './market';
+import { AD_EXTEND, AD_REF, adById, adCost, ADS, BAR, BAR_BASE_SHARE, BAR_MIN_QUALITY, GLASS_L, glassPrice, kegGlasses, kegLiters, kegSpace, PARTY_COST, BARMAN, barEventById, SHOP_ITEMS, variety, type AdDef, type AdId, type BarEventId, type ShopItemId } from './market';
 import { orderGems, CLIENT_TYPES, COMPUTERS, drawOrder, FIRST_ORDER_S, fits, openTypes, ORDER_GAP_MAX_S, ORDER_GAP_MIN_S, PRESTIGE_QUALITY, STARTER_ORDERS, wholesalePrice, type Order } from './orders';
 import { Rng } from './rng';
 import { executeStep } from './brewing/execution';
 import { BREWERY_NAMES, CAPACITY, MAX_LEVEL, STATION_ORDER, stationDuration, upgradeCost, type StationId } from './stations';
 import { CRATE, MAX_RANGE, slotCost, STORAGE } from './warehouse';
-import { APPRENTICE_CHECK_S, APPRENTICE_COST, BOOST_MAX_AHEAD, boostById, GEMS, sameEffect, COURIER_COST, COURIER_ROUND_S, FURNITURE, STAFF_CONTRACT, STAFF_SLOTS, unlockById, isLockable, YEAST_STAGES, DECOR_ORDER, gemPackById, gemPackByProduct, type GemPackId, type DecorId, type BoostChannel, type BoostId, type FurnitureId, type StaffId, type UnlockKind } from './shop';
+import { APPRENTICE_CHECK_S, STAFF_GEMS, BOOST_MAX_AHEAD, boostById, GEMS, sameEffect, COURIER_ROUND_S, FURNITURE, STAFF_CONTRACT, STAFF_SLOTS, unlockById, isLockable, YEAST_STAGES, DECOR_ORDER, gemPackById, gemPackByProduct, type GemPackId, type DecorId, type BoostChannel, type BoostId, type FurnitureId, type StaffId, type UnlockKind } from './shop';
 import { brandPopularity, gainPop, POP_CAP, POP_DECAY, POP_PER_BOTTLE, POP_PER_GLASS, popTarget, TREND_COUNT, TREND_MAX_S, TREND_MIN_S, TRENDS, trendFactor, trendsOf, type Trend } from './trends';
 import { tl } from '../i18n';
 
@@ -922,7 +922,7 @@ export class Game {
   }
 
   get barmanCost(): number {
-    return BARMAN_COST[this.barLevel - 1] ?? BARMAN_COST[0];
+    return STAFF_GEMS.barman;
   }
 
   /** Embauche (ou prolonge) le barman pour 8 h, jusqu'à 24 h d'avance. */
@@ -951,10 +951,9 @@ export class Game {
     return (['barman', 'courier', 'apprentice'] as const).filter((id) => this.staffOn(id)).length;
   }
 
+  /** Prix d'un contrat de 8 h, en diamants. */
   staffCost(id: StaffId): number {
-    if (id === 'barman') return this.barmanCost;
-    const table = id === 'courier' ? COURIER_COST : APPRENTICE_COST;
-    return table[this.breweryLevel - 1] ?? table[0];
+    return STAFF_GEMS[id];
   }
 
   /** Embauche (ou prolonge) un employé pour 8 h, jusqu'à 24 h d'avance ; il faut un poste libre pour un nouveau. */
@@ -964,8 +963,8 @@ export class Game {
     const from = Math.max(this.time, this.staffEnd(id));
     if (from + STAFF_CONTRACT.duration - this.time > STAFF_CONTRACT.maxAhead) return { ok: false, reason: tl('Contrat déjà assez long') };
     const cost = this.staffCost(id);
-    if (this.money < cost) return { ok: false, reason: tl('Pas assez d\'argent') };
-    this.money -= cost;
+    if (this.gems < cost) return { ok: false, reason: tl('Pas assez de diamants') };
+    this.gems -= cost;
     if (id === 'barman') {
       this.barmanUntil = from + BARMAN.duration;
       this.refillTaps();

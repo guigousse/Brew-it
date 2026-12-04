@@ -207,7 +207,7 @@ function session(minutes: number) {
   if (g.offline) g.collectOffline();
   if (process.env.COURIER) for (let i = 0; i < 3; i++) {
     const c = g.staffCost('courier');
-    if (g.money < c * 3 || !g.hire('courier').ok) break;
+    if (g.gems < c || !g.hire('courier').ok) break;
     courierPaid += c;
   }
   // SNAP=dossier : garde le dernier état à chaque niveau de brasserie (bN) et de bar (rN), pour scripts/roi.ts
@@ -231,7 +231,8 @@ function session(minutes: number) {
   wholesale();
   shop();
   // avant de partir, un barman pour changer les fûts pendant l'absence (s'il y en a de quoi)
-  if (g.beers.some((b) => b.kegs.length) && !g.barmanOn && g.money >= g.barmanCost * 10 && g.hireBarman().ok) buy('Barman', g.barmanCost);
+  // (il se paie en diamants : il ne prend rien sur l'argent)
+  if (g.beers.some((b) => b.kegs.length) && !g.barmanOn && g.gems >= g.barmanCost) g.hireBarman();
   // avant de partir, on remplit la file de brassins (en bouteilles, la gamme à tour de rôle)
   for (let i = 0; g.beers.length && g.planRoom > 0 && i < 500; i++) g.planBrew(g.beers[i % g.beers.length]!.id, 'bottle');
 }

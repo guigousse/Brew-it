@@ -1622,18 +1622,20 @@ export class App {
     card.append(h('div', kegs ? 'stats-line strong' : 'note bad', tl('Fûts pleins au stockage : {0}', kegs)));
     const cost = g.barmanCost;
     const tooLong = Math.max(g.time, g.barmanUntil) + BARMAN.duration - g.time > BARMAN.maxAhead;
-    const go = this.btn('btn primary big', tooLong ? tl('Contrat déjà prolongé au maximum (24 h)') : `${g.barmanOn ? tl('Prolonger de 8 h') : tl('Embaucher pour 8 h')} · ${moneyInt(cost)}`, () => {
+    const hire = () => {
       const r = g.hireBarman();
       if (!r.ok) return this.toast(r.reason!, 'bad');
       sfx.play('doorOpen');
       this.toast(g.barmanUntil - g.time > BARMAN.duration + 1 ? tl('Contrat prolongé') : tl('Barman embauché !'), 'good');
       this.onSent?.();
       this.closeModal();
-    });
+    };
     const full = !g.barmanOn && g.staffBusy >= g.staffSlots;
-    if (full) go.textContent = tl('Aucun poste libre ({0}/{1})', g.staffBusy, g.staffSlots);
+    // un contrat se paie en diamants
+    const go = tooLong || full
+      ? this.btn('btn big', tooLong ? tl('Contrat déjà prolongé au maximum (24 h)') : tl('Aucun poste libre ({0}/{1})', g.staffBusy, g.staffSlots), () => {})
+      : this.gemsBtn(g.barmanOn ? tl('Prolonger de 8 h') : tl('Embaucher pour 8 h'), cost, hire, 'big');
     go.disabled = tooLong || full;
-    if (!go.disabled) this.costGate(go, cost);
     card.append(h('p', 'hint', tl('Personnel : {0}/{1} postes occupés.', g.staffBusy, g.staffSlots)));
     card.append(go, this.btn('btn', tl('Tout le personnel (bureau)'), () => this.openComputer('staff')), this.btn('btn', tl('Fermer'), () => this.closeModal()));
   }
@@ -1743,7 +1745,7 @@ export class App {
   private computerKey(g: Game): string {
     const app = this.computer?.app;
     return JSON.stringify([app, g.computerLevel, g.orders.map((o) => o.id), g.readyOrders.length, this.messages.length, this.unread,
-      app === 'staff' ? [g.staffBusy, g.staffSlots, Math.floor(g.money >= g.staffCost('courier') ? 1 : 0), STAFF.map((x) => Math.ceil((g.staffEnd(x.id) - g.time) / 60))] : 0,
+      app === 'staff' ? [g.staffBusy, g.staffSlots, g.gems, STAFF.map((x) => Math.ceil((g.staffEnd(x.id) - g.time) / 60))] : 0,
       app === 'trends' || app === 'orders' || app === 'wholesale' ? [g.adId, g.advertising, ADS.map((a) => g.money >= g.adCost(a.id)), g.gems >= AD_EXTEND.gems, g.computerLevel, g.money >= (COMPUTERS[g.computerLevel]?.cost ?? Infinity), g.trends, g.beers.map((b) => [b.id, b.stock, b.kegs.length, Math.round(b.pop * 10), Math.round(b.wsToday)]), [...this.picks]] : 0]);
   }
 
@@ -1879,16 +1881,19 @@ export class App {
       const cost = g.staffCost(def.id);
       const full = !on && g.staffBusy >= g.staffSlots;
       const tooLong = on && left + STAFF_CONTRACT.duration > STAFF_CONTRACT.maxAhead;
-      const b = this.btn('btn primary', full ? tl('Aucun poste libre') : tooLong ? tl('Contrat au maximum (24 h)') : `${on ? tl('Prolonger de 8 h') : tl('Embaucher pour 8 h')} · ${moneyShort(cost)}`, () => {
+      const hire = () => {
         const r = g.hire(def.id);
         if (!r.ok) return this.toast(r.reason!, 'bad');
         sfx.play('doorOpen');
         this.toast(on ? tl('Contrat prolongé') : tl('{0} embauché !', def.name), 'good');
         this.computer!.key = '';
         this.refreshComputer();
-      });
+      };
+      // un contrat se paie en diamants
+      const b = full || tooLong
+        ? this.btn('btn', full ? tl('Aucun poste libre') : tl('Contrat au maximum (24 h)'), () => {})
+        : this.gemsBtn(on ? tl('Prolonger de 8 h') : tl('Embaucher pour 8 h'), cost, hire);
       b.disabled = full || tooLong;
-      if (!b.disabled) this.costGate(b, cost);
       el.append(b);
       card.append(el);
     }
