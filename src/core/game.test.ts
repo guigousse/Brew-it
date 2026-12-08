@@ -400,15 +400,17 @@ describe('jeu', () => {
     expect(g.beers[0]!.tasting.quality).toBe(RECIPE_QUALITY[2]);
     expect(g.recipeLevel('ipa')).toBeNull();
     runUntil(g, () => g.batches.length === 0);
+    expect(g.tryRecipe('ipa').ok).toBe(false); // gamme pleine : il faut une place
+    g.rangeSlots = 2;
     expect(g.tryRecipe('ipa').ok).toBe(true);
+    expect(g.tryRecipe('lager').ok).toBe(false); // un essai à la fois
     runUntil(g, () => !!g.tastable);
     const t = g.tastable!.tasting!;
-    const style = t.styleId!; // une IPA, sauf si le matériel rudimentaire a dévié vers un autre style
-    expect(['ipa', 'dipa', 'pale']).toContain(style);
+    const style = t.styleId!;
+    expect(style).toBe('ipa'); // même avec le matériel de départ, « Découvrir » donne le style annoncé
     expect(t.discovery).toBe(true);
     expect(t.quality).toBe(RECIPE_QUALITY[0]);
     expect(t.defects).toEqual([]);
-    g.rangeSlots = 2;
     expect(g.keepTrial('Houblonnée', DEFAULT_LABEL).ok).toBe(true);
     expect(g.recipeLevel(style)).toBe(0);
     expect(g.beers[1]!.tasting.discovery).toBeUndefined();

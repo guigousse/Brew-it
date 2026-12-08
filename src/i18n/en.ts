@@ -989,5 +989,17 @@ const dict: Record<string, string> = {
   'Parfait ! Tes brassins partent tout seuls, même appli fermée : reviens récolter tes gains, et double-les avec une pub. Prochain objectif : améliorer tes machines (la flèche verte te prévient).': 'Perfect! Your brews run on their own, even with the app closed: come back to collect your earnings, and double them with an ad. Next goal: upgrade your machines (the green arrow will tell you).',
   'Dernier secret : mon carnet de recettes. Chaque nouveau style que tu découvres par un essai s\'y ajoute, et chaque amélioration rend toutes les bières de ce style meilleures. Bonne brasse !': 'One last secret: my recipe book. Every new style you discover with a trial goes in it, and every upgrade makes all the beers of that style better. Happy brewing!',
   'Cosmétique': 'Cosmetics',
+  'Un essai est déjà en cours': 'A trial is already under way',
+  'Découvre un style, puis améliore sa recette : chaque ★ rend toutes ses bières meilleures.': 'Discover a style, then improve its recipe: every ★ makes all its beers better.',
+  '{0} : {1}': '{0}: {1}',
+  '🔒 Niv. {0}': '🔒 Lv. {0}',
+  'Améliore ta brasserie au niveau {0} pour la prochaine étoile': 'Upgrade your brewery to level {0} for the next star',
+  '★ {0}': '★ {0}',
+  'Découvrir': 'Discover',
+  'Essai de {0} en file d\'attente : il partira au prochain tour': '{0} trial queued: it will start next round',
+  'Essai de {0} lancé : goûte la première bouteille pour l\'ajouter à ta gamme': '{0} trial started: taste the first bottle to add it to your range',
+  'Rebrasser cette recette · {0}': 'Brew this recipe again · {0}',
+  '📖 Nouvelle recette !': '📖 New recipe!',
+  'Garde-la : elle entre dans ta gamme et dans ton carnet, à améliorer étoile par étoile.': 'Keep it: it goes into your range and your book, to improve star by star.',
 };
 export default dict;

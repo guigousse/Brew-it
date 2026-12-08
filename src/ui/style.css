@@ -201,13 +201,21 @@ button:disabled { cursor: default; opacity: .5; }
 .v-top { background: var(--accent); color: var(--ink); }
 .v-perfect { background: linear-gradient(90deg, #f2c14e, #fff3b0, #f2c14e); }
 .v-locked { background: #2a2234; color: #a89cb8; }
-/* carnet de recettes */
-.book-list { display: flex; flex-direction: column; gap: 8px; }
-.book-page .row { margin-top: 6px; align-items: center; gap: 6px; flex-wrap: wrap; }
-.book-page.locked { opacity: .85; border-style: dashed; }
-.book-page.locked .beer-name { color: #a89cb8; }
-.book-stars { display: block; font-size: 18px; letter-spacing: 3px; margin: 4px 0 2px; }
-.discovery { text-align: center; font-family: var(--font-title); color: var(--accent); margin: 4px 0; animation: pulse 1s steps(4) infinite; }
+/* carnet de recettes : une ligne par style */
+.book-hint { margin: 0 0 6px; }
+.book-list { display: flex; flex-direction: column; gap: 4px; }
+.book-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 152px; align-items: center; gap: 8px; padding: 6px 8px; border: 2px solid var(--ink); background: var(--panel-2); min-height: 40px; }
+.book-row.locked { border-style: dashed; opacity: .8; }
+.book-name { font-family: var(--font-title); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.book-row.locked .book-name { color: #a89cb8; }
+.book-stars { font-size: 13px; letter-spacing: 1px; text-align: center; white-space: nowrap; }
+.book-stars.muted { color: #6c6080; letter-spacing: 2px; }
+.book-acts { display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
+.book-acts .book-btn { flex: 1; }
+.book-acts .book-btn.plus { flex: 0 0 36px; min-width: 36px; padding: 4px 0; }
+.book-btn { padding: 4px 6px; white-space: nowrap; }
+.book-done { flex: 1; line-height: 1; padding-top: 2px; font-family: var(--font-title); font-size: 12px; color: var(--accent); text-align: center; }
+.discovery { text-align: center; font-family: var(--font-title); font-size: 16px; color: var(--accent); margin: 4px 0 0; animation: pulse 1s steps(4) infinite; }
 .score { text-align: center; font-size: 20px; }
 .tasting-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .stat { background: var(--panel-2); border: 2px solid var(--ink); padding: 6px; text-align: center; display: grid; gap: 2px; }
@@ -889,3 +897,4 @@ button:disabled { cursor: default; opacity: .5; }
 .label-step { min-height: 120px; display: grid; gap: 6px; align-content: start; }
 .label-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .label-quick { grid-column: 1 / -1; padding: 4px 0; font: inherit; font-size: 16px; color: var(--dim); background: none; border: 0; text-decoration: underline; }
+.note.center { text-align: center; margin-top: 0; }

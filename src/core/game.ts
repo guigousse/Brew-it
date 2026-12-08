@@ -1,5 +1,5 @@
 import { brew, GASTON_RECIPE, DRINKABLE_MIN, REF_LITERS, styleIdOf, type Actual, type Levels, type Recipe, type StyleId, type Tasting } from './brewing/model';
-import { bookPage, RECIPE_COST, RECIPE_MAX, RECIPE_QUALITY, STARTER_BOOK } from './brewing/book';
+import { bookPage, RECIPE_COST, RECIPE_MAX, RECIPE_QUALITY, STARTER_BOOK, styleTasting } from './brewing/book';
 import { EventBus } from './events';
 import type { Label } from './label';
 import { PARTY } from './market';
@@ -111,6 +111,8 @@ export interface Batch {
   recipe: Recipe;
   /** Bière de la gamme brassée, ou null pour un essai. */
   beerId: number | null;
+  /** Essai lancé depuis le carnet (« Découvrir ») : il donne toujours ce style. */
+  style?: StyleId;
   liters: number;
   /** Bouteilles ou fûts (un essai est toujours en bouteilles : on goûte la première). */
   format: Format;
@@ -195,6 +197,8 @@ export class Game {
   selectedBeer: number | null = null;
   /** Essai demandé alors que le moulin était occupé : il passe avant les brassins programmés. */
   queued = false;
+  /** Style du prochain essai lancé depuis le carnet. */
+  trialStyle: StyleId | null = null;
   /** Format choisi pour le prochain brassin lancé à la main. */
   format: Format = 'bottle';
   /** Brassins programmés : ils partent dans l'ordre, dès que le moulin est libre. */
@@ -668,6 +672,10 @@ export class Game {
       id: this.nextId++, recipe: { ...recipe }, beerId, liters, format,
       stage: 0, elapsed: 0, duration: 0, waiting: false, actual: {},
     };
+    if (beerId == null && this.trialStyle) {
+      batch.style = this.trialStyle;
+      this.trialStyle = null;
+    }
     this.enter(batch, 0);
     this.batches.push(batch);
   }
@@ -830,15 +838,24 @@ export class Game {
     return { ok: true };
   }
 
+  /** Un essai attend le moulin, est sur la ligne ou attend d'être goûté. */
+  get trialPending(): boolean {
+    return this.queued || !!this.trial || this.batches.some((b) => b.beerId == null);
+  }
+
   /** Tenter une recette : les machines prennent ses réglages et un essai part (ou attend le moulin). */
   tryRecipe(id: StyleId): CommandResult {
+    if (this.beers.length >= this.rangeSlots) return { ok: false, reason: tl('Ta gamme est pleine : achète une nouvelle place ou retire une bière') };
+    if (this.trialPending) return { ok: false, reason: tl('Un essai est déjà en cours') };
     const prev = { recipe: this.recipe, selected: this.selectedBeer };
     this.recipe = { ...bookPage(id).preset };
     this.selectedBeer = null;
+    this.trialStyle = id;
     const r = this.queueBrew();
     if (!r.ok) {
       this.recipe = prev.recipe;
       this.selectedBeer = prev.selected;
+      this.trialStyle = null;
     }
     return r;
   }
@@ -1644,6 +1661,7 @@ export class Game {
       b.tasting = brew(r, this.levels, b.actual as Actual);
       // le tout premier brassin, guidé par Gaston : une bonne bière, pas encore excellente (le joueur a de quoi progresser)
       if ((b.actual as Actual).guided) b.tasting = { ...b.tasting, quality: Math.min(b.tasting.quality, FIRST_BREW_QUALITY) };
+      if (b.style) b.tasting = styleTasting(b.style); // essai du carnet : le style annoncé, à coup sûr
       b.tasting = this.bookTasting(b.tasting, b.beerId);
       if (b.format === 'keg') {
         const kl = kegLiters(b.liters);
@@ -1940,7 +1958,7 @@ export class Game {
     return {
       version: 7, time: this.time, money: this.money, gems: this.gems, rng: this.rng.state, stations: this.stations, recipe: this.recipe,
       selectedBeer: this.selectedBeer, batches: this.batches, trial: this.trial, beers: this.beers,
-      queued: this.queued, rangeSlots: this.rangeSlots, book: this.book, storageLevel: this.storageLevel, barLevel: this.barLevel, taps: this.taps, barDemand: this.barDemand, trends: this.trends, plan: this.plan, format: this.format,
+      queued: this.queued, trialStyle: this.trialStyle, rangeSlots: this.rangeSlots, book: this.book, storageLevel: this.storageLevel, barLevel: this.barLevel, taps: this.taps, barDemand: this.barDemand, trends: this.trends, plan: this.plan, format: this.format,
       barSold: this.barSold, barRevenue: this.barRevenue, orders: this.orders, expiredAt: this.expiredAt, orderWaits: this.orderWaits, tanks: this.tanks, partyUntil: this.partyUntil, partyReadyAt: this.partyReadyAt, eventId: this.eventId, owned: this.owned, barmanUntil: this.barmanUntil, barMessage: this.barMessage, adUntil: this.adUntil, adId: this.adId, adPrestige: this.adPrestige, boosts: this.boosts, purchases: this.purchases, packsBought: this.packsBought, staffUntil: this.staffUntil, furniture: this.furniture, unlocked: this.unlocked, lastPlan: this.lastPlan, ordersDone: this.ordersDone, computerLevel: this.computerLevel, wholesaleLiters: this.wholesaleLiters, autoWholesale: this.autoWholesale, wall: this.wall, quotaDay: this.quotaDay, adViews: this.adViews, doubleOfferAt: this.doubleOfferAt, totalSold: this.totalSold, totalLiters: this.totalLiters, totalRevenue: this.totalRevenue, ordersRevenue: this.ordersRevenue, wholesaleRevenue: this.wholesaleRevenue, salesHistory: this.salesHistory, batchesDone: this.batchesDone,
       nextId: this.nextId, tips: this.tips, tour: true, offline: this.offline, announced: [...this.announced],
     };
@@ -2009,6 +2027,7 @@ export class Game {
     if ((g.tips ?? 0) >= 4 && g.tips < TUTO_DONE && !(s as { tour?: boolean }).tour) g.tips = TUTO_DONE;
     g.doubleOfferAt ??= 0;
     g.autoWholesale ??= true;
+    g.trialStyle ??= null;
     // avant le carnet de recettes : chaque bière de la gamme ouvre sa recette, au niveau le plus proche de sa qualité
     if (!(s as { book?: unknown }).book) {
       g.book = { ...STARTER_BOOK };

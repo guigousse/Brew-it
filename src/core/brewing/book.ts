@@ -4,7 +4,7 @@
  * les machines fixent le volume et la cadence. Une amélioration demande le niveau de brasserie correspondant.
  */
 import { tl } from '../../i18n';
-import { GASTON_RECIPE, type Recipe, type StyleId } from './model';
+import { brew, GASTON_RECIPE, type Recipe, type StyleId, type Tasting } from './model';
 
 export interface BookPage {
   id: StyleId;
@@ -38,3 +38,16 @@ export const RECIPE_COST = [0, 400, 6000, 60000, 400000, 2000000];
 export const STARTER_BOOK: Partial<Record<StyleId, number>> = { blonde: 2 };
 
 export const bookPage = (id: StyleId): BookPage => BOOK.find((p) => p.id === id)!;
+
+/** Dégustation type d'un style : sa recette exécutée à la perfection (l'essai de « Découvrir » donne toujours ce style). */
+const refs = new Map<StyleId, Tasting>();
+export function styleTasting(id: StyleId): Tasting {
+  let t = refs.get(id);
+  if (!t) {
+    const r = bookPage(id).preset;
+    const lv = { mill: 5, mash: 5, boil: 5, cooler: 5, fermenter: 5, conditioning: 5, bottling: 5 };
+    t = brew(r, lv, { guided: true, mashTemp: r.mashTemp, pitchTemp: r.pitchTemp, fermentTemp: r.fermentTemp, gardeTemp: r.gardeTemp, infectionRoll: 1 });
+    refs.set(id, t);
+  }
+  return { ...t, styleId: id };
+}

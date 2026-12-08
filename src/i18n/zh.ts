@@ -989,5 +989,17 @@ const dict: Record<string, string> = {
   'Parfait ! Tes brassins partent tout seuls, même appli fermée : reviens récolter tes gains, et double-les avec une pub. Prochain objectif : améliorer tes machines (la flèche verte te prévient).': '完美！即使关掉应用，你的酿造也会自动进行：回来收取收益，还能看广告翻倍。下一个目标：升级你的机器（绿色箭头会提醒你）。',
   'Dernier secret : mon carnet de recettes. Chaque nouveau style que tu découvres par un essai s\'y ajoute, et chaque amélioration rend toutes les bières de ce style meilleures. Bonne brasse !': '最后一个秘密：我的配方手册。你通过试酿发现的每个新风格都会写进去，每次改进都会让该风格的所有啤酒更好。酿酒愉快！',
   'Cosmétique': '装饰',
+  'Un essai est déjà en cours': '已有一次试酿在进行',
+  'Découvre un style, puis améliore sa recette : chaque ★ rend toutes ses bières meilleures.': '发现一种风格，再改进它的配方：每颗 ★ 都让该风格的所有啤酒更好。',
+  '{0} : {1}': '{0}：{1}',
+  '🔒 Niv. {0}': '🔒 {0} 级',
+  'Améliore ta brasserie au niveau {0} pour la prochaine étoile': '把酿酒厂升到 {0} 级才能获得下一颗星',
+  '★ {0}': '★ {0}',
+  'Découvrir': '发现',
+  'Essai de {0} en file d\'attente : il partira au prochain tour': '{0} 试酿已排队：下一轮开始',
+  'Essai de {0} lancé : goûte la première bouteille pour l\'ajouter à ta gamme': '{0} 试酿开始：品尝第一瓶，把它加入你的产品线',
+  'Rebrasser cette recette · {0}': '再次酿造这个配方 · {0}',
+  '📖 Nouvelle recette !': '📖 新配方！',
+  'Garde-la : elle entre dans ta gamme et dans ton carnet, à améliorer étoile par étoile.': '保留它：它会进入你的产品线和配方手册，再一颗星一颗星地改进。',
 };
 export default dict;

@@ -989,5 +989,17 @@ const dict: Record<string, string> = {
   'Parfait ! Tes brassins partent tout seuls, même appli fermée : reviens récolter tes gains, et double-les avec une pub. Prochain objectif : améliorer tes machines (la flèche verte te prévient).': '¡Perfecto! Tus elaboraciones salen solas, incluso con la app cerrada: vuelve a recoger tus ganancias y duplícalas con un anuncio. Próximo objetivo: mejorar tus máquinas (la flecha verde te avisará).',
   'Dernier secret : mon carnet de recettes. Chaque nouveau style que tu découvres par un essai s\'y ajoute, et chaque amélioration rend toutes les bières de ce style meilleures. Bonne brasse !': 'Un último secreto: mi recetario. Cada estilo nuevo que descubras con una prueba se añade a él, y cada mejora hace mejores todas las cervezas de ese estilo. ¡Buena elaboración!',
   'Cosmétique': 'Cosmética',
+  'Un essai est déjà en cours': 'Ya hay una prueba en curso',
+  'Découvre un style, puis améliore sa recette : chaque ★ rend toutes ses bières meilleures.': 'Descubre un estilo y luego mejora su receta: cada ★ mejora todas sus cervezas.',
+  '{0} : {1}': '{0}: {1}',
+  '🔒 Niv. {0}': '🔒 Niv. {0}',
+  'Améliore ta brasserie au niveau {0} pour la prochaine étoile': 'Mejora tu cervecería al nivel {0} para la siguiente estrella',
+  '★ {0}': '★ {0}',
+  'Découvrir': 'Descubrir',
+  'Essai de {0} en file d\'attente : il partira au prochain tour': 'Prueba de {0} en cola: saldrá en la próxima ronda',
+  'Essai de {0} lancé : goûte la première bouteille pour l\'ajouter à ta gamme': 'Prueba de {0} lanzada: prueba la primera botella para añadirla a tu gama',
+  'Rebrasser cette recette · {0}': 'Volver a elaborar esta receta · {0}',
+  '📖 Nouvelle recette !': '📖 ¡Nueva receta!',
+  'Garde-la : elle entre dans ta gamme et dans ton carnet, à améliorer étoile par étoile.': 'Guárdala: entra en tu gama y en tu recetario, para mejorarla estrella a estrella.',
 };
 export default dict;
