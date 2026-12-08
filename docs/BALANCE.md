@@ -111,6 +111,12 @@ Popularité de la marque : ~30 % au début, 50-60 % en milieu de partie, 70 % et
 - Les **cuves en parallèle** (fermentation et garde) multiplient la cadence. D'abord trop bon marché, elles faisaient finir le jeu en 8 jours. Elles coûtent désormais le prix de l'appareil du niveau suivant × le nombre de cuves, et améliorer un appareil coûte autant de fois que de cuves.
 - Pour compenser la production plus forte, le **grossiste** est descendu à 1,50 € de base (puis remonté à 1,60 €, voir plus haut).
 
+## Carnet de recettes (décembre 2026)
+
+La qualité vient de la recette (`RECIPE_QUALITY`, `book.ts`), améliorée 5 fois (`RECIPE_COST` : 400 €, 6 000 €, 60 000 €, 400 000 €, 2 M€), l'amélioration n demandant une brasserie de niveau n. Le joueur simulé découvre un nouveau style à chaque place de gamme (« Tenter ») et améliore les recettes de sa gamme dès qu'il le peut ; la partie se finit quand toutes ses recettes sont parfaites (en plus du reste).
+
+Mesure (`npm run balance 50`, grossiste × 1,75) : **fin en J31,3 et J31,8** (2 tirages) ; 7 à 11 % de visites sans achat (au lieu de 15 à 20 %) : les recettes donnent toujours quelque chose à acheter. Bar ~7 M€, commandes ~17 M€ (~355 livrées), grossiste ~35 M€. Les recettes passent Très bonne vers J10, Excellente vers J20, Parfaites entre J25 et J31.
+
 ## Grossiste sans quota, au coût × 1,75 (décembre 2026)
 
 Le grossiste reprend tout, sans quota, au coût de production × `WHOLESALE_MARGIN` (`game.ts`) : on ne manque jamais de fonds pour rebrasser. Le boost « Grossiste sans limite » est retiré (remboursé s'il était en cours). Les sections plus bas, sur le quota et ses boosts, sont historiques.

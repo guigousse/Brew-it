@@ -1,3 +1,4 @@
+import type { StyleId } from './brewing/model';
 /** Événements émis par le jeu, consommés par l'interface (toasts, haptique). */
 export type GameEvent =
   | { type: 'batchDone'; beerId: number | null; bottles: number; kegs: number }
@@ -10,6 +11,8 @@ export type GameEvent =
   | { type: 'upgraded'; station: string; level: number }
   | { type: 'breweryLevel'; level: number }
   | { type: 'batchRuined'; beerId: number }
+  | { type: 'recipeFound'; style: StyleId }
+  | { type: 'recipeUpgraded'; style: StyleId; level: number }
   | { type: 'autoSent'; client: string; amount: number }
   | { type: 'apprenticePlanned'; beerId: number }
   | { type: 'gems'; amount: number; why: 'order' | 'level' | 'purchase' };

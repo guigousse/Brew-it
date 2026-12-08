@@ -1,4 +1,5 @@
-import { DRINKABLE_MIN, verdictOf, type Tasting } from '../core/brewing/model';
+import { brew, DRINKABLE_MIN, styleName, verdictOf, type StyleId, type Tasting } from '../core/brewing/model';
+import { BOOK, bookPage, RECIPE_MAX } from '../core/brewing/book';
 import { STRAINS, type StrainId } from '../core/brewing/strains';
 import { AD_DAILY, TUTO_DONE, BAR_MESSAGE, BAR_MESSAGE_MAX, BOTTLE_L, MAX_TANKS, SALE_SOURCES, TANK_STAGES, type Beer, type Format, type Game, type Order, type SaleSource } from '../core/game';
 import { AD_EXTEND, ADS, BAR, BAR_EVENTS, BARMAN, GLASS_L, kegGlasses, kegLiters, PARTY, SHOP_ITEMS, type AdDef, type AdId, type BarEventId, type ShopItemId } from '../core/market';
@@ -39,7 +40,22 @@ const moneyInt = (v: number) => `${Math.floor(v).toLocaleString(locale)} €`;
 const liters = (v: number) => `${v < 10 ? (Math.round(v * 10) / 10).toLocaleString(locale) : Math.round(v).toLocaleString(locale)} L`;
 const moneyShort = (v: number) => (v >= 1e6 ? `${(v / 1e6).toLocaleString(locale, { maximumFractionDigits: 1 })} M€` : v >= 1e4 ? `${Math.round(v / 1000)} k€` : moneyInt(v));
 const fmtRate = (v: number) => v.toLocaleString(locale, { maximumFractionDigits: v < 10 ? 1 : 0 });
-const VERDICT_CLASS: Record<string, string> = { Imbuvable: 'v-bad', Médiocre: 'v-meh', Correcte: 'v-ok', Bonne: 'v-good', Excellente: 'v-top' };
+const VERDICT_CLASS: Record<string, string> = { Imbuvable: 'v-bad', Médiocre: 'v-meh', Correcte: 'v-ok', Bonne: 'v-good', 'Très bonne': 'v-good', Excellente: 'v-top', Parfaite: 'v-top v-perfect' };
+
+/** Dégustation type d'un style (sa recette exécutée à la perfection) : pour savoir s'il suit une tendance. */
+/** Tendances qui portent sur un style (et non sur un caractère comme « léger » ou « limpide »). */
+const STYLE_TRENDS = new Set(['ipa', 'lager', 'saison', 'blonde', 'paleale', 'abbaye', 'fruity']);
+const styleRefs = new Map<StyleId, Tasting>();
+function styleReference(id: StyleId): Tasting {
+  let t = styleRefs.get(id);
+  if (!t) {
+    const r = bookPage(id).preset;
+    const lv = { mill: 5, mash: 5, boil: 5, cooler: 5, fermenter: 5, conditioning: 5, bottling: 5 };
+    t = brew(r, lv, { guided: true, mashTemp: r.mashTemp, pitchTemp: r.pitchTemp, fermentTemp: r.fermentTemp, gardeTemp: r.gardeTemp, infectionRoll: 1 });
+    styleRefs.set(id, t);
+  }
+  return t;
+}
 
 /** Bouton d'action rond : une icône, une pastille d'info, un petit nom dessous. */
 /** Petit bouton d'action carré, une icône en pixel art au centre, une pastille d'info dans le coin. */
@@ -222,7 +238,7 @@ const PC_APPS: readonly { id: PcApp; name: string; icon: IconId }[] = [
 /** Un message reçu au bureau (commandes, tendances, brassins…), daté en temps de jeu. */
 interface Message { at: number; text: string; kind: 'good' | 'bad' | 'info'; icon: IconId; read: boolean }
 const MAX_MESSAGES = 60;
-type SheetState = { kind: 'station'; id: StationId } | { kind: 'brew' | 'range' | 'storage' | 'storageUp' | 'bar' | 'barUp' };
+type SheetState = { kind: 'station'; id: StationId } | { kind: 'brew' | 'range' | 'book' | 'storage' | 'storageUp' | 'bar' | 'barUp' };
 
 const starText = (p: number) => {
   const n = stars(p);
@@ -298,6 +314,7 @@ export class App {
   /** La brasserie était-elle déjà à l'arrêt au rendu précédent ? (la notification ne part qu'au moment où elle s'arrête) */
   private wasStopped = false;
   private rangeBtn = fab('range', tl('Ma gamme'));
+  private bookBtn = fab('book', tl('Carnet de recettes'));
   private eventsBtn = fab('events', tl('Événements'));
   private barmanBtn = fab('barman', tl('Barman en renfort'));
   /** Le magasin : trois onglets, et le rayon affiché dessous. */
@@ -498,6 +515,7 @@ export class App {
 
     // barre du bas : ses boutons changent selon la pièce
     this.rangeBtn.onclick = () => this.open({ kind: 'range' });
+    this.bookBtn.onclick = () => this.open({ kind: 'book' });
     this.brewBtn.onclick = () => this.open({ kind: 'brew' });
     this.eventsBtn.onclick = () => this.openEvents();
     this.barmanBtn.onclick = () => this.openBarman();
@@ -522,6 +540,7 @@ export class App {
       mill: () => this.overlays.get('mill')?.label,
       mash: () => this.overlays.get('mash')?.btn,
       brewBtn: () => this.brewBtn,
+      bookBtn: () => this.bookBtn,
       racks: () => this.roomHits.find((x) => x.el.dataset.hit === 'racks')?.el,
       counter: () => this.roomHits.find((x) => x.el.dataset.hit === 'counter')?.el,
       barBtns: () => [this.eventsBtn, this.barmanBtn],
@@ -854,7 +873,7 @@ export class App {
     const key = JSON.stringify([
       s, g.level(s.kind === 'station' ? s.id : 'mill'), s.kind === 'station' ? g.tankCount(s.id) : 0, g.beers.map((b) => [b.id, b.stock, b.name]), g.tastable?.id ?? 0, g.selectedBeer,
       g.batchLiters, s.kind === 'brew' ? [g.canBrew().ok, g.roomForBatch, g.queued, g.broke] : 0, s.kind === 'bar' || s.kind === 'barUp' ? [g.taps, g.beers.map((b) => [b.kegs.length, Math.round(b.pop * 100)]), g.barLevel] : 0, s.kind === 'brew' ? [g.plan, g.planCap, this.wiz, g.selectedBeer, g.beers.map((b) => b.kegs.length), this.planStatus(g)] : 0,
-      s.kind === 'storage' || s.kind === 'storageUp' ? [Math.round(g.productionRate()), g.beers.map((b) => b.kegs.length)] : 0, s.kind === 'range' ? g.beers.map((b) => Math.round(b.pop * 20)) : 0, g.rangeSlots, g.storageLevel, g.bottlingBlocked, this.shelfSel,
+      s.kind === 'storage' || s.kind === 'storageUp' ? [Math.round(g.productionRate()), g.beers.map((b) => b.kegs.length)] : 0, s.kind === 'range' ? g.beers.map((b) => Math.round(b.pop * 20)) : 0, s.kind === 'book' ? [g.book, g.breweryLevel, g.queued, !!g.batchAt('mill'), g.trends.map((t) => t.id)] : 0, g.rangeSlots, g.storageLevel, g.bottlingBlocked, this.shelfSel,
     ]);
     if (key === this.sheetKey) return this.refreshLive();
     this.sheetKey = key;
@@ -865,6 +884,7 @@ export class App {
     if (s.kind === 'station') this.stationSheet(g, s.id);
     if (s.kind === 'brew') this.brewSheet(g);
     if (s.kind === 'range') this.rangeSheet(g);
+    if (s.kind === 'book') this.bookSheet(g);
     if (s.kind === 'storage') this.storageSheet(g);
     if (s.kind === 'bar') this.barSheet(g);
     if (s.kind === 'barUp') this.barUpSheet(g);
@@ -1363,6 +1383,83 @@ export class App {
   }
 
   // --- Ma gamme : une étagère de grandes bouteilles, et une silhouette « + » pour en créer une nouvelle
+  /**
+   * Le carnet de recettes : une fiche par style. Une recette découverte montre son verdict, son niveau (5 pastilles),
+   * son amélioration et « Brasser » ; une recette à découvrir montre un indice et « Tenter » (un essai préréglé).
+   */
+  private bookSheet(g: Game): void {
+    const found = BOOK.filter((p) => g.recipeLevel(p.id) != null).length;
+    const body = this.frameSheet(tl('Carnet de recettes · {0}/{1}', found, BOOK.length), iconCanvas('book', 1));
+    body.append(h('p', 'hint', tl('Chaque style découvert par un essai entre dans le carnet. Sa recette fixe la qualité : l\'améliorer profite à toutes les bières de ce style.')));
+    const list = h('div', 'book-list');
+    for (const page of BOOK) {
+      const lv = g.recipeLevel(page.id);
+      const ref = styleReference(page.id);
+      const hot = trendsOf(ref, g.trends).some((t) => STYLE_TRENDS.has(t.id));
+      const card = h('div', `card book-page${lv == null ? ' locked' : ''}`);
+      const head = h('div', 'beer-head');
+      head.append(h('span', 'beer-name', `${hot ? '🔥 ' : ''}${styleName(page.id)}`));
+      if (lv != null) {
+        const v = verdictOf(g.recipeQuality(page.id));
+        head.append(h('span', `verdict ${VERDICT_CLASS[v]}`, tl(v)));
+      } else head.append(h('span', 'verdict v-locked', tl('À découvrir')));
+      card.append(head);
+      if (lv != null) {
+        const pips = h('div', 'book-pips');
+        pips.setAttribute('aria-label', tl('Niveau {0} sur {1}', lv, RECIPE_MAX));
+        for (let i = 1; i <= RECIPE_MAX; i++) pips.append(h('span', `pip${i <= lv ? ' on' : ''}`));
+        card.append(pips);
+        const beers = g.beers.filter((b) => g.styleOfBeer(b) === page.id);
+        card.append(h('div', 'stats-line', beers.length ? tl('Dans ta gamme : {0}', beers.map((b) => b.name).join(', ')) : tl('Aucune bière de ce style dans ta gamme')));
+        const row = h('div', 'row');
+        const up = g.recipeUpgrade(page.id);
+        if (!up) row.append(h('span', 'note', tl('Recette parfaite')));
+        else if (g.breweryLevel < up.needs) row.append(h('span', 'note', tl('Amélioration : brasserie de niveau {0}', up.needs)));
+        else {
+          const b = this.btn('btn small primary', tl('Améliorer · {0}', moneyShort(up.cost)), () => {
+            const r = g.upgradeRecipe(page.id);
+            if (!r.ok) return this.toast(r.reason!, 'bad');
+            sfx.play('upgrade');
+            this.toast(tl('{0} : {1} !', styleName(page.id), tl(verdictOf(g.recipeQuality(page.id)))), 'good');
+            this.sheetKey = '';
+          });
+          this.costGate(b, up.cost);
+          row.append(b);
+        }
+        if (beers.length) row.append(this.btn('btn small', tl('Brasser'), () => {
+          this.openSheet = { kind: 'brew' };
+          this.wiz = { step: 'format', beerId: beers[0]!.id, format: 'bottle', count: 1 };
+          this.refreshSheet();
+        }));
+        else row.append(this.tryBtn(g, page.id, tl('Nouvel essai')));
+        card.append(row);
+      } else {
+        card.append(h('p', 'hint', page.hint));
+        const row = h('div', 'row');
+        row.append(this.tryBtn(g, page.id, tl('Tenter')));
+        card.append(row);
+      }
+      list.append(card);
+    }
+    body.append(list);
+  }
+
+  /** « Tenter » : les machines prennent les réglages de la recette et un essai part (ou attend le moulin). */
+  private tryBtn(g: Game, id: StyleId, text: string): HTMLButtonElement {
+    const cost = g.brewCost(bookPage(id).preset, g.batchLiters, 'bottle');
+    const b = this.btn('btn small', g.queued ? tl('Essai en attente…') : tl('{0} · {1}', text, moneyInt(cost)), () => {
+      const busy = !!g.batchAt('mill');
+      const r = g.tryRecipe(id);
+      if (!r.ok) return this.toast(r.reason!, 'bad');
+      sfx.play('pop');
+      this.toast(busy ? tl('Essai en file d\'attente : il partira au prochain tour') : tl('Essai lancé : on goûtera la première bouteille'), 'good');
+      this.close();
+    });
+    b.disabled = g.queued;
+    if (!g.broke) this.costGate(b, cost);
+    return b;
+  }
+
   private rangeSheet(g: Game): void {
     const body = this.frameSheet(tl('Ma gamme · {0}/{1}', g.beers.length, g.rangeSlots));
     this.sheet.classList.add('fit');
@@ -2359,7 +2456,7 @@ export class App {
 
   /** Les boutons flottants proposent les actions de la pièce affichée (l'action principale en bas). */
   private setBottom(): void {
-    const btns = this.view === 'workshop' ? [this.rangeBtn, this.brewBtn] : this.view === 'bar' ? [this.barmanBtn, this.eventsBtn] : [];
+    const btns = this.view === 'workshop' ? [this.bookBtn, this.rangeBtn, this.brewBtn] : this.view === 'bar' ? [this.barmanBtn, this.eventsBtn] : [];
     this.fabs.replaceChildren(...btns);
     this.fabs.classList.toggle('hidden', !btns.length || !!this.openSheet);
   }
@@ -2594,6 +2691,8 @@ export class App {
   private tastingBody(card: HTMLElement, t: Tasting): void {
     const v = verdictOf(t.quality);
     card.append(h('div', `verdict big ${VERDICT_CLASS[v]}`, tl(v)), h('div', 'score', tl('{0} · note {1}/20', tl(t.style), Math.round(t.quality * 20))));
+    if (t.discovery) card.append(h('div', 'discovery', tl('📖 Nouvelle recette : {0} ! Garde-la pour l\'ajouter au carnet.', tl(t.style))));
+    else if (t.styleId && t.quality >= DRINKABLE_MIN) card.append(h('p', 'note', tl('Qualité de ta recette {0} du carnet.', tl(t.style))));
     const stats = h('div', 'tasting-stats');
     const lab = (x: number, a: string, b: string, c: string) => (x > 0.66 ? a : x > 0.33 ? b : c);
     for (const [k, val] of [

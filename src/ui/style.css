@@ -199,6 +199,17 @@ button:disabled { cursor: default; opacity: .5; }
 .v-ok { background: #3a4a5a; color: #d8ecff; }
 .v-good { background: #2c5a3a; color: #c8ffd0; }
 .v-top { background: var(--accent); color: var(--ink); }
+.v-perfect { background: linear-gradient(90deg, #f2c14e, #fff3b0, #f2c14e); }
+.v-locked { background: #2a2234; color: #a89cb8; }
+/* carnet de recettes */
+.book-list { display: flex; flex-direction: column; gap: 8px; }
+.book-page .row { margin-top: 6px; align-items: center; gap: 6px; flex-wrap: wrap; }
+.book-page.locked { opacity: .85; border-style: dashed; }
+.book-page.locked .beer-name { color: #a89cb8; }
+.book-pips { display: flex; gap: 4px; margin: 6px 0 2px; }
+.book-pips .pip { width: 14px; height: 8px; border: 2px solid var(--ink); background: #2a2234; }
+.book-pips .pip.on { background: var(--accent); }
+.discovery { text-align: center; font-family: var(--font-title); color: var(--accent); margin: 4px 0; animation: pulse 1s steps(4) infinite; }
 .score { text-align: center; font-size: 20px; }
 .tasting-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .stat { background: var(--panel-2); border: 2px solid var(--ink); padding: 6px; text-align: center; display: grid; gap: 2px; }

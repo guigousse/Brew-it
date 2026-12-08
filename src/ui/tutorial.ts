@@ -18,7 +18,7 @@ export type TourView = 'office' | 'workshop' | 'storage' | 'bar' | 'shop';
 
 /** Ce que le doigt peut montrer. */
 export type TourTarget =
-  | 'computer' | 'brewBtn' | 'money' | 'taste' | 'trialGo' | 'tasteKeep' | 'labelCard'
+  | 'computer' | 'brewBtn' | 'bookBtn' | 'money' | 'taste' | 'trialGo' | 'tasteKeep' | 'labelCard'
   | 'pcOrders' | 'orderSend' | 'planAdd' | 'wizBeer' | 'wizBottle' | 'wizPlus' | 'wizGo' | 'wizBack' | `nav:${TourView}`;
 
 /** L'assistant « Brasser » ouvert : son étape et le format choisi. */
@@ -140,8 +140,13 @@ export const TOUR: readonly Step[] = [
   { view: 'workshop', target: queueTarget, text: queueText, sheets: ['brew'], done: queued },
   {
     sheets: ['brew'], target: 'money',
-    text: tl('Parfait ! Tes brassins partent tout seuls, même appli fermée : reviens récolter tes gains, et double-les avec une pub. Prochain objectif : améliorer tes machines (la flèche verte te prévient). Bonne brasse !'),
-    next: tl('À moi de jouer !'), action: (_, h) => h.close(),
+    text: tl('Parfait ! Tes brassins partent tout seuls, même appli fermée : reviens récolter tes gains, et double-les avec une pub. Prochain objectif : améliorer tes machines (la flèche verte te prévient).'),
+    next: tl('Suivant'), action: (_, h) => h.close(),
+  },
+  {
+    view: 'workshop', target: 'bookBtn',
+    text: tl('Dernier secret : mon carnet de recettes. Chaque nouveau style que tu découvres par un essai s\'y ajoute, et chaque amélioration rend toutes les bières de ce style meilleures. Bonne brasse !'),
+    next: tl('À moi de jouer !'),
   },
 ];
 

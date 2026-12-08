@@ -117,6 +117,8 @@ Une plaque en haut à gauche de la scène montre le niveau. La toucher ouvre la 
 Le tout premier brassin du tutoriel va 4 fois plus vite, ne peut pas être infecté ni oxydé : Gaston donne un coup de main, et la dégustation n'affiche aucun défaut. Ce premier essai ne propose pas « Jeter ». Pendant le tutoriel, la fiche d'une machine ne montre que ses réglages : l'amélioration et les cuves apparaissent une fois la première bière gardée. La partie ne peut jamais se bloquer (voir « Accompagnement »).
 
 ## Précision du matériel et qualité
+> Depuis le **carnet de recettes**, la précision ne compte plus que pour les essais : elle décide si l'essai est buvable et quel style il donne. La qualité des bières vient de leur recette (voir « Carnet de recettes »).
+
 Chaque appareil exécute ta recette avec sa propre précision (`src/core/brewing/execution.ts`). La bière obtenue s'écarte donc plus ou moins de ce que tu as réglé.
 
 | Niveau | Températures | Doses (malt, houblon, sucre) | Infection |
@@ -292,6 +294,17 @@ L'ordinateur du bureau rassemble les applications **Commandes**, **Tendances** e
 Le grossiste est un **filet de sécurité** : il reprend tout ce qui se boit, bouteilles et fûts, **sans quota**, au **coût de production × 1,75** (ingrédients et contenant, au prix des machines du moment), soit environ 0,80 € à 1,15 € la bouteille. Le joueur ne manque donc jamais de quoi relancer la production ; les commandes et le bar paient bien mieux. Par défaut, il reprend **automatiquement** ce qui empêche la production de continuer, même appli fermée, les bouteilles avant les fûts : de quoi faire de la place quand le stockage est plein, et **de quoi payer le prochain brassin de la file quand l'argent manque** (juste ce qu'il faut, la bière la plus en stock d'abord). Programmer n'est alors limité que par la file. Gaston n'offre les ingrédients que s'il n'y a vraiment plus rien à vendre. L'application Grossiste affiche son prix par bouteille pour chaque bière, permet de couper la vente automatique, ou de vendre à la main une caisse, un fût ou tout le stock d'une bière. Le Grossiste généreux (boost) paie 50 % de plus.
 
 Le boost « Grossiste sans limite » n'existe plus : une ancienne partie où il était en cours récupère ses 50 💎.
+
+## Carnet de recettes
+Un bouton **📖 Carnet de recettes** (un livre rouge), au-dessus de « Ma gamme » et « Brasser » dans l'atelier, ouvre une fiche par style : Blonde, Session, Ale fruitée, Pale Ale, IPA, Double IPA, Forte, Triple, Lager, Bock et Saison (`src/core/brewing/book.ts`).
+
+- **Découvrir** : une recette se découvre par un essai. Une recette à découvrir montre un **indice** (« Levure lager, au froid (10 °C), et une longue garde ») et le bouton **« Tenter · prix »** : les machines prennent des réglages qui donnent ce style et l'essai part (ou attend le moulin). Avec le matériel rudimentaire, un essai peut dévier vers un autre style : il fait alors découvrir celui-là. À la dégustation, un nouveau style s'annonce (« 📖 Nouvelle recette : IPA ! ») ; le garder dans la gamme l'ajoute au carnet, au niveau 0 (Médiocre). Les réglages libres des machines restent possibles pour expérimenter.
+- **La recette fixe la qualité** : chaque brassin d'une bière de la gamme a **exactement** la qualité de sa recette, sans défaut ni bouteille perdue. Un essai buvable prend aussi la qualité de sa recette. Les **machines** fixent le volume et la cadence (et rendent les essais plus fiables).
+- **Améliorer** : 5 améliorations, de Médiocre à Parfaite (0,45 → 0,62 Correcte → 0,75 Bonne → 0,84 Très bonne → 0,92 Excellente → 1 Parfaite), pour 400 €, 6 000 €, 60 000 €, 400 000 € et 2 M€. L'amélioration n demande une **brasserie de niveau n**. Améliorer une recette améliore tout de suite toutes les bières de ce style.
+- **La blonde de Gaston** est connue dès le départ, déjà Bonne (niveau 2).
+- Chaque fiche découverte montre son verdict, 5 pastilles de niveau, les bières de la gamme de ce style, « Améliorer · prix » (ou le niveau de brasserie demandé) et « Brasser » (l'assistant de programmation, sur cette bière) ou « Nouvel essai » s'il n'y en a pas dans la gamme. Un 🔥 signale un style à la mode.
+- Une ancienne partie ouvre la recette de chaque bière de sa gamme, au niveau le plus proche de sa qualité (au plus Bonne, ou le niveau de la brasserie).
+- Verdicts : Imbuvable, Médiocre, Correcte, Bonne, **Très bonne** (0,8), Excellente (0,88), **Parfaite** (0,97 et plus).
 
 ## Gamme : l'étagère
 La gamme est une étagère de grandes bouteilles portant leur étiquette. À côté de la dernière, une silhouette « + » permet d'acheter une nouvelle place (8 au maximum) ; un essai gardé vient la remplir. Prix des places : 150 €, 8 000 €, 50 000 €, 200 000 €, 600 000 €, 1,5 M€ puis 3 M€.

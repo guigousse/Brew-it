@@ -1,6 +1,7 @@
 import { GASTON_RECIPE, verdictOf } from './brewing/model';
 import { BAR_MESSAGE, BAR_MESSAGE_MAX, doubleMinimum, Game, simulateOffline, TUTO_DONE, WHOLESALE_MARGIN } from './game';
 import { DEFAULT_LABEL } from './label';
+import { RECIPE_COST, RECIPE_QUALITY } from './brewing/book';
 import { AD_EXTEND, adCost, ADS, BAR, kegSpace, PARTY } from './market';
 import { COMPUTERS, WHOLESALE_PRICE, drawOrder, orderGems, FIRST_ORDER_S, openTypes, ORDER_LIFE_MAX_S, STARTER_MAX_BOTTLES, fits, type Order } from './orders';
 import { Rng } from './rng';
@@ -393,6 +394,56 @@ describe('jeu', () => {
     expect(h.beers[0]!.stock).toBe(60);
   });
 
+  it('carnet de recettes : la blonde de Gaston est connue, Bonne ; un essai d\'un nouveau style la fait découvrir, Médiocre', () => {
+    const g = withBeer(1e6);
+    expect(g.recipeLevel('blonde')).toBe(2);
+    expect(g.beers[0]!.tasting.quality).toBe(RECIPE_QUALITY[2]);
+    expect(g.recipeLevel('ipa')).toBeNull();
+    runUntil(g, () => g.batches.length === 0);
+    expect(g.tryRecipe('ipa').ok).toBe(true);
+    runUntil(g, () => !!g.tastable);
+    const t = g.tastable!.tasting!;
+    const style = t.styleId!; // une IPA, sauf si le matériel rudimentaire a dévié vers un autre style
+    expect(['ipa', 'dipa', 'pale']).toContain(style);
+    expect(t.discovery).toBe(true);
+    expect(t.quality).toBe(RECIPE_QUALITY[0]);
+    expect(t.defects).toEqual([]);
+    g.rangeSlots = 2;
+    expect(g.keepTrial('Houblonnée', DEFAULT_LABEL).ok).toBe(true);
+    expect(g.recipeLevel(style)).toBe(0);
+    expect(g.beers[1]!.tasting.discovery).toBeUndefined();
+  });
+
+  it('carnet de recettes : chaque brassin a exactement la qualité de sa recette ; l\'améliorer demande le niveau de brasserie', () => {
+    const g = withBeer(1e7);
+    runUntil(g, () => g.batches.length === 0);
+    const beer = g.beers[0]!;
+    // brasserie niveau 1 : l'amélioration vers Très bonne (niveau 3) demande une brasserie de niveau 3
+    expect(g.recipeUpgrade('blonde')).toEqual({ cost: RECIPE_COST[3], needs: 3 });
+    expect(g.upgradeRecipe('blonde').ok).toBe(false);
+    for (const id of STATION_ORDER) { g.stations[id].level = 3; }
+    const money = g.money;
+    expect(g.upgradeRecipe('blonde').ok).toBe(true);
+    expect(g.money).toBe(money - RECIPE_COST[3]!);
+    expect(beer.tasting.quality).toBe(RECIPE_QUALITY[3]); // tout de suite
+    g.planBrew(beer.id, 'bottle', 3);
+    runUntil(g, () => g.plan.length === 0 && g.batches.length === 0, 24 * 3600);
+    expect(beer.tasting.quality).toBe(RECIPE_QUALITY[3]);
+    expect(beer.stock).toBeGreaterThan(15);
+    expect(g.upgradeRecipe('ipa').ok).toBe(false); // pas encore découverte
+  });
+
+  it('carnet de recettes : une ancienne partie ouvre la recette de chaque bière de sa gamme', () => {
+    const g = withBeer(0);
+    const raw = JSON.parse(JSON.stringify(g.toJSON()));
+    delete raw.book;
+    raw.beers[0].tasting.quality = 0.9;
+    delete raw.beers[0].tasting.styleId;
+    const back = Game.fromJSON(raw);
+    expect(back.recipeLevel('blonde')).toBe(2); // plafonnée à « Bonne » pour une brasserie de niveau 1
+    expect(back.beers[0]!.tasting.quality).toBe(RECIPE_QUALITY[2]);
+  });
+
   it('le volume vendu se compte en litres : verres de 25 cl, bouteilles et fûts', () => {
     const g = withBeer(0);
     g.autoWholesale = false;
@@ -515,7 +566,8 @@ describe('jeu', () => {
   it('la pub télé fait venir une commande de prestige ; une campagne se prolonge en diamants', () => {
     const g = withBeer(1e9);
     for (let i = 0; i < 3; i++) g.upgradeComputer();
-    g.beers[0]!.tasting.quality = 0.95;
+    g.book.blonde = 4; // recette Excellente
+    g.beers[0]!.tasting.quality = g.recipeQuality('blonde');
     g.orders = [];
     g.gems = 7;
     expect(g.advertise('tv').ok).toBe(true);

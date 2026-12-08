@@ -20,7 +20,8 @@ import { COMPUTERS } from '../src/core/orders';
 import { MAX_LEVEL, STATION_ORDER, upgradeCost } from '../src/core/stations';
 import { boostById, type BoostChannel, type BoostId } from '../src/core/shop';
 import { STORAGE } from '../src/core/warehouse';
-import { BOT_RECIPES } from './recipes';
+import { BOOK, RECIPE_MAX } from '../src/core/brewing/book';
+import type { StyleId } from '../src/core/brewing/model';
 
 const DAYS = Number(process.argv[2] ?? 45);
 const SESSIONS = (process.env.SESSIONS ?? "8,12.5,18.5,22.5").split(",").map(Number);
@@ -122,13 +123,16 @@ function play(seconds: number, during?: () => void) {
 
 /** Crée une bière : réglages, essai, attente de la première bouteille, on garde. */
 function newBeer(): boolean {
-  const recipe = BOT_RECIPES[g.beers.length % BOT_RECIPES.length]!;
+  // le carnet : un style pas encore dans la gamme, essayé avec la recette proposée (« Tenter »)
+  const inRange = new Set(g.beers.map((b) => g.styleOfBeer(b)));
+  const page = BOOK.find((p) => !inRange.has(p.id));
+  if (!page) return false;
   autoPlan = false;
-  g.recipe = { ...recipe };
-  g.selectedBeer = null;
   let guard = 0;
-  while (!g.canBrew().ok && guard++ < 20000) play(1);
-  if (!g.brew().ok) return false;
+  while (g.batchAt('mill') && guard++ < 20000) play(1);
+  if (!g.tryRecipe(page.id).ok) return false;
+  guard = 0;
+  while (g.queued && guard++ < 20000) play(1);
   guard = 0;
   while (!g.tastable && guard++ < 20000) play(1);
   const t = g.tastable?.tasting;
@@ -161,6 +165,11 @@ function shop() {
     if (bar) options.push({ cost: bar.cost, label: `Bar → ${g.barLevel + 1}`, act: () => g.upgradeBar().ok });
     const next = STORAGE[g.storageLevel];
     if (next) options.push({ cost: next.cost, label: `Stockage → ${g.storageLevel + 1}`, act: () => g.upgradeStorage().ok });
+    // carnet : améliorer les recettes des bières de la gamme
+    for (const id of new Set(g.beers.map((b) => g.styleOfBeer(b)).filter((x): x is StyleId => !!x))) {
+      const up = g.recipeUpgrade(id);
+      if (up && g.breweryLevel >= up.needs) options.push({ cost: up.cost, label: `Recette ${id} → ${g.recipeLevel(id)! + 1}`, act: () => g.upgradeRecipe(id).ok });
+    }
     const slot = g.nextSlotCost;
     if (slot != null) options.push({ cost: slot, label: `Place gamme ${g.rangeSlots + 1}`, act: () => g.buySlot().ok });
     options.sort((a, b) => a.cost - b.cost);
@@ -238,7 +247,7 @@ function session(minutes: number) {
   for (let i = 0; g.beers.length && g.planRoom > 2 && i < 500; i++) g.planBrew(g.beers[i % g.beers.length]!.id, 'bottle');
 }
 
-const done = () => STATION_ORDER.every((id) => g.level(id) >= MAX_LEVEL) && g.storageLevel >= STORAGE.length && g.nextSlotCost == null && g.barLevel >= BAR.length && g.computerLevel >= COMPUTERS.length && g.tankCost('fermenter') == null && g.tankCost('conditioning') == null;
+const done = () => g.beers.every((b) => { const id = g.styleOfBeer(b); return !id || g.recipeLevel(id) === RECIPE_MAX; }) && STATION_ORDER.every((id) => g.level(id) >= MAX_LEVEL) && g.storageLevel >= STORAGE.length && g.nextSlotCost == null && g.barLevel >= BAR.length && g.computerLevel >= COMPUTERS.length && g.tankCost('fermenter') == null && g.tankCost('conditioning') == null;
 
 // Première session : le tutoriel, un peu plus long (20 min).
 session(20);

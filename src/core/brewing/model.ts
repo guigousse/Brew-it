@@ -85,6 +85,10 @@ export interface Tasting {
   /** Part des bouteilles perdues (bouteilles qui explosent). */
   lost: number;
   style: string;
+  /** Style reconnu (sa page dans le carnet de recettes). */
+  styleId?: StyleId;
+  /** Essai qui fait découvrir une nouvelle recette. */
+  discovery?: boolean;
   color: string;
 }
 
@@ -254,7 +258,7 @@ export function brew(r: Recipe, lv: Levels, a: Actual): Tasting {
 function finish(x: Omit<Tasting, 'quality' | 'style' | 'color'> & { strain: StrainId }): Tasting {
   const quality = Math.min(clamp01(1 - x.defects.reduce((s, d) => s + d.penalty, 0)), 0.7 + 0.3 * Math.pow(x.finesse ?? 0, 2));
   const { strain, ...rest } = x;
-  return { ...rest, quality, style: styleOf(x.abv, x.ibu, x.aroma, x.fruity, strain), color: colorOf(x.og) };
+  return { ...rest, quality, style: styleOf(x.abv, x.ibu, x.aroma, x.fruity, strain), styleId: styleIdOf(x.abv, x.ibu, x.aroma, x.fruity, strain) ?? undefined, color: colorOf(x.og) };
 }
 
 export function colorOf(og: number): string {
@@ -264,24 +268,42 @@ export function colorOf(og: number): string {
   return 'Ambrée';
 }
 
-export function styleOf(abv: number, ibu: number, aroma: number, fruity: number, strain: StrainId): string {
-  if (abv < 1) return 'Moût non fermenté';
-  if (strain === 'lager') return abv > 6 ? tl('Bock') : tl('Lager');
-  if (strain === 'saison') return 'Saison';
-  if (ibu >= 45 && aroma >= 0.5) return abv >= 7 ? tl('Double IPA') : 'IPA';
-  if (abv >= 8) return fruity > 0.4 ? tl('Triple') : tl('Forte');
-  if (ibu >= 35) return 'Pale Ale';
-  if (abv < 4.2) return 'Session';
-  return fruity > 0.4 ? tl('Ale fruitée') : tl('Blonde');
+/** Les styles que reconnaît la dégustation : chacun a sa page dans le carnet de recettes. */
+export type StyleId = 'blonde' | 'session' | 'fruity' | 'pale' | 'ipa' | 'dipa' | 'strong' | 'triple' | 'lager' | 'bock' | 'saison';
+
+export function styleIdOf(abv: number, ibu: number, aroma: number, fruity: number, strain: StrainId): StyleId | null {
+  if (abv < 1) return null;
+  if (strain === 'lager') return abv > 6 ? 'bock' : 'lager';
+  if (strain === 'saison') return 'saison';
+  if (ibu >= 45 && aroma >= 0.5) return abv >= 7 ? 'dipa' : 'ipa';
+  if (abv >= 8) return fruity > 0.4 ? 'triple' : 'strong';
+  if (ibu >= 35) return 'pale';
+  if (abv < 4.2) return 'session';
+  return fruity > 0.4 ? 'fruity' : 'blonde';
 }
 
-export type Verdict = 'Imbuvable' | 'Médiocre' | 'Correcte' | 'Bonne' | 'Excellente';
+/** Nom affiché d'un style. */
+export function styleName(id: StyleId): string {
+  return {
+    blonde: tl('Blonde'), session: 'Session', fruity: tl('Ale fruitée'), pale: 'Pale Ale', ipa: 'IPA', dipa: tl('Double IPA'),
+    strong: tl('Forte'), triple: tl('Triple'), lager: tl('Lager'), bock: tl('Bock'), saison: 'Saison',
+  }[id];
+}
+
+export function styleOf(abv: number, ibu: number, aroma: number, fruity: number, strain: StrainId): string {
+  const id = styleIdOf(abv, ibu, aroma, fruity, strain);
+  return id ? styleName(id) : 'Moût non fermenté';
+}
+
+export type Verdict = 'Imbuvable' | 'Médiocre' | 'Correcte' | 'Bonne' | 'Très bonne' | 'Excellente' | 'Parfaite';
 export function verdictOf(q: number): Verdict {
   if (q < 0.3) return 'Imbuvable';
   if (q < 0.5) return 'Médiocre';
   if (q < 0.7) return 'Correcte';
-  if (q < 0.85) return 'Bonne';
-  return 'Excellente';
+  if (q < 0.8) return 'Bonne';
+  if (q < 0.88) return 'Très bonne';
+  if (q < 0.97) return 'Excellente';
+  return 'Parfaite';
 }
 export const DRINKABLE_MIN = 0.3;
 

@@ -12,9 +12,10 @@ const taste = (patch: Partial<Recipe> = {}, lv = L3) => {
 const ids = (t: { defects: { id: string }[] }) => t.defects.map((d) => d.id);
 
 describe('modèle de brassage', () => {
-  it('la recette de Gaston est excellente avec du bon matériel', () => {
+  it('la recette de Gaston est très bonne avec du bon matériel', () => {
     const t = taste();
-    expect(verdictOf(t.quality)).toBe('Excellente');
+    expect(t.quality).toBeGreaterThanOrEqual(0.85);
+    expect(t.styleId).toBe('blonde');
     expect(t.abv).toBeGreaterThan(4.3);
     expect(t.abv).toBeLessThan(5.8);
     expect(t.style).toBe('Blonde');
@@ -90,7 +91,7 @@ describe('précision du matériel', () => {
     for (let i = 0; i < n; i++) {
       const q = brew(r, levels(lv), executeAll(r, levels(lv), () => rng.next())).quality;
       sum += q;
-      if (verdictOf(q) === 'Excellente') excellent++;
+      if (q >= 0.85) excellent++; // très bonne ou mieux
       if (q < 0.5) poor++;
     }
     return { mean: sum / n, excellent: excellent / n, poor: poor / n };
@@ -107,7 +108,7 @@ describe('précision du matériel', () => {
     for (let i = 1; i < 5; i++) expect(means[i]!).toBeGreaterThan(means[i - 1]!);
   });
 
-  it('niveau 5 : précision moléculaire, une bonne recette est toujours excellente', () => {
+  it('niveau 5 : précision moléculaire, une bonne recette est toujours très bonne', () => {
     const s = stats(GASTON_RECIPE, 5);
     expect(s.excellent).toBe(1);
   });

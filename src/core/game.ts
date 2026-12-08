@@ -1,4 +1,5 @@
-import { brew, GASTON_RECIPE, DRINKABLE_MIN, REF_LITERS, type Actual, type Levels, type Recipe, type Tasting } from './brewing/model';
+import { brew, GASTON_RECIPE, DRINKABLE_MIN, REF_LITERS, styleIdOf, type Actual, type Levels, type Recipe, type StyleId, type Tasting } from './brewing/model';
+import { bookPage, RECIPE_COST, RECIPE_MAX, RECIPE_QUALITY, STARTER_BOOK } from './brewing/book';
 import { EventBus } from './events';
 import type { Label } from './label';
 import { PARTY } from './market';
@@ -204,6 +205,8 @@ export class Game {
   beers: Beer[] = [];
   /** Places achetées sur l'étagère de la gamme. */
   rangeSlots = 1;
+  /** Carnet de recettes : le niveau (0 à 5) de chaque style découvert. */
+  book: Partial<Record<StyleId, number>> = { ...STARTER_BOOK };
   /** Niveau du stockage (1 à STORAGE.length). */
   storageLevel = 1;
   /** Niveau du bar (1 à BAR.length). */
@@ -752,6 +755,12 @@ export class Game {
     };
     this.beers.push(beer);
     b.beerId = beer.id;
+    const style = b.tasting.styleId;
+    if (style && this.book[style] == null) {
+      this.book[style] = 0;
+      this.events.emit({ type: 'recipeFound', style });
+    }
+    beer.tasting = { ...beer.tasting, discovery: undefined };
     if (sameRecipe(this.recipe, beer.recipe)) this.selectedBeer = beer.id;
     if (b === this.trial) {
       // L'essai était déjà sorti de la ligne : ses bouteilles vont directement au stockage.
@@ -782,6 +791,72 @@ export class Game {
     this.plan = this.plan.filter((p) => p.beerId !== id);
     for (const t of this.taps) if (t.beerId === id) Object.assign(t, { beerId: null, glasses: 0, capacity: 0 });
     if (this.selectedBeer === id) this.selectedBeer = null;
+  }
+
+  // ------------------------------------------------------------------ carnet de recettes
+
+  /** Style d'une bière de la gamme (sa page dans le carnet). */
+  styleOfBeer(b: Beer): StyleId | null {
+    return b.tasting.styleId ?? styleIdOf(b.tasting.abv, b.tasting.ibu, b.tasting.aroma, b.tasting.fruity, b.recipe.strain);
+  }
+
+  /** Niveau d'une recette du carnet, ou null si elle n'est pas encore découverte. */
+  recipeLevel(id: StyleId): number | null {
+    return this.book[id] ?? null;
+  }
+
+  /** Qualité que donne une recette du carnet (Médiocre si elle vient d'être découverte). */
+  recipeQuality(id: StyleId): number {
+    return RECIPE_QUALITY[this.book[id] ?? 0]!;
+  }
+
+  /** Prochaine amélioration d'une recette : prix et niveau de brasserie demandé, ou null au maximum. */
+  recipeUpgrade(id: StyleId): { cost: number; needs: number } | null {
+    const lv = this.book[id];
+    if (lv == null || lv >= RECIPE_MAX) return null;
+    return { cost: RECIPE_COST[lv + 1]!, needs: lv + 1 };
+  }
+
+  upgradeRecipe(id: StyleId): CommandResult {
+    const next = this.recipeUpgrade(id);
+    if (!next) return { ok: false, reason: this.book[id] == null ? tl('Recette inconnue') : tl('Recette parfaite') };
+    if (this.breweryLevel < next.needs) return { ok: false, reason: tl('Brasserie de niveau {0} requise', next.needs) };
+    if (this.money < next.cost) return { ok: false, reason: tl('Pas assez d\'argent') };
+    this.money -= next.cost;
+    this.book[id] = this.book[id]! + 1;
+    // toutes les bières de ce style en profitent tout de suite
+    for (const b of this.beers) if (this.styleOfBeer(b) === id) b.tasting = { ...b.tasting, quality: this.recipeQuality(id) };
+    this.events.emit({ type: 'recipeUpgraded', style: id, level: this.book[id]! });
+    return { ok: true };
+  }
+
+  /** Tenter une recette : les machines prennent ses réglages et un essai part (ou attend le moulin). */
+  tryRecipe(id: StyleId): CommandResult {
+    const prev = { recipe: this.recipe, selected: this.selectedBeer };
+    this.recipe = { ...bookPage(id).preset };
+    this.selectedBeer = null;
+    const r = this.queueBrew();
+    if (!r.ok) {
+      this.recipe = prev.recipe;
+      this.selectedBeer = prev.selected;
+    }
+    return r;
+  }
+
+  /**
+   * La qualité vient du carnet : un brassin de la gamme a exactement la qualité de sa recette (sans défaut ni perte) ;
+   * un essai buvable prend celle de sa recette, Médiocre s'il fait découvrir un nouveau style.
+   */
+  private bookTasting(t: Tasting, beerId: number | null): Tasting {
+    const beer = beerId != null ? this.beers.find((x) => x.id === beerId) : undefined;
+    if (beer) {
+      const id = this.styleOfBeer(beer);
+      if (id) return { ...beer.tasting, quality: this.recipeQuality(id), defects: [], tips: [], lost: 0, styleId: id };
+      return t;
+    }
+    if (t.quality < DRINKABLE_MIN || !t.styleId) return t;
+    const known = this.book[t.styleId] != null;
+    return { ...t, quality: this.recipeQuality(t.styleId), defects: [], tips: [], lost: 0, discovery: !known };
   }
 
   /** Cadence maximale de la ligne (bouteilles/min) : un brassin par passage dans l'appareil le plus lent. */
@@ -1569,6 +1644,7 @@ export class Game {
       b.tasting = brew(r, this.levels, b.actual as Actual);
       // le tout premier brassin, guidé par Gaston : une bonne bière, pas encore excellente (le joueur a de quoi progresser)
       if ((b.actual as Actual).guided) b.tasting = { ...b.tasting, quality: Math.min(b.tasting.quality, FIRST_BREW_QUALITY) };
+      b.tasting = this.bookTasting(b.tasting, b.beerId);
       if (b.format === 'keg') {
         const kl = kegLiters(b.liters);
         b.kegGlasses = kegGlasses(kl);
@@ -1608,7 +1684,11 @@ export class Game {
     this.batches = this.batches.filter((x) => x !== b);
     this.batchesDone++;
     // Un lot imbuvable est jeté ; sinon la bière prend la dégustation de son dernier lot (le matériel fait varier la qualité).
-    if (beer && tasting.quality >= DRINKABLE_MIN) beer.tasting = tasting;
+    if (beer && tasting.quality >= DRINKABLE_MIN) {
+      // la qualité suit le carnet : une recette améliorée pendant le brassin compte déjà
+      const id = tasting.styleId ?? this.styleOfBeer(beer);
+      beer.tasting = id ? { ...tasting, discovery: undefined, quality: this.recipeQuality(id) } : tasting;
+    }
     if (beer && tasting.quality < DRINKABLE_MIN) this.events.emit({ type: 'batchRuined', beerId: beer.id });
     else this.events.emit({ type: 'batchDone', beerId: beer?.id ?? null, bottles: keg ? 0 : bottles, kegs: keg ? bottles : 0 });
   }
@@ -1860,7 +1940,7 @@ export class Game {
     return {
       version: 7, time: this.time, money: this.money, gems: this.gems, rng: this.rng.state, stations: this.stations, recipe: this.recipe,
       selectedBeer: this.selectedBeer, batches: this.batches, trial: this.trial, beers: this.beers,
-      queued: this.queued, rangeSlots: this.rangeSlots, storageLevel: this.storageLevel, barLevel: this.barLevel, taps: this.taps, barDemand: this.barDemand, trends: this.trends, plan: this.plan, format: this.format,
+      queued: this.queued, rangeSlots: this.rangeSlots, book: this.book, storageLevel: this.storageLevel, barLevel: this.barLevel, taps: this.taps, barDemand: this.barDemand, trends: this.trends, plan: this.plan, format: this.format,
       barSold: this.barSold, barRevenue: this.barRevenue, orders: this.orders, expiredAt: this.expiredAt, orderWaits: this.orderWaits, tanks: this.tanks, partyUntil: this.partyUntil, partyReadyAt: this.partyReadyAt, eventId: this.eventId, owned: this.owned, barmanUntil: this.barmanUntil, barMessage: this.barMessage, adUntil: this.adUntil, adId: this.adId, adPrestige: this.adPrestige, boosts: this.boosts, purchases: this.purchases, packsBought: this.packsBought, staffUntil: this.staffUntil, furniture: this.furniture, unlocked: this.unlocked, lastPlan: this.lastPlan, ordersDone: this.ordersDone, computerLevel: this.computerLevel, wholesaleLiters: this.wholesaleLiters, autoWholesale: this.autoWholesale, wall: this.wall, quotaDay: this.quotaDay, adViews: this.adViews, doubleOfferAt: this.doubleOfferAt, totalSold: this.totalSold, totalLiters: this.totalLiters, totalRevenue: this.totalRevenue, ordersRevenue: this.ordersRevenue, wholesaleRevenue: this.wholesaleRevenue, salesHistory: this.salesHistory, batchesDone: this.batchesDone,
       nextId: this.nextId, tips: this.tips, tour: true, offline: this.offline, announced: [...this.announced],
     };
@@ -1929,6 +2009,21 @@ export class Game {
     if ((g.tips ?? 0) >= 4 && g.tips < TUTO_DONE && !(s as { tour?: boolean }).tour) g.tips = TUTO_DONE;
     g.doubleOfferAt ??= 0;
     g.autoWholesale ??= true;
+    // avant le carnet de recettes : chaque bière de la gamme ouvre sa recette, au niveau le plus proche de sa qualité
+    if (!(s as { book?: unknown }).book) {
+      g.book = { ...STARTER_BOOK };
+      for (const b of g.beers) {
+        const id = g.styleOfBeer(b);
+        if (!id) continue;
+        let lv = 0;
+        while (lv < RECIPE_MAX && RECIPE_QUALITY[lv + 1]! <= b.tasting.quality + 0.02) lv++;
+        g.book[id] = Math.max(g.book[id] ?? 0, Math.min(lv, Math.max(2, g.breweryLevel)));
+      }
+      for (const b of g.beers) {
+        const id = g.styleOfBeer(b);
+        if (id) b.tasting = { ...b.tasting, styleId: id, quality: g.recipeQuality(id) };
+      }
+    }
     g.computerLevel ??= 1;
     delete (g as unknown as { autoBrew?: unknown }).autoBrew; // le brassage continu a disparu : tout passe par la file
     g.ordersRevenue ??= 0;

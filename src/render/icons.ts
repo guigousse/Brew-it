@@ -66,6 +66,25 @@ const GRIDS = {
     '....kkkkkkkk....',
     '................',
   ],
+  // carnet de recettes : couverture de cuir rouge, un épi doré, la tranche des pages
+  book: [
+    '................',
+    '..kkkkkkkkkkkk..',
+    '..kRrrrrrrrrrkk.',
+    '..kRrrrryrrrrkek',
+    '..kRrrryYyrrrkek',
+    '..kRrrrryrrrrkek',
+    '..kRrrryYyrrrkek',
+    '..kRrrrryrrrrkek',
+    '..kRrrryYyrrrkek',
+    '..kRrrrrYrrrrkek',
+    '..kRrrrrYrrrrkek',
+    '..kRryyyyyyyrkek',
+    '..kRrrrrrrrrrkek',
+    '..kkkkkkkkkkkkEk',
+    '...keeeeeeeeeeek',
+    '....kkkkkkkkkkk.',
+  ],
   // étoile et confettis : les événements du bar
   events: [
     '.p......k.....l.',
