@@ -749,7 +749,7 @@ const dict: Record<string, string> = {
   'Ton étiquette': 'Your label',
   'Nom de ta bière': 'Your beer\'s name',
   'Nom': 'Name',
-  '« {0} » se débloque au magasin, rayon Étiquettes · {1}': '“{0}” is unlocked at the shop, Labels section · {1}',
+  '« {0} » se débloque au magasin, rayon Cosmétique · {1}': '“{0}” is unlocked at the shop, Cosmetics section · {1}',
   'Bouteille': 'Bottle',
   'Forme': 'Shape',
   'Fond': 'Background',
@@ -988,5 +988,6 @@ const dict: Record<string, string> = {
   'Parfaite': 'Perfect',
   'Parfait ! Tes brassins partent tout seuls, même appli fermée : reviens récolter tes gains, et double-les avec une pub. Prochain objectif : améliorer tes machines (la flèche verte te prévient).': 'Perfect! Your brews run on their own, even with the app closed: come back to collect your earnings, and double them with an ad. Next goal: upgrade your machines (the green arrow will tell you).',
   'Dernier secret : mon carnet de recettes. Chaque nouveau style que tu découvres par un essai s\'y ajoute, et chaque amélioration rend toutes les bières de ce style meilleures. Bonne brasse !': 'One last secret: my recipe book. Every new style you discover with a trial goes in it, and every upgrade makes all the beers of that style better. Happy brewing!',
+  'Cosmétique': 'Cosmetics',
 };
 export default dict;

@@ -749,7 +749,7 @@ const dict: Record<string, string> = {
   'Ton étiquette': '你的酒标',
   'Nom de ta bière': '啤酒名称',
   'Nom': '名称',
-  '« {0} » se débloque au magasin, rayon Étiquettes · {1}': '「{0}」需在商店的酒标区解锁 · {1}',
+  '« {0} » se débloque au magasin, rayon Cosmétique · {1}': '「{0}」需在商店的装饰区解锁 · {1}',
   'Bouteille': '酒瓶',
   'Forme': '形状',
   'Fond': '背景',
@@ -988,5 +988,6 @@ const dict: Record<string, string> = {
   'Parfaite': '完美',
   'Parfait ! Tes brassins partent tout seuls, même appli fermée : reviens récolter tes gains, et double-les avec une pub. Prochain objectif : améliorer tes machines (la flèche verte te prévient).': '完美！即使关掉应用，你的酿造也会自动进行：回来收取收益，还能看广告翻倍。下一个目标：升级你的机器（绿色箭头会提醒你）。',
   'Dernier secret : mon carnet de recettes. Chaque nouveau style que tu découvres par un essai s\'y ajoute, et chaque amélioration rend toutes les bières de ce style meilleures. Bonne brasse !': '最后一个秘密：我的配方手册。你通过试酿发现的每个新风格都会写进去，每次改进都会让该风格的所有啤酒更好。酿酒愉快！',
+  'Cosmétique': '装饰',
 };
 export default dict;

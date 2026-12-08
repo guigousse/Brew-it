@@ -614,6 +614,25 @@ const GRIDS = {
     '................',
     '................',
   ],
+  // palette de peintre et pinceau : le rayon Cosmétique (bouteilles, étiquettes, logos, motifs)
+  cosmetic: [
+    '............kk..',
+    '...........kSk..',
+    '....kkkkk.kSk...',
+    '..kkeeeeekkSk...',
+    '.kerreeeeekck...',
+    '.kerreyyeekck...',
+    'keeeeeyyeeekk...',
+    'keLLeeeeeeeek...',
+    'keLLeekkeeggk...',
+    'keeeeekkeeggk...',
+    '.keeeeeeeeeek...',
+    '.keppeeeeeek....',
+    '..keppeeekk.....',
+    '...kkeeekk......',
+    '.....kkk........',
+    '................',
+  ],
   // plante verte en pot
   plant: [
     '......kk.kk.....',

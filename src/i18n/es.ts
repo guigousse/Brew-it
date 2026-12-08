@@ -749,7 +749,7 @@ const dict: Record<string, string> = {
   'Ton étiquette': 'Tu etiqueta',
   'Nom de ta bière': 'Nombre de tu cerveza',
   'Nom': 'Nombre',
-  '« {0} » se débloque au magasin, rayon Étiquettes · {1}': '«{0}» se desbloquea en la tienda, sección Etiquetas · {1}',
+  '« {0} » se débloque au magasin, rayon Cosmétique · {1}': '«{0}» se desbloquea en la tienda, sección Cosmética · {1}',
   'Bouteille': 'Botella',
   'Forme': 'Forma',
   'Fond': 'Fondo',
@@ -988,5 +988,6 @@ const dict: Record<string, string> = {
   'Parfaite': 'Perfecta',
   'Parfait ! Tes brassins partent tout seuls, même appli fermée : reviens récolter tes gains, et double-les avec une pub. Prochain objectif : améliorer tes machines (la flèche verte te prévient).': '¡Perfecto! Tus elaboraciones salen solas, incluso con la app cerrada: vuelve a recoger tus ganancias y duplícalas con un anuncio. Próximo objetivo: mejorar tus máquinas (la flecha verde te avisará).',
   'Dernier secret : mon carnet de recettes. Chaque nouveau style que tu découvres par un essai s\'y ajoute, et chaque amélioration rend toutes les bières de ce style meilleures. Bonne brasse !': 'Un último secreto: mi recetario. Cada estilo nuevo que descubras con una prueba se añade a él, y cada mejora hace mejores todas las cervezas de ese estilo. ¡Buena elaboración!',
+  'Cosmétique': 'Cosmética',
 };
 export default dict;

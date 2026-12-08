@@ -112,7 +112,7 @@ type ShopTab = 'bar' | 'boosts' | 'labels' | 'gems';
 const SHOP_TABS: readonly { id: ShopTab; name: string; icon: IconId }[] = [
   { id: 'bar', name: tl('Bar'), icon: 'plant' },
   { id: 'boosts', name: tl('Boosts'), icon: 'bolt' },
-  { id: 'labels', name: tl('Étiquettes'), icon: 'labels' },
+  { id: 'labels', name: tl('Cosmétique'), icon: 'cosmetic' },
   { id: 'gems', name: tl('Diamants'), icon: 'gem' },
 ];
 /** Icône de chaque effet (poste de boost), en haut à droite de l'écran quand il est actif : la marmite des machines… */
@@ -1405,9 +1405,9 @@ export class App {
       } else head.append(h('span', 'verdict v-locked', tl('À découvrir')));
       card.append(head);
       if (lv != null) {
-        const pips = h('div', 'book-pips');
+        // le niveau en étoiles, comme la popularité : une étoile par amélioration
+        const pips = h('div', 'book-stars pop-stars', '★'.repeat(lv) + '☆'.repeat(RECIPE_MAX - lv));
         pips.setAttribute('aria-label', tl('Niveau {0} sur {1}', lv, RECIPE_MAX));
-        for (let i = 1; i <= RECIPE_MAX; i++) pips.append(h('span', `pip${i <= lv ? ' on' : ''}`));
         card.append(pips);
         const beers = g.beers.filter((b) => g.styleOfBeer(b) === page.id);
         card.append(h('div', 'stats-line', beers.length ? tl('Dans ta gamme : {0}', beers.map((b) => b.name).join(', ')) : tl('Aucune bière de ce style dans ta gamme')));
@@ -2592,7 +2592,7 @@ export class App {
         const open = !kind || isOpen(kind, String(o.id));
         const x = LABEL_UNLOCKS.find((u) => u.kind === kind && u.value === o.id);
         const c = this.btn(`chip${(label[key] ?? 'classic') === o.id ? ' active' : ''}${open ? '' : ' locked'}`, open ? o.name : `🔒 ${o.name}`, () => {
-          if (!open) return this.toast(tl('« {0} » se débloque au magasin, rayon Étiquettes · {1}', o.name, x?.gems ? gemsText(x.gems) : moneyShort(x?.cost ?? 0)), 'info');
+          if (!open) return this.toast(tl('« {0} » se débloque au magasin, rayon Cosmétique · {1}', o.name, x?.gems ? gemsText(x.gems) : moneyShort(x?.cost ?? 0)), 'info');
           label[key] = o.id;
           row.querySelectorAll('.chip').forEach((y) => y.classList.toggle('active', y === c));
           redraw();
@@ -3491,7 +3491,7 @@ export class App {
     }
   }
 
-  /** Rayon Étiquettes : bouteilles, formes, logos et motifs ; toucher un objet l'essaie sur ta bière. */
+  /** Rayon Cosmétique : bouteilles, formes, logos et motifs ; toucher un objet l'essaie sur ta bière. */
   private labelTab: UnlockKind = 'bottle';
   private shopLabels(g: Game): void {
     const kind = this.labelTab;

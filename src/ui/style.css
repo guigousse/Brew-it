@@ -206,9 +206,7 @@ button:disabled { cursor: default; opacity: .5; }
 .book-page .row { margin-top: 6px; align-items: center; gap: 6px; flex-wrap: wrap; }
 .book-page.locked { opacity: .85; border-style: dashed; }
 .book-page.locked .beer-name { color: #a89cb8; }
-.book-pips { display: flex; gap: 4px; margin: 6px 0 2px; }
-.book-pips .pip { width: 14px; height: 8px; border: 2px solid var(--ink); background: #2a2234; }
-.book-pips .pip.on { background: var(--accent); }
+.book-stars { display: block; font-size: 18px; letter-spacing: 3px; margin: 4px 0 2px; }
 .discovery { text-align: center; font-family: var(--font-title); color: var(--accent); margin: 4px 0; animation: pulse 1s steps(4) infinite; }
 .score { text-align: center; font-size: 20px; }
 .tasting-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
