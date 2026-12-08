@@ -69,3 +69,19 @@ Sécurité des achats : les diamants sont crédités, puis la partie sauvegardé
 - *No profiles / No signing certificate* : vérifier que la clé API a bien le rôle **Admin**.
 - *No suitable application records were found* : l'app de l'étape 2 n'existe pas, ou son Bundle ID diffère de `IOS_BUNDLE_ID`.
 - *The bundle version must be higher* : relancer simplement le workflow, le numéro de build suit le numéro d'exécution.
+
+## 8. Pubs récompensées : AdMob
+
+Les pubs vidéo récompensées (doubler les gains de l'absence, prospecter gratuitement) passent par AdMob, avec l'extension `@capacitor-community/admob` (`src/platform/ads.ts`).
+- **Au lancement**, le jeu affiche le formulaire de consentement de Google si la loi l'exige (RGPD), puis la demande d'autorisation de suivi d'Apple. Il précharge ensuite une pub.
+- **Dans les options**, un bouton « Confidentialité des pubs » permet de revoir ses choix, là où le RGPD s'applique.
+- **Sans pub disponible** (pas de réseau, pas de consentement), le jeu l'explique et ne donne pas de récompense.
+
+**Identifiants.** Tant que les vrais identifiants ne sont pas renseignés, ce sont ceux de **test** de Google : les pubs sont factices et ne rapportent rien. Pour passer aux vraies pubs :
+1. Dans AdMob, *Applications → Ajouter une application* (iOS) ; puis, dans l'app, *Blocs d'annonces → Ajouter → Avec récompense*.
+2. Remplacer l'identifiant de l'application (`ca-app-pub-…~…`) dans `ios/App/App/Info.plist` (`GADApplicationIdentifier`), et celui du bloc d'annonces (`ca-app-pub-…/…`) dans `src/platform/ads.ts` (`ADMOB.rewardedId`).
+3. Dans AdMob, *Confidentialité et messages* : créer le message **RGPD** (Réglementations européennes), et éventuellement le message explicatif **IDFA** (iOS).
+4. **app-ads.txt** : AdMob donne une ligne à publier à la racine du site web indiqué comme « site du développeur » sur la fiche App Store (par exemple `https://monsite.fr/app-ads.txt`).
+5. Dans App Store Connect, *Confidentialité de l'app* : déclarer les données collectées par AdMob (identifiant de l'appareil, données d'utilisation, diagnostics ; utilisées pour la publicité de tiers, et pour le suivi si le joueur l'accepte).
+
+`Info.plist` contient aussi le texte de la demande de suivi (`NSUserTrackingUsageDescription`) et la liste `SKAdNetworkItems` de Google (50 réseaux publicitaires, reprise de ses exemples officiels).

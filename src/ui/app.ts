@@ -21,7 +21,7 @@ import { GEMSTONES, BOTTLES, DEFAULT_LABEL, EMBLEMS, FONTS, LABEL_COLORS, PATTER
 import { drawGaston } from './gaston';
 import { createKnob } from './knob';
 import { sfx } from '../platform/audio';
-import { showRewardedAd } from '../platform/ads';
+import { adPrivacyAvailable, showAdPrivacyOptions, showRewardedAd } from '../platform/ads';
 import { Tour, type TourTarget, type TourView } from './tutorial';
 import { compact, countdown, dialTime } from './format';
 import { chosenLang, LANGS, locale, setLang, systemLang, tl, type Lang } from '../i18n';
@@ -2084,7 +2084,8 @@ export class App {
           ad.disabled = true;
           const seen = await showRewardedAd();
           ad.disabled = false;
-          if (!seen) return this.toast(tl('Pub interrompue : pas de lettre'), 'info');
+          if (seen === 'unavailable') return this.toast(tl('Aucune pub disponible pour le moment : réessaie plus tard'), 'info');
+          if (seen !== 'rewarded') return this.toast(tl('Pub interrompue : pas de lettre'), 'info');
           const r = g.prospectWithAd();
           if (!r.ok) return this.toast(r.reason!, 'bad');
           sfx.play('paper');
@@ -2733,9 +2734,9 @@ export class App {
       play.disabled = true;
       const seen = await showRewardedAd();
       play.disabled = false;
-      if (!seen) {
-        // pub passée : la fenêtre reste, on peut réessayer (rien n'est compté)
-        note.textContent = tl('La pub n\'a pas été vue jusqu\'au bout : tes gains ne sont pas doublés. Tu peux réessayer.');
+      if (seen !== 'rewarded') {
+        // pub passée ou indisponible : la fenêtre reste, on peut réessayer (rien n'est compté)
+        note.textContent = seen === 'unavailable' ? tl('Aucune pub disponible pour le moment : réessaie plus tard') : tl('La pub n\'a pas été vue jusqu\'au bout : tes gains ne sont pas doublés. Tu peux réessayer.');
         note.classList.remove('hidden');
         return;
       }
@@ -2922,6 +2923,8 @@ export class App {
     }
     speed.append(h('div', 'section-title', tl('Mode test : vitesse')), chips);
     if (import.meta.env.DEV) card.append(speed);
+    // RGPD : revoir ses choix de confidentialité pour les pubs (seulement là où le formulaire de Google s'applique)
+    if (adPrivacyAvailable()) card.append(this.btn('btn', tl('Confidentialité des pubs'), () => void showAdPrivacyOptions()));
     card.append(fresh, this.btn('btn', tl('Fermer'), () => this.closeModal()));
   }
 

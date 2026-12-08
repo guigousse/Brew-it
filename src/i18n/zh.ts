@@ -1001,5 +1001,7 @@ const dict: Record<string, string> = {
   'Rebrasser cette recette · {0}': '再次酿造这个配方 · {0}',
   '📖 Nouvelle recette !': '📖 新配方！',
   'Garde-la : elle entre dans ta gamme et dans ton carnet, à améliorer étoile par étoile.': '保留它：它会进入你的产品线和配方手册，再一颗星一颗星地改进。',
+  'Aucune pub disponible pour le moment : réessaie plus tard': '暂时没有可用的广告：请稍后再试',
+  'Confidentialité des pubs': '广告隐私设置',
 };
 export default dict;

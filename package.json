@@ -27,6 +27,7 @@
   },
   "homepage": "https://github.com/guigousse/Brew-it#readme",
   "dependencies": {
+    "@capacitor-community/admob": "8.4.0",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.0",
     "@capacitor/filesystem": "^8.1.5",

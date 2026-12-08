@@ -8,6 +8,7 @@ import { onAppLifecycle, tapFeedback } from './platform/lifecycle';
 import { createGemStore, type Purchase } from './platform/purchases';
 import { createStorage } from './platform/storage';
 import { sfx } from './platform/audio';
+import { initAds } from './platform/ads';
 import { App } from './ui/app';
 import { locale, tl } from './i18n';
 
@@ -16,6 +17,8 @@ const AUTOSAVE_SECONDS = 20;
 async function boot() {
   sfx.install();
   sfx.preload();
+  // pubs : consentement (RGPD), autorisation de suivi d'Apple, puis une pub préchargée ; sans bloquer le démarrage
+  window.setTimeout(() => void initAds(), 1500);
   const saves = new SaveManager(createStorage());
   let game: Game;
   try {
