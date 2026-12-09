@@ -15,11 +15,11 @@ import { tl } from '../i18n';
 export type AdResult = 'rewarded' | 'closed' | 'unavailable';
 
 /**
- * Identifiants AdMob. Tant que les vrais ne sont pas renseignés, ce sont ceux de test de Google
- * (pubs factices, sans revenu) : à remplacer par ceux de l'app dans AdMob, ici et dans Info.plist (GADApplicationIdentifier).
+ * Identifiants AdMob de l'app Brew It. L'identifiant de l'application est dans Info.plist (GADApplicationIdentifier).
+ * Remettre ceux de test de Google (ca-app-pub-3940256099942544/1712485313) pour des pubs factices.
  */
 export const ADMOB = {
-  rewardedId: 'ca-app-pub-3940256099942544/1712485313',
+  rewardedId: 'ca-app-pub-6928338731034491/1747102914',
 };
 const TESTING = ADMOB.rewardedId.startsWith('ca-app-pub-3940256099942544/');
 

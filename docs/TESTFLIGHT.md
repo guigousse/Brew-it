@@ -77,7 +77,7 @@ Les pubs vidéo récompensées (doubler les gains de l'absence, prospecter gratu
 - **Dans les options**, un bouton « Confidentialité des pubs » permet de revoir ses choix, là où le RGPD s'applique.
 - **Sans pub disponible** (pas de réseau, pas de consentement), le jeu l'explique et ne donne pas de récompense.
 
-**Identifiants.** Tant que les vrais identifiants ne sont pas renseignés, ce sont ceux de **test** de Google : les pubs sont factices et ne rapportent rien. Pour passer aux vraies pubs :
+**Identifiants.** Les vrais identifiants de l'app sont renseignés (application `ca-app-pub-6928338731034491~4653622805`, bloc récompensé `ca-app-pub-6928338731034491/1747102914`). Pour tester sans risque, déclarer son iPhone comme **appareil de test** dans AdMob (*Paramètres → Appareils de test*) : ne jamais cliquer sur ses propres vraies pubs. Pour changer d'app AdMob :
 1. Dans AdMob, *Applications → Ajouter une application* (iOS) ; puis, dans l'app, *Blocs d'annonces → Ajouter → Avec récompense*.
 2. Remplacer l'identifiant de l'application (`ca-app-pub-…~…`) dans `ios/App/App/Info.plist` (`GADApplicationIdentifier`), et celui du bloc d'annonces (`ca-app-pub-…/…`) dans `src/platform/ads.ts` (`ADMOB.rewardedId`).
 3. Dans AdMob, *Confidentialité et messages* : créer le message **RGPD** (Réglementations européennes), et éventuellement le message explicatif **IDFA** (iOS).
