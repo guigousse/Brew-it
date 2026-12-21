@@ -12,8 +12,10 @@ export class NativeFileStorage implements SaveStorage {
     try {
       const r = await Filesystem.readFile({ path: `${key}.json`, directory: Directory.Library, encoding: Encoding.UTF8 });
       return typeof r.data === 'string' ? r.data : await r.data.text();
-    } catch {
-      return null;
+    } catch (e) {
+      // seul un fichier absent veut dire « jamais joué » ; toute autre erreur est signalée (la copie de secours prend le relais)
+      if (/0008|does not exist|not found|n'existe pas/i.test(`${(e as { code?: string })?.code ?? ''} ${(e as Error)?.message ?? e}`)) return null;
+      throw e;
     }
   }
 

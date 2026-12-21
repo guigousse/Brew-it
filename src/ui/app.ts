@@ -122,9 +122,9 @@ function furnitureEffects(id: DecorId): string[] {
   if (!f) return [];
   const pct = (m: number) => `+${Math.round((m - 1) * 100)} %`;
   const out: string[] = [];
-  if (f.clients) out.push(`clients ${pct(f.clients)}`);
+  if (f.clients) out.push(tl('clients {0}', pct(f.clients)));
   if (f.seats) out.push(tl('+{0} places', f.seats));
-  if (f.price) out.push(`verres ${pct(f.price)}`);
+  if (f.price) out.push(tl('verres {0}', pct(f.price)));
   if (f.pop) out.push(tl('gamme connue {0}', pct(f.pop)));
   return out;
 }
@@ -325,6 +325,7 @@ export class App {
   /** Boosts actifs, en haut à droite de l'écran : leur icône et le temps qui reste. */
   private boostHud = h('div', 'boost-hud hidden');
   private boostHudKey = '';
+  private labelsAt = 0;
   /** Diamants, à côté de l'argent. */
   private gemsEl = h('span', 'gems-value');
   private gemsPill = h('button', 'gems');
@@ -642,7 +643,9 @@ export class App {
     if (!all && this.view !== 'workshop' && this.view !== 'office') return;
     this.scene.draw(g, t);
     if (all || this.view === 'office') this.officeRoom.draw(g, t, this.scene);
-    // étiquettes des appareils
+    // étiquettes des appareils : 10 fois par seconde suffisent (les mesurer à chaque image force le recalcul de la page)
+    if (!all && t >= this.labelsAt - 0.1 && t < this.labelsAt) return;
+    this.labelsAt = t + 0.1;
     for (const id of STATION_ORDER) {
       const o = this.overlays.get(id)!;
       const r = this.scene.rect(id, g.level(id));
@@ -747,6 +750,7 @@ export class App {
     }
     // les deux boutons côte à côte ne doivent pas mordre sur l'étiquette de la pièce : sur un écran étroit,
     // les diamants passent sous l'argent
+    this.harvests.classList.toggle('hidden', this.view === 'shop'); // au magasin, elles cacheraient les onglets Cosmétique et Diamants
     const roomPlaque = isRoom(this.view) ? { workshop: this.plaque, office: this.officePlaque, storage: this.storagePlaque, bar: this.barPlaque }[this.view] : undefined;
     this.harvests.classList.remove('stack');
     if (roomPlaque && earned > 0 && offGems > 0 && this.harvests.getBoundingClientRect().left < roomPlaque.getBoundingClientRect().right + 2) this.harvests.classList.add('stack');

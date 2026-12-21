@@ -1,5 +1,6 @@
 import './ui/style.css';
-import { FixedStepLoop, Game, simulateOffline } from './core/game';
+import { Capacitor } from '@capacitor/core';
+import { FixedStepLoop, Game, simulateOffline, TUTO_DONE } from './core/game';
 import { SaveManager } from './core/save';
 import { clientTypeById } from './core/orders';
 import { GEM_PACKS } from './core/shop';
@@ -17,13 +18,13 @@ const AUTOSAVE_SECONDS = 20;
 async function boot() {
   sfx.install();
   sfx.preload();
-  // pubs : consentement (RGPD), autorisation de suivi d'Apple, puis une pub préchargée ; sans bloquer le démarrage
-  window.setTimeout(() => void initAds(), 1500);
   const saves = new SaveManager(createStorage());
   let game: Game;
+  let recovered = false;
   try {
     const loaded = await saves.load();
     game = loaded?.game ?? new Game();
+    recovered = !!loaded?.recovered;
     if (loaded) {
       // l'horloge réelle repart de la sauvegarde : le quota du grossiste se recharge si minuit est passé pendant l'absence
       loaded.game.wall = Date.now() - loaded.elapsedSeconds * 1000;
@@ -41,7 +42,7 @@ async function boot() {
   const credit = async (p: Purchase) => {
     const r = game.grantPurchase(p.productId, p.transactionId);
     if (r.ok || r.reason === tl('Achat déjà crédité')) {
-      await saves.save(game);
+      await saves.save(game, Date.now(), true);
       await store.finish(p.transactionId);
     }
     return r;
@@ -120,6 +121,7 @@ async function boot() {
     void saves.save(game);
   }
   start(game);
+  if (recovered) app.toast(tl('Sauvegarde abîmée : ta partie a été reprise de la copie de secours'), 'info');
 
   // achats payés mais pas encore crédités (app tuée pendant l'achat, achat approuvé plus tard)
   const recover = async (p: Purchase) => {
@@ -130,6 +132,15 @@ async function boot() {
   void store.pending().then(async (list) => {
     for (const p of list) await recover(p);
   });
+
+  // pubs : consentement (RGPD), autorisation de suivi d'Apple, puis une pub préchargée. Pas avant la fin de la visite de
+  // Gaston : ces fenêtres casseraient la première minute, et le joueur accepte mieux quand il connaît le jeu.
+  let adsStarted = false;
+  const startAds = () => {
+    if (adsStarted || game.tips < TUTO_DONE) return;
+    adsStarted = true;
+    window.setTimeout(() => void initAds(), 1500);
+  };
 
   let last = performance.now();
   let uiTimer = 0;
@@ -143,6 +154,7 @@ async function boot() {
     if ((uiTimer += dt) > 0.25) {
       uiTimer = 0;
       app.update();
+      startAds();
     }
     if ((saveTimer += dt) > AUTOSAVE_SECONDS) {
       saveTimer = 0;
@@ -171,7 +183,8 @@ async function boot() {
       },
   );
 
-  (window as unknown as { brewit: unknown }).brewit = { get game() { return game; }, app, saves };
+  // accès de test, jamais dans l'app iOS
+  if (!Capacitor.isNativePlatform()) (window as unknown as { brewit: unknown }).brewit = { get game() { return game; }, app, saves };
 }
 
 void boot();
