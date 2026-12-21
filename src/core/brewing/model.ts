@@ -79,6 +79,8 @@ export interface Tasting {
   quality: number;
   /** Finesse (0 à 1) : au-delà de l'absence de défauts, à quel point la bière est parfaitement réglée. */
   finesse?: number;
+  /** Affinage de la recette (0 à 1), sans l'imprécision du matériel : il fait monter les prix (voir `tuning`). */
+  tune?: number;
   /** Ce qui manque pour gagner en finesse. */
   tips?: string[];
   defects: Defect[];
@@ -237,12 +239,13 @@ export function brew(r: Recipe, lv: Levels, a: Actual): Tasting {
   const near = (x: number, ideal: number, tol: number) => Math.exp(-(((x - ideal) / tol) ** 2));
   const idealFerm = s.tempMin + 0.35 * (s.tempMax - s.tempMin);
   const idealCo2 = r.strain === 'saison' ? 3 : r.strain === 'lager' ? 2.6 : 2.3;
+  const sugar = (Math.round(((idealCo2 - 0.85) / 0.27) * 2) / 2).toLocaleString(locale); // au demi-gramme de la molette
   const parts: [number, string][] = [
     [near(a.mashTemp, 66, 1.5), tl('Empâtage : vise 66 °C pour un corps équilibré')],
-    [near(t, idealFerm, 1.2), tl('Fermentation : un peu plus fraîche (vers {0} °C) pour un goût plus net', Math.round(idealFerm))],
-    [near(co2, idealCo2, 0.25), tl('Bulles : ajuste le sucre pour une pétillance juste ({0} vol.)', idealCo2.toLocaleString(locale))],
+    [near(t, idealFerm, 1.2), t > idealFerm ? tl('Fermentation : un peu plus fraîche (vers {0} °C) pour un goût plus net', Math.round(idealFerm)) : tl('Fermentation : un peu plus chaude (vers {0} °C) pour un goût plus net', Math.round(idealFerm))],
+    [near(co2, idealCo2, 0.25), co2 > idealCo2 ? tl('Embouteillage : un peu moins de sucre (vers {0} g/L)', sugar) : tl('Embouteillage : un peu plus de sucre (vers {0} g/L)', sugar)],
     [Math.min(1, r.gardeDays / (s.gardeNeeded * 2)) * (a.gardeTemp <= 3 ? 1 : a.gardeTemp <= 6 ? 0.75 : 0.45), tl('Garde : plus longue et plus froide (2 °C)')],
-    [bugu < 0.4 ? near(bugu, 0.4, 0.2) : bugu > 1.2 ? near(bugu, 1.2, 0.25) : 1, tl('Équilibre : ajuste le houblon amer par rapport au malt')],
+    [bugu < 0.4 ? near(bugu, 0.4, 0.2) : bugu > 1.2 ? near(bugu, 1.2, 0.25) : 1, bugu < 0.4 ? tl('Équilibre : plus de houblon amer, ou moins de malt') : tl('Équilibre : moins de houblon amer, ou plus de malt')],
     [Math.min(1, r.boilTime / 75), tl('Ébullition : un peu plus longue (75 min)')],
   ];
   const finesse = Math.pow(parts.reduce((p, [v]) => p * Math.max(0.01, v), 1), 1 / parts.length);

@@ -4,6 +4,7 @@
  * les machines fixent le volume et la cadence. Une amélioration demande le niveau de brasserie correspondant.
  */
 import { tl } from '../../i18n';
+import { clamp01 } from '../math';
 import { brew, GASTON_RECIPE, type Recipe, type StyleId, type Tasting } from './model';
 
 export interface BookPage {
@@ -50,4 +51,18 @@ export function styleTasting(id: StyleId): Tasting {
     refs.set(id, t);
   }
   return { ...t, styleId: id };
+}
+
+/** Une recette parfaitement affinée se vend 30 % plus cher, au bar et en commande (pas chez le grossiste). */
+export const TUNE_BONUS = 0.3;
+export const tuneFactor = (t: Pick<Tasting, 'tune'>) => 1 + TUNE_BONUS * (t.tune ?? 0);
+
+/**
+ * Affinage d'une recette : ce qu'elle vaudrait sur un matériel parfait, de 0 (à peine sans défaut) à 1 (tout est juste).
+ * Les recettes du carnet partent d'assez bas : c'est en tournant les molettes des machines qu'on les affine.
+ */
+export function tuning(r: Recipe): { tune: number; tips: string[] } {
+  const lv = { mill: 5, mash: 5, boil: 5, cooler: 5, fermenter: 5, conditioning: 5, bottling: 5 };
+  const t = brew(r, lv, { guided: true, mashTemp: r.mashTemp, pitchTemp: r.pitchTemp, fermentTemp: r.fermentTemp, gardeTemp: r.gardeTemp, infectionRoll: 1 });
+  return { tune: clamp01((t.quality - 0.7) / 0.3), tips: [...t.defects.map((d) => d.label), ...(t.tips ?? [])] };
 }

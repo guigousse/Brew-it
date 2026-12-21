@@ -52,6 +52,12 @@ Au-dessus de chaque appareil, l'étape en cours affiche son **temps restant** (m
 
 Chaque pièce évolue sur 5 niveaux, dans le même style pixel art.
 
+**Revenir jouer**
+- **Objectifs du jour** : trois missions (toujours des commandes, et deux autres), renouvelées à minuit, dans un bouton carré du bureau. Un objectif rempli mais oublié est payé tout seul au changement de jour.
+- **Affinage** : la dégustation note la recette de 0 à 100 % et Gaston conseille quoi régler. Un essai mieux réglé peut remplacer la recette d'une bière du même style, même quand la gamme est pleine. Plus d'affinage, meilleurs prix au bar et en commande.
+- **Rappels** (`src/core/reminders.ts`) : production finie, commande livrable qui expire dans une heure, objectifs du lendemain, un mot après 3 jours. Rien entre 22 h et 9 h. Gaston demande d'abord ; la fenêtre d'iOS ne s'ouvre que sur un oui. Réglable dans les options.
+- **Avis App Store** : proposé une fois refermée la fiche de passage au niveau 3 ou plus, au plus tous les 120 jours.
+
 ### L'atelier
 L'atelier montre toute la chaîne de brassage. Le procédé descend du haut vers le bas :
 

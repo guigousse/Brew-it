@@ -1,10 +1,11 @@
 import { brew, GASTON_RECIPE, DRINKABLE_MIN, REF_LITERS, styleIdOf, type Actual, type Levels, type Recipe, type StyleId, type Tasting } from './brewing/model';
-import { bookPage, RECIPE_COST, RECIPE_MAX, RECIPE_QUALITY, STARTER_BOOK, styleTasting } from './brewing/book';
+import { bookPage, RECIPE_COST, RECIPE_MAX, RECIPE_QUALITY, STARTER_BOOK, styleTasting, tuneFactor, tuning } from './brewing/book';
 import { EventBus } from './events';
 import type { Label } from './label';
 import { PARTY } from './market';
 import { AD_EXTEND, AD_REF, adById, adCost, ADS, BAR, BAR_BASE_SHARE, BAR_MIN_QUALITY, GLASS_L, glassPrice, kegGlasses, kegLiters, kegSpace, PARTY_COST, BARMAN, barEventById, SHOP_ITEMS, variety, type AdDef, type AdId, type BarEventId, type ShopItemId } from './market';
-import { orderGems, CLIENT_TYPES, COMPUTERS, drawOrder, FIRST_ORDER_S, fits, openTypes, ORDER_GAP_MAX_S, ORDER_GAP_MIN_S, PRESTIGE_QUALITY, STARTER_ORDERS, wholesalePrice, type Order } from './orders';
+import { orderGems, CLIENT_TYPES, COMPUTERS, drawOrder, EARLY_GAP_S, EARLY_ORDERS, FIRST_ORDER_S, fits, openTypes, ORDER_GAP_MAX_S, ORDER_GAP_MIN_S, PRESTIGE_QUALITY, STARTER_ORDERS, wholesalePrice, type Order } from './orders';
+import { drawGoals, GOAL_BONUS_GEMS, GOAL_GEMS, type DailyGoals, type Goal, type GoalKind } from './goals';
 import { Rng } from './rng';
 import { executeStep } from './brewing/execution';
 import { BREWERY_NAMES, CAPACITY, MAX_LEVEL, STATION_ORDER, stationDuration, upgradeCost, type StationId } from './stations';
@@ -35,8 +36,8 @@ export const TICK_RATE = 20;
 export const TICK_DT = 1 / TICK_RATE;
 export const BOTTLE_L = 0.33;
 
-/** Le grossiste paie le coût de production × 1,75 : on ne manque jamais de fonds, et la partie garde sa durée (~J31). */
-export const WHOLESALE_MARGIN = 1.75;
+/** Le grossiste paie le coût de production × 1,4 : on ne manque jamais de fonds, mais le bar et les commandes rapportent plus. */
+export const WHOLESALE_MARGIN = 1.4;
 /** Pubs vidéo récompensées : chaque usage est limité à 3 par jour (jour local). */
 export type AdReward = 'double' | 'prospect';
 export const AD_DAILY = 3;
@@ -143,6 +144,8 @@ export interface OrderQuote {
   filled: number;
   /** La commande est complète. */
   ok: boolean;
+  /** Ce qu'elle paiera : le prix annoncé, plus la prime d'affinage des bières choisies. */
+  pay: number;
 }
 
 export interface CommandResult {
@@ -295,6 +298,11 @@ export class Game {
   /** Ventes minute par minute de la dernière heure de jeu. */
   salesHistory: SalesMinute[] = [];
   batchesDone = 0;
+  /** Événements organisés au bar. */
+  eventsDone = 0;
+  /** Objectifs du jour. */
+  goals: DailyGoals = { day: 0, list: [], bonus: false };
+  private goalClock = 0;
   nextId = 1;
   /** Avancement de l'accompagnement de Gaston. */
   tips = 0;
@@ -780,6 +788,31 @@ export class Game {
     return { ok: true };
   }
 
+  /** Bière de la gamme que l'essai peut améliorer : même style, recette moins bien affinée. */
+  get refinable(): Beer | undefined {
+    const t = this.tastable?.tasting;
+    if (!t?.styleId || t.quality < DRINKABLE_MIN) return undefined;
+    return this.beers.find((b) => this.styleOfBeer(b) === t.styleId && (b.tasting.tune ?? 0) < (t.tune ?? 0) - 0.005);
+  }
+
+  /** L'essai devient la nouvelle recette d'une bière de la gamme ; ses bouteilles rejoignent les siennes. */
+  refineBeer(): CommandResult {
+    const b = this.tastable;
+    const beer = this.refinable;
+    if (!b?.tasting || !beer) return { ok: false, reason: tl('Aucune bière à affiner') };
+    beer.recipe = { ...b.recipe };
+    beer.tasting = { ...b.tasting, discovery: undefined };
+    b.beerId = beer.id;
+    if (sameRecipe(this.recipe, beer.recipe)) this.selectedBeer = beer.id;
+    if (b === this.trial) {
+      this.trial = null;
+      beer.stock += b.bottles ?? 0;
+      this.batchesDone++;
+      this.events.emit({ type: 'batchDone', beerId: beer.id, bottles: b.bottles ?? 0, kegs: 0 });
+    }
+    return { ok: true };
+  }
+
   /** Recommencer : l'essai est jeté, l'embouteillage se libère. */
   discardTrial(): CommandResult {
     const b = this.tastable ?? this.batchAt('bottling');
@@ -1142,7 +1175,7 @@ export class Game {
     return { ok: true, gems: pack.gems };
   }
 
-  earnGems(n: number, why: 'order' | 'level' | 'purchase'): void {
+  earnGems(n: number, why: 'order' | 'level' | 'purchase' | 'goal'): void {
     if (n <= 0) return;
     this.gems += n;
     this.events.emit({ type: 'gems', amount: n, why });
@@ -1243,6 +1276,7 @@ export class Game {
     this.eventId = id;
     this.partyUntil = this.time + ev.duration;
     this.partyReadyAt = this.time + PARTY_COOLDOWN;
+    this.eventsDone++;
     this.refillTaps();
     return { ok: true };
   }
@@ -1385,7 +1419,7 @@ export class Game {
         take.push({ beer: b, n: per });
         filled += per;
       }
-      return { take, filled: Math.min(filled, o.qty), ok: take.length >= o.mix };
+      return { take, filled: Math.min(filled, o.qty), ok: take.length >= o.mix, pay: this.orderPay(o, take) };
     }
     for (const b of chosen) {
       if (filled >= o.qty) break;
@@ -1394,7 +1428,13 @@ export class Game {
       take.push({ beer: b, n });
       filled += n;
     }
-    return { take, filled, ok: filled >= o.qty };
+    return { take, filled, ok: filled >= o.qty, pay: this.orderPay(o, take) };
+  }
+
+  /** Paiement d'une commande : une recette bien affinée est payée plus cher (moyenne des bières envoyées). */
+  private orderPay(o: Order, take: OrderQuote['take']): number {
+    const n = take.reduce((s, t) => s + t.n, 0);
+    return Math.round(o.reward * (n ? take.reduce((s, t) => s + t.n * tuneFactor(t.beer.tasting), 0) / n : 1));
   }
 
   /** Les bières à proposer d'emblée pour une commande : celles qui ont le plus de stock. */
@@ -1429,22 +1469,22 @@ export class Game {
       beer.liters += l;
       liters += l;
       beer.sold += n;
-      beer.revenue += (n / units) * o.reward;
+      beer.revenue += (n / units) * q.pay;
       // une commande fait connaître la bière (une commande de prestige, beaucoup)
       beer.pop = gainPop(beer.pop, this.popTarget(beer), o.kind === 'prestige' ? 60 : o.kind === 'keg' ? n * 40 : n, POP_PER_BOTTLE);
     }
     this.totalSold += units;
     this.totalLiters += liters;
-    this.totalRevenue += o.reward;
-    this.ordersRevenue += o.reward;
-    this.recordSale('orders', o.reward);
-    this.money += o.reward;
+    this.totalRevenue += q.pay;
+    this.ordersRevenue += q.pay;
+    this.recordSale('orders', q.pay);
+    this.money += q.pay;
     this.ordersDone++;
     this.orders = this.orders.filter((x) => x !== o);
     this.freeSlot();
-    this.events.emit({ type: 'sale', amount: o.reward });
+    this.events.emit({ type: 'sale', amount: q.pay });
     this.earnGems(orderGems(o), 'order');
-    return { ok: true, amount: o.reward };
+    return { ok: true, amount: q.pay };
   }
 
   /** Refuser une commande : sa place se libère pour une autre. */
@@ -1608,6 +1648,10 @@ export class Game {
     this.sellBar(dt);
     this.tickOrders(dt);
     this.tickStaff(dt);
+    if ((this.goalClock += dt) >= 1) {
+      this.goalClock = 0;
+      this.tickGoals();
+    }
     if (this.autoWholesale && (this.wholesaleClock += dt) >= 1) {
       this.wholesaleClock = 0;
       this.sellWhenFull();
@@ -1663,6 +1707,7 @@ export class Game {
       if ((b.actual as Actual).guided) b.tasting = { ...b.tasting, quality: Math.min(b.tasting.quality, FIRST_BREW_QUALITY) };
       if (b.style) b.tasting = styleTasting(b.style); // essai du carnet : le style annoncé, à coup sûr
       b.tasting = this.bookTasting(b.tasting, b.beerId);
+      if (b.beerId == null && b.tasting.quality >= DRINKABLE_MIN) b.tasting = { ...b.tasting, ...tuning(r) };
       if (b.format === 'keg') {
         const kl = kegLiters(b.liters);
         b.kegGlasses = kegGlasses(kl);
@@ -1705,7 +1750,7 @@ export class Game {
     if (beer && tasting.quality >= DRINKABLE_MIN) {
       // la qualité suit le carnet : une recette améliorée pendant le brassin compte déjà
       const id = tasting.styleId ?? this.styleOfBeer(beer);
-      beer.tasting = id ? { ...tasting, discovery: undefined, quality: this.recipeQuality(id) } : tasting;
+      beer.tasting = id ? { ...tasting, discovery: undefined, quality: this.recipeQuality(id), ...tuning(beer.recipe) } : tasting;
     }
     if (beer && tasting.quality < DRINKABLE_MIN) this.events.emit({ type: 'batchRuined', beerId: beer.id });
     else this.events.emit({ type: 'batchDone', beerId: beer?.id ?? null, bottles: keg ? 0 : bottles, kegs: keg ? bottles : 0 });
@@ -1886,6 +1931,7 @@ export class Game {
 
   /** Délai avant la lettre suivante d'un emplacement qui se libère : 30 à 60 min (un peu moins pour une marque connue). */
   private orderGap(): number {
+    if (this.ordersDone < EARLY_ORDERS) return EARLY_GAP_S * (1 + this.rng.next());
     return (ORDER_GAP_MIN_S + (ORDER_GAP_MAX_S - ORDER_GAP_MIN_S) * this.rng.next()) / (0.8 + 0.4 * this.brand);
   }
 
@@ -1943,6 +1989,66 @@ export class Game {
     }
   }
 
+  // ------------------------------------------------------------------ objectifs du jour
+
+  /** Compteur suivi par un type d'objectif. */
+  goalCounter(k: GoalKind): number {
+    switch (k) {
+      case 'orders': return this.ordersDone;
+      case 'brews': return this.batchesDone;
+      case 'glasses': return this.barSold;
+      case 'event': return this.eventsDone;
+      case 'upgrades': return STATION_ORDER.reduce((s, id) => s + this.level(id) + this.tankCount(id), 0) + this.storageLevel + this.barLevel + this.computerLevel
+        + this.rangeSlots + this.owned.length + this.furniture.length + Object.values(this.book).reduce((s, n) => s + (n ?? 0), 0);
+    }
+  }
+
+  goalProgress(goal: Goal): number {
+    return Math.max(0, Math.min(goal.target, this.goalCounter(goal.kind) - goal.base));
+  }
+
+  goalDone(goal: Goal): boolean {
+    return this.goalProgress(goal) >= goal.target;
+  }
+
+  /** Objectifs remplis qui attendent d'être récoltés. */
+  get goalsReady(): number {
+    return this.goals.list.filter((x) => !x.claimed && this.goalDone(x)).length;
+  }
+
+  /** Récolte un objectif rempli ; le troisième verse aussi le bonus. Renvoie les diamants gagnés. */
+  claimGoal(goal: Goal): number {
+    if (goal.claimed || !this.goals.list.includes(goal) || !this.goalDone(goal)) return 0;
+    goal.claimed = goal.told = true;
+    let n: number = GOAL_GEMS;
+    if (!this.goals.bonus && this.goals.list.every((x) => x.claimed)) {
+      this.goals.bonus = true;
+      n += GOAL_BONUS_GEMS;
+    }
+    this.earnGems(n, 'goal');
+    return n;
+  }
+
+  /** Nouveaux objectifs à minuit (les remplis oubliés sont payés), et annonce de ceux qui viennent d'être remplis. */
+  private tickGoals(): void {
+    if (this.tips < TUTO_DONE || !this.wall) return;
+    const day = localDay(this.wall);
+    if (this.goals.day !== day) {
+      for (const x of this.goals.list) this.claimGoal(x);
+      const canUpgrade = this.breweryLevel < MAX_LEVEL || this.barLevel < BAR.length || this.storageLevel < STORAGE.length || this.computerLevel < COMPUTERS.length
+        || this.nextSlotCost != null || this.beers.some((b) => { const id = this.styleOfBeer(b); return !!id && !!this.recipeUpgrade(id); });
+      this.goals = {
+        day, bonus: false,
+        list: drawGoals({ day, breweryLevel: this.breweryLevel, barLevel: this.barLevel, slots: this.boardSlots, canUpgrade, hasEvent: this.owned.length > 0, counter: (k) => this.goalCounter(k) }),
+      };
+      return;
+    }
+    for (const x of this.goals.list) if (!x.told && this.goalDone(x)) {
+      x.told = true;
+      this.events.emit({ type: 'goalDone' });
+    }
+  }
+
   /** Annonce les nouveaux profils de clients (la brasserie grandit, la marque se fait connaître). */
   private announce(): void {
     for (const c of openTypes(this.breweryLevel, this.brand)) {
@@ -1959,7 +2065,7 @@ export class Game {
       version: 7, time: this.time, money: this.money, gems: this.gems, rng: this.rng.state, stations: this.stations, recipe: this.recipe,
       selectedBeer: this.selectedBeer, batches: this.batches, trial: this.trial, beers: this.beers,
       queued: this.queued, trialStyle: this.trialStyle, rangeSlots: this.rangeSlots, book: this.book, storageLevel: this.storageLevel, barLevel: this.barLevel, taps: this.taps, barDemand: this.barDemand, trends: this.trends, plan: this.plan, format: this.format,
-      barSold: this.barSold, barRevenue: this.barRevenue, orders: this.orders, expiredAt: this.expiredAt, orderWaits: this.orderWaits, tanks: this.tanks, partyUntil: this.partyUntil, partyReadyAt: this.partyReadyAt, eventId: this.eventId, owned: this.owned, barmanUntil: this.barmanUntil, barMessage: this.barMessage, adUntil: this.adUntil, adId: this.adId, adPrestige: this.adPrestige, boosts: this.boosts, purchases: this.purchases, packsBought: this.packsBought, staffUntil: this.staffUntil, furniture: this.furniture, unlocked: this.unlocked, lastPlan: this.lastPlan, ordersDone: this.ordersDone, computerLevel: this.computerLevel, wholesaleLiters: this.wholesaleLiters, autoWholesale: this.autoWholesale, wall: this.wall, quotaDay: this.quotaDay, adViews: this.adViews, doubleOfferAt: this.doubleOfferAt, totalSold: this.totalSold, totalLiters: this.totalLiters, totalRevenue: this.totalRevenue, ordersRevenue: this.ordersRevenue, wholesaleRevenue: this.wholesaleRevenue, salesHistory: this.salesHistory, batchesDone: this.batchesDone,
+      barSold: this.barSold, barRevenue: this.barRevenue, orders: this.orders, expiredAt: this.expiredAt, orderWaits: this.orderWaits, tanks: this.tanks, partyUntil: this.partyUntil, partyReadyAt: this.partyReadyAt, eventId: this.eventId, owned: this.owned, barmanUntil: this.barmanUntil, barMessage: this.barMessage, adUntil: this.adUntil, adId: this.adId, adPrestige: this.adPrestige, boosts: this.boosts, purchases: this.purchases, packsBought: this.packsBought, staffUntil: this.staffUntil, furniture: this.furniture, unlocked: this.unlocked, lastPlan: this.lastPlan, ordersDone: this.ordersDone, computerLevel: this.computerLevel, wholesaleLiters: this.wholesaleLiters, autoWholesale: this.autoWholesale, wall: this.wall, quotaDay: this.quotaDay, adViews: this.adViews, doubleOfferAt: this.doubleOfferAt, totalSold: this.totalSold, totalLiters: this.totalLiters, totalRevenue: this.totalRevenue, ordersRevenue: this.ordersRevenue, wholesaleRevenue: this.wholesaleRevenue, salesHistory: this.salesHistory, batchesDone: this.batchesDone, eventsDone: this.eventsDone, goals: this.goals,
       nextId: this.nextId, tips: this.tips, tour: true, offline: this.offline, announced: [...this.announced],
     };
   }
@@ -2089,6 +2195,10 @@ export class Game {
     g.lastPlan ??= null;
     g.queued ??= false;
     g.trial ??= null;
+    // avant l'affinage des recettes et les objectifs du jour
+    for (const b of g.beers) if (b.tasting.tune == null) b.tasting = { ...b.tasting, ...tuning(b.recipe) };
+    g.eventsDone ??= 0;
+    g.goals ??= { day: 0, list: [], bonus: false };
     return g;
   }
 }

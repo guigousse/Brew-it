@@ -29,6 +29,7 @@ const ACTIVE_MIN = Number(process.env.ACTIVE ?? 10);
 const DT = 0.25;
 
 const g = new Game();
+g.tips = 100; // visite de Gaston finie
 if (process.env.SEED) g.rng.state = Number(process.env.SEED);
 const BUY = Number(process.env.BUY ?? 0);
 const GEMS_MODE = process.env.GEMS ?? (BUY ? 'spend' : '');
@@ -214,6 +215,7 @@ function spendGems() {
 
 function session(minutes: number) {
   if (g.offline) g.collectOffline();
+  for (const x of g.goals.list) g.claimGoal(x);
   if (process.env.COURIER) for (let i = 0; i < 3; i++) {
     const c = g.staffCost('courier');
     if (g.gems < c || !g.hire('courier').ok) break;

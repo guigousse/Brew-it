@@ -1,5 +1,5 @@
 import { DRINKABLE_MIN, styleName, verdictOf, type StyleId, type Tasting } from '../core/brewing/model';
-import { BOOK, bookPage, RECIPE_MAX, styleTasting } from '../core/brewing/book';
+import { BOOK, bookPage, RECIPE_MAX, styleTasting, tuneFactor } from '../core/brewing/book';
 import { STRAINS, type StrainId } from '../core/brewing/strains';
 import { AD_DAILY, TUTO_DONE, BAR_MESSAGE, BAR_MESSAGE_MAX, BOTTLE_L, MAX_TANKS, SALE_SOURCES, TANK_STAGES, type Beer, type Format, type Game, type Order, type SaleSource } from '../core/game';
 import { AD_EXTEND, ADS, BAR, BAR_EVENTS, BARMAN, GLASS_L, kegGlasses, kegLiters, PARTY, SHOP_ITEMS, type AdDef, type AdId, type BarEventId, type ShopItemId } from '../core/market';
@@ -20,6 +20,9 @@ import { BOOST_POSTS, BOOSTS, GEM_PACKS, type GemPack, GEMS, DECOR_ORDER, type D
 import { GEMSTONES, BOTTLES, DEFAULT_LABEL, EMBLEMS, FONTS, LABEL_COLORS, PATTERNS, SHAPES, type Label } from '../core/label';
 import { drawGaston } from './gaston';
 import { createKnob } from './knob';
+import { GOAL_BONUS_GEMS, GOAL_GEMS, goalText } from '../core/goals';
+import { disableReminders, enableReminders, remindersAvailable, remindersOn, remindLater } from '../platform/reminders';
+import { tapFeedback } from '../platform/lifecycle';
 import { sfx } from '../platform/audio';
 import { adPrivacyAvailable, showAdPrivacyOptions, showRewardedAd } from '../platform/ads';
 import { Tour, type TourTarget, type TourView } from './tutorial';
@@ -303,6 +306,7 @@ export class App {
   private wasStopped = false;
   private rangeBtn = fab('range', tl('Ma gamme'));
   private bookBtn = fab('book', tl('Carnet de recettes'));
+  private goalsBtn = fab('clipboard', tl('Objectifs du jour'));
   private eventsBtn = fab('events', tl('Événements'));
   private barmanBtn = fab('barman', tl('Barman en renfort'));
   /** Le magasin : trois onglets, et le rayon affiché dessous. */
@@ -506,6 +510,7 @@ export class App {
     this.rangeBtn.onclick = () => this.open({ kind: 'range' });
     this.bookBtn.onclick = () => this.open({ kind: 'book' });
     this.brewBtn.onclick = () => this.open({ kind: 'brew' });
+    this.goalsBtn.onclick = () => this.openGoals();
     this.eventsBtn.onclick = () => this.openEvents();
     this.barmanBtn.onclick = () => this.openBarman();
     this.setBottom();
@@ -780,6 +785,10 @@ export class App {
       }, 8000);
     }
     this.wasStopped = stopped;
+    // objectifs du jour : ceux à récolter, sinon combien sont faits
+    const goals = g.goals.list;
+    this.goalsBtn.classList.toggle('hidden', !goals.length);
+    setFab(this.goalsBtn, g.goalsReady ? '!' : `${goals.filter((x) => x.claimed).length}/${goals.length}`, g.goalsReady ? 'ready' : '', tl('Objectifs du jour'));
     setFab(this.rangeBtn, trial ? '!' : '', trial ? 'alert' : '', tl('Ma gamme : {0}/{1}', g.beers.length, g.rangeSlots));
     const ready = g.readyOrders.length;
     const emptyTap = g.taps.some((t) => t.glasses <= 0);
@@ -868,6 +877,8 @@ export class App {
       s.kind === 'storage' || s.kind === 'storageUp' ? [Math.round(g.productionRate()), g.beers.map((b) => b.kegs.length)] : 0, s.kind === 'range' ? g.beers.map((b) => Math.round(b.pop * 20)) : 0, s.kind === 'book' ? [g.book, g.breweryLevel, g.queued, g.trialStyle, !!g.batchAt('mill'), g.trialPending, g.trends.map((t) => t.id)] : 0, g.rangeSlots, g.storageLevel, g.bottlingBlocked, this.shelfSel,
     ]);
     if (key === this.sheetKey) return this.refreshLive();
+    // on ne redessine pas la fiche sous le doigt qui tourne une molette
+    if (this.sheet.querySelector('.knob-dial.active')) return;
     this.sheetKey = key;
     const scroll = this.sheet.querySelector('.sheet-body')?.scrollTop ?? 0;
     const shelfScroll = this.sheet.querySelector('.shelf')?.scrollLeft ?? 0;
@@ -944,6 +955,35 @@ export class App {
     return b;
   }
 
+  /** Sous les molettes : l'affinage de la bière chargée et le conseil de Gaston, ou l'essai à brasser. */
+  private tuneHint(g: Game): HTMLElement {
+    const box = h('div', 'card tune-card');
+    const beer = g.beer(g.selectedBeer);
+    if (!beer) {
+      box.append(h('p', 'hint', tl('Réglages modifiés : brasse un essai pour savoir s\'ils sont meilleurs.')), this.btn('btn primary', tl('Nouvel essai'), () => {
+        this.openSheet = { kind: 'brew' };
+        this.scene.selected = null;
+        this.wizGo('trial');
+      }));
+      return box;
+    }
+    box.append(this.tuneLine(beer.tasting, beer.name));
+    const tip = beer.tasting.tips?.[0];
+    if (tip) box.append(h('p', 'hint', tl('Conseil de Gaston : {0}', tip)));
+    return box;
+  }
+
+  /** « Blonde · affinage 53 % · prix +16 % » avec sa jauge. */
+  private tuneLine(t: Tasting, name = ''): HTMLElement {
+    const line = h('div', 'tune-line');
+    const pct = Math.round((t.tune ?? 0) * 100);
+    const bar = h('div', 'goal-bar');
+    bar.append(h('i'));
+    (bar.firstElementChild as HTMLElement).style.width = `${pct}%`;
+    line.append(h('div', 'stats-line strong', `${name ? `${name} · ` : ''}${tl('Affinage {0} % · prix +{1} %', pct, Math.round((tuneFactor(t) - 1) * 100))}`), bar);
+    return line;
+  }
+
   // --- Fiche d'un appareil : réglages et amélioration
   private stationSheet(g: Game, id: StationId): void {
     const def = STATIONS[id];
@@ -969,6 +1009,7 @@ export class App {
       knobs.append(createKnob({ label: k.label, min: k.min, max: k.max, step: k.step, unit: k.unit, value: g.recipe[k.key] as number, onChange: (v) => g.setParam(k.key, v) }));
     }
     body.append(knobs);
+    if (g.tips >= TUTO_DONE) body.append(this.tuneHint(g));
     // pendant le tutoriel, la fiche ne parle que des réglages : les achats viennent après la première bière
     if (g.tips < TUTO_DONE) return;
     // cuves en parallèle (fermentation, garde)
@@ -1583,7 +1624,7 @@ export class App {
     const head = h('div', 'beer-head');
     head.append(h('span', 'beer-name', b.name), h('span', `verdict ${VERDICT_CLASS[v]}`, tl(v)));
     card.append(head, h('div', 'stats-line', tl('{0} · {1} % · {2} btl{3}', tl(t.style), t.abv.toFixed(1), b.stock, b.kegs.length ? tl(' · {0} fûts', b.kegs.length) : '')));
-    card.append(this.popLine(g, b));
+    card.append(this.popLine(g, b), this.tuneLine(t));
     const actions = h('div', 'row');
     actions.append(this.btn('btn small', b.id === g.selectedBeer ? tl('✓ Chargée') : tl('Charger'), () => {
       g.loadBeer(b.id);
@@ -2167,6 +2208,7 @@ export class App {
     // envoyer : le bouton dit ce que rapporte la commande (euros + diamants)
     const row = h('div', 'row');
     const gems = orderGems(o);
+    const pay = q.pay;
     const send = this.btn('btn primary order-send', '', () => {
       const r = g.fulfill(o.id, pick);
       if (!r.ok) return this.toast(r.reason!, 'bad');
@@ -2180,10 +2222,10 @@ export class App {
     send.disabled = !q.ok;
     const gain = h('span', 'order-gain');
     // les diamants n'apparaissent que si la lettre en porte (commande difficile, ou pourboire d'une commande simple)
-    gain.append(h('span', '', moneyInt(o.reward)));
+    gain.append(h('span', '', moneyInt(pay)));
     if (gems > 0) gain.append(h('span', 'order-gain-sep', '+'), iconCanvas('gem', 1, 'gems-icon'), h('span', '', String(gems)));
     send.append(h('span', 'order-send-label', tl('Envoyer')), gain);
-    send.setAttribute('aria-label', tl('Envoyer : {0}{1}', moneyInt(o.reward), gems > 0 ? tl(' et {0}', gemsText(gems)) : ''));
+    send.setAttribute('aria-label', tl('Envoyer : {0}{1}', moneyInt(pay), gems > 0 ? tl(' et {0}', gemsText(gems)) : ''));
     row.append(send, this.confirmBtn('btn small letter-decline', tl('Refuser'), tl('Refuser ?'), () => {
       g.declineOrder(o.id);
       this.picks.delete(o.id);
@@ -2446,7 +2488,7 @@ export class App {
 
   /** Les boutons flottants proposent les actions de la pièce affichée (l'action principale en bas). */
   private setBottom(): void {
-    const btns = this.view === 'workshop' ? [this.bookBtn, this.rangeBtn, this.brewBtn] : this.view === 'bar' ? [this.barmanBtn, this.eventsBtn] : [];
+    const btns = this.view === 'workshop' ? [this.bookBtn, this.rangeBtn, this.brewBtn] : this.view === 'bar' ? [this.barmanBtn, this.eventsBtn] : this.view === 'office' ? [this.goalsBtn] : [];
     this.fabs.replaceChildren(...btns);
     this.fabs.classList.toggle('hidden', !btns.length || !!this.openSheet);
   }
@@ -2525,6 +2567,20 @@ export class App {
       });
     });
     keep.disabled = !ok || full;
+    // même style qu'une bière de la gamme, en mieux : l'essai peut devenir sa nouvelle recette
+    const better = g.refinable;
+    if (better) {
+      const gain = Math.max(1, Math.round((tuneFactor(t) / tuneFactor(better.tasting) - 1) * 100));
+      card.append(this.btn('btn primary big', tl('Affiner {0} : prix +{1} %', better.name, gain), () => {
+        const r = g.refineBeer();
+        if (!r.ok) return this.toast(r.reason!, 'bad');
+        sfx.play('upgrade');
+        this.closeModal();
+        this.toast(tl('Recette affinée : {0} se vend plus cher !', better.name), 'good');
+        this.sheetKey = '';
+      }));
+      keep.classList.remove('primary');
+    }
     if (full && ok) {
       if (slotCost != null) {
         const buy = this.btn('btn', tl('Créer une gamme · {0}', moneyInt(slotCost)), () => {
@@ -2701,8 +2757,9 @@ export class App {
       card.append(ul);
     } else card.append(h('p', 'note', tl('Aucun défaut')));
     // au-delà des défauts : ce qui manque pour une grande bière
-    if (t.tips?.length && t.quality >= 0.6) {
-      card.append(h('div', 'section-title', tl('Pour plus de finesse')));
+    if (this.game().tips >= TUTO_DONE && t.tune != null) card.append(this.tuneLine(t));
+    if (this.game().tips >= TUTO_DONE && t.tips?.length) {
+      card.append(h('div', 'section-title', tl('Pour la vendre plus cher')));
       const ul = h('ul', 'defects tips');
       for (const tip of t.tips.slice(0, 3)) ul.append(h('li', '', tip));
       card.append(ul);
@@ -2915,6 +2972,26 @@ export class App {
     for (const l of LANGS) opt(l.id, l.name);
     langCard.append(h('div', 'section-title', tl('Langue')), langs);
     card.append(langCard);
+    if (remindersAvailable()) {
+      const remind = h('div', 'card');
+      const chip = this.btn('chip', '', () => {
+        if (remindersOn()) {
+          disableReminders();
+          return paint();
+        }
+        void enableReminders().then((ok) => {
+          if (!ok) this.toast(tl('Rappels refusés : tu peux les autoriser dans les Réglages de l\'iPhone'), 'info');
+          paint();
+        });
+      });
+      const paint = () => {
+        chip.classList.toggle('active', remindersOn());
+        chip.textContent = remindersOn() ? tl('Activés') : tl('Coupés');
+      };
+      paint();
+      remind.append(h('div', 'section-title', tl('Rappels')), chip);
+      card.append(remind);
+    }
     // Accélération du temps : réservée aux tests (elle fausserait l'équilibrage du jeu).
     const speed = h('div', 'card');
     const chips = h('div', 'chips');
@@ -2930,6 +3007,65 @@ export class App {
     // RGPD : revoir ses choix de confidentialité pour les pubs (seulement là où le formulaire de Google s'applique)
     if (adPrivacyAvailable()) card.append(this.btn('btn', tl('Confidentialité des pubs'), () => void showAdPrivacyOptions()));
     card.append(fresh, this.btn('btn', tl('Fermer'), () => this.closeModal()));
+  }
+
+  /** Rien n'est ouvert : on peut montrer une fenêtre sans couper le joueur. */
+  get idle(): boolean {
+    return !this.modalOpen && !this.openSheet && this.view !== 'shop';
+  }
+
+  /** Les trois objectifs du jour : avancement, récolte des diamants, bonus quand tout est fait. */
+  openGoals(): void {
+    const g = this.game();
+    const card = this.modalCard(tl('Objectifs du jour'));
+    card.append(h('p', 'hint', tl('Trois missions par jour, renouvelées à minuit.')));
+    const gem = (n: number) => [iconCanvas('gem', 1, 'gems-icon'), h('span', '', `+${n}`)];
+    for (const x of g.goals.list) {
+      const n = g.goalProgress(x);
+      const done = g.goalDone(x);
+      const row = h('div', `goal-row${x.claimed ? ' ok' : done ? ' ready' : ''}`);
+      const info = h('div', 'goal-info');
+      const bar = h('div', 'goal-bar');
+      bar.append(h('i'));
+      (bar.firstElementChild as HTMLElement).style.width = `${(n / x.target) * 100}%`;
+      info.append(h('div', 'goal-name', goalText(x)), bar, h('div', 'stats-line', `${n.toLocaleString(locale)} / ${x.target.toLocaleString(locale)}`));
+      row.append(info);
+      if (x.claimed) row.append(h('span', 'goal-state', '✓'));
+      else {
+        const b = this.btn('btn goal-claim', '', () => {
+          const got = g.claimGoal(x);
+          if (!got) return;
+          sfx.play('gem');
+          tapFeedback(true);
+          this.toast(got > GOAL_GEMS ? tl('Les 3 objectifs sont remplis : +{0}', gemsText(got)) : `+${gemsText(got)}`, 'good');
+          this.openGoals();
+        });
+        b.append(...gem(GOAL_GEMS));
+        b.disabled = !done;
+        b.classList.toggle('gem-btn', done);
+        b.setAttribute('aria-label', tl('Récolter {0}', gemsText(GOAL_GEMS)));
+        row.append(b);
+      }
+      card.append(row);
+    }
+    const bonus = h('div', `goal-bonus${g.goals.bonus ? ' ok' : ''}`);
+    bonus.append(h('span', '', g.goals.bonus ? tl('Bonus reçu, à demain !') : tl('Bonus si les 3 sont remplis')), ...(g.goals.bonus ? [h('span', 'goal-state', '✓')] : gem(GOAL_BONUS_GEMS)));
+    card.append(bonus, this.btn('btn', tl('Fermer'), () => this.closeModal()));
+  }
+
+  /** Gaston propose les rappels ; la fenêtre d'iOS ne s'ouvre que si le joueur accepte. */
+  askReminders(): void {
+    remindLater(); // fermée sans répondre : on n'y revient pas avant 3 jours
+    const card = this.modalCard(tl('Te prévenir ?'));
+    card.append(
+      h('p', 'note', tl('Gaston : « Veux-tu que je te prévienne quand tes brassins sont prêts, ou quand une commande va expirer ? »')),
+      h('p', 'hint', tl('Peu de messages, jamais la nuit. Tu peux les couper dans les options.')),
+      this.btn('btn primary big', tl('Oui, préviens-moi'), () => {
+        this.closeModal();
+        void enableReminders().then((ok) => this.toast(ok ? tl('Rappels activés') : tl('Rappels refusés : tu peux les autoriser dans les Réglages de l\'iPhone'), ok ? 'good' : 'info'));
+      }),
+      this.btn('btn', tl('Plus tard'), () => this.closeModal()),
+    );
   }
 
   /** Le message qui défile sur le panneau lumineux du comptoir. */

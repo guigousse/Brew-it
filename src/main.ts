@@ -10,6 +10,8 @@ import { createGemStore, type Purchase } from './platform/purchases';
 import { createStorage } from './platform/storage';
 import { sfx } from './platform/audio';
 import { initAds } from './platform/ads';
+import { clearReminders, scheduleReminders, shouldAskReminders } from './platform/reminders';
+import { askReview } from './platform/review';
 import { App } from './ui/app';
 import { locale, tl } from './i18n';
 
@@ -73,6 +75,8 @@ async function boot() {
   app.onSent = () => tapFeedback(true);
   let unsubscribe = () => {};
   let muted = false;
+  /** Une nouvelle étape vient d'être franchie : on demandera un avis une fois la fête refermée. */
+  let reviewDue = false;
   function start(g: Game) {
     unsubscribe();
     game = g;
@@ -100,6 +104,7 @@ async function boot() {
         sfx.play('levelUp');
         app.scene.flash();
         app.openBrewery(true);
+        if (e.level >= 3) reviewDue = true;
         tapFeedback(true);
         app.log(tl('La brasserie passe au niveau {0} !', e.level), 'good', 'up');
       }
@@ -113,6 +118,10 @@ async function boot() {
         app.toast(`📨 ${e.client}`, 'good');
         app.log(tl('Nouvelle commande : {0}', e.client), 'good', 'envelope');
         tapFeedback(false);
+      }
+      if (e.type === 'goalDone') {
+        sfx.play('carillon');
+        app.toast(tl('Objectif du jour rempli !'), 'good', { label: tl('Récolter'), run: () => app.openGoals() });
       }
       if (e.type === 'autoSent') app.log(tl('Livreur : commande « {0} » livrée, +{1} €', e.client, Math.round(e.amount).toLocaleString(locale)), 'good', 'courier');
       if (e.type === 'orderExpired') app.log(tl('Commande expirée : {0}', e.client), 'bad', 'clipboard');
@@ -142,6 +151,7 @@ async function boot() {
     window.setTimeout(() => void initAds(), 1500);
   };
 
+  void clearReminders();
   let last = performance.now();
   let uiTimer = 0;
   let saveTimer = 0;
@@ -155,6 +165,12 @@ async function boot() {
       uiTimer = 0;
       app.update();
       startAds();
+      if (app.idle) {
+        if (reviewDue) {
+          reviewDue = false;
+          askReview();
+        } else if (game.tips >= TUTO_DONE && game.ordersDone >= 2 && shouldAskReminders()) app.askReminders();
+      }
     }
     if ((saveTimer += dt) > AUTOSAVE_SECONDS) {
       saveTimer = 0;
@@ -168,10 +184,11 @@ async function boot() {
   onAppLifecycle(
     () => {
       pausedAt = Date.now();
-      void saves.save(game);
+      void saves.save(game).finally(() => scheduleReminders(game));
     },
     () => {
       if (!pausedAt) return;
+      void clearReminders();
       app.scene.invalidate();
       app.storageRoom.invalidate();
       app.barRoom.invalidate();

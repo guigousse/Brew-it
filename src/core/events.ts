@@ -15,7 +15,9 @@ export type GameEvent =
   | { type: 'recipeUpgraded'; style: StyleId; level: number }
   | { type: 'autoSent'; client: string; amount: number }
   | { type: 'apprenticePlanned'; beerId: number }
-  | { type: 'gems'; amount: number; why: 'order' | 'level' | 'purchase' };
+  | { type: 'gems'; amount: number; why: 'order' | 'level' | 'purchase' | 'goal' }
+  /** Un objectif du jour vient d'être rempli. */
+  | { type: 'goalDone' };
 
 type Listener = (e: GameEvent) => void;
 

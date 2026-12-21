@@ -138,11 +138,28 @@ Très sensible sous × 1,6 : sans assez de marge, les premières améliorations 
 - Les **améliorations de l'ordinateur** (places au tableau) remplacent une partie des achats que représentaient les contrats.
 - **Achats intermédiaires** : sans contrats, 62 % des visites se passaient sans achat. Les fêtes, les campagnes de pub et les cuves en parallèle ramènent ce chiffre à 31 % (16 % à 2 visites par jour). Le joueur simulé lance une campagne quand il a quatre fois son prix en trop, et une fête quand il a trois fûts d'avance par tireuse.
 
+## Bar et commandes face au grossiste (décembre 2026, avant la sortie)
+
+Le grossiste rapportait 60 % des recettes (84 % les trois premiers jours). Il paie maintenant le coût × 1,4 (au lieu de 1,75) ; les commandes sont mieux payées au début (`ORDER_PAY`), arrivent un peu plus souvent (24 à 48 min) et les 5 premières se suivent de près (4 à 8 min) ; un verre coûte 5,20 € de base ; les machines de niveau 4 coûtent 25 % de moins, celles de niveau 5 20 % de plus.
+
+L'**affinage** (`tuning`, `book.ts`) rend les molettes utiles : jusqu'à +30 % au bar et en commande (`TUNE_BONUS`), rien chez le grossiste. Le joueur simulé garde les recettes du carnet (environ +16 % pour une blonde).
+
+| Profil (2 tirages) | Avant | Après |
+|---|---|---|
+| Fin, 4 visites par jour | J30 et J32 | **J29,9 et J30,8** |
+| Fin, 2 visites par jour | J49 | **J42 et J43** |
+| Part du grossiste, 4 visites | 60 % | **46 à 47 %** |
+| Part du grossiste, 2 visites | 54 % | **39 %** |
+
+Reste vrai : du jour 6 au jour 11 environ, les recettes par jour progressent peu (4 visites par jour), et rien n'attend le joueur après la fin.
+
+**Objectifs du jour** (`goals.ts`) : 2 diamants chacun, 4 de plus pour les trois, soit 10 par jour au plus.
+
 ## Où régler quoi
 
 | Pour… | Modifier |
 |---|---|
-| Allonger ou raccourcir tout le jeu | `WHOLESALE_PRICE` (le gros du revenu) et les prix des machines |
+| Allonger ou raccourcir tout le jeu | `WHOLESALE_MARGIN` (`game.ts`), `ORDER_PAY` (`orders.ts`) et les prix des machines |
 | Changer le prix des machines | `TIER_COST` et `baseCost` (`src/core/stations.ts`) |
 | Changer le rythme du brassage | `DAY_S`, `SPEED`, `BOTTLE_S` (`src/core/stations.ts`) |
 | Changer la place des bières dans la gamme | `VARIETY` (`market.ts`) et `SLOT_COSTS` (`src/core/warehouse.ts`) |

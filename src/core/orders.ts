@@ -110,6 +110,8 @@ export interface Order {
 
 /** Taille de référence d'une commande (bouteilles) selon le niveau de la brasserie : de 6 à 24 bouteilles au début. */
 export const ORDER_BASE = [15, 80, 300, 1500, 6000] as const;
+/** Paiement d'une commande selon le niveau de la brasserie : généreux au début, pour que les commandes comptent face au grossiste. */
+export const ORDER_PAY = [2.6, 2.6, 2.4, 1.55, 1.05] as const;
 /** L'ordinateur du stockage : chaque niveau ajoute une place au tableau des commandes. */
 export const COMPUTERS: readonly { name: string; slots: number; cost: number }[] = [
   { name: tl('Vieux minitel'), slots: 2, cost: 0 },
@@ -118,9 +120,12 @@ export const COMPUTERS: readonly { name: string; slots: number; cost: number }[]
   { name: tl('Logiciel de gestion'), slots: 5, cost: 400000 },
   { name: tl('Intelligence logistique'), slots: 6, cost: 2000000 },
 ];
-/** Délai entre deux nouvelles commandes (s de jeu) : de 30 à 60 min. */
-export const ORDER_GAP_MIN_S = 30 * 60;
-export const ORDER_GAP_MAX_S = 60 * 60;
+/** Délai entre deux nouvelles commandes (s de jeu) : de 24 à 48 min. */
+export const ORDER_GAP_MIN_S = 24 * 60;
+export const ORDER_GAP_MAX_S = 48 * 60;
+/** Les premières lettres de la partie se suivent de près (4 à 8 min) : pas de temps mort après la visite de Gaston. */
+export const EARLY_ORDERS = 5;
+export const EARLY_GAP_S = 4 * 60;
 /** Première commande d'une nouvelle partie. */
 export const FIRST_ORDER_S = 3 * 60;
 /** Validité d'une commande : de 8 à 12 h (2 h pour une urgente). */
@@ -221,7 +226,7 @@ export function drawOrder(id: number, ctx: OrderContext): Order {
   if (kind === 'classic' || kind === 'keg') order.tip = !!ctx.starter || rng.next() < TIP_CHANCE;
   // paiement fixe, annoncé : plus la marque est connue, mieux elle est payée
   const volume = kind === 'keg' ? (order.qty * ctx.kegLiters) / 0.33 : order.qty;
-  order.reward = Math.round(volume * type.price * KIND_PAY[kind] * (0.8 + 0.4 * clamp01(ctx.brand)));
+  order.reward = Math.round(volume * type.price * (ORDER_PAY[ctx.breweryLevel - 1] ?? 1) * KIND_PAY[kind] * (0.8 + 0.4 * clamp01(ctx.brand)));
   return order;
 }
 

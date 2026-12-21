@@ -1,7 +1,7 @@
 import { GASTON_RECIPE, verdictOf } from './brewing/model';
 import { BAR_MESSAGE, BAR_MESSAGE_MAX, doubleMinimum, Game, simulateOffline, TUTO_DONE, WHOLESALE_MARGIN } from './game';
 import { DEFAULT_LABEL } from './label';
-import { RECIPE_COST, RECIPE_QUALITY } from './brewing/book';
+import { bookPage, RECIPE_COST, RECIPE_QUALITY, tuneFactor, tuning } from './brewing/book';
 import { AD_EXTEND, adCost, ADS, BAR, kegSpace, PARTY } from './market';
 import { COMPUTERS, WHOLESALE_PRICE, drawOrder, orderGems, FIRST_ORDER_S, openTypes, ORDER_LIFE_MAX_S, STARTER_MAX_BOTTLES, fits, type Order } from './orders';
 import { Rng } from './rng';
@@ -232,7 +232,8 @@ describe('jeu', () => {
     beer.stock = 20;
     const money = g.money;
     expect(g.fulfill(order.id, g.autoPick(order)).ok).toBe(true);
-    expect(g.money).toBe(money + 50);
+    // le montant annoncé, plus la prime d'affinage de la bière
+    expect(g.money).toBe(money + Math.round(50 * tuneFactor(beer.tasting)));
     expect(beer.stock).toBe(8);
     expect(g.orders.length).toBe(0);
   });

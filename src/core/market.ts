@@ -1,5 +1,6 @@
 import type { Tasting } from './brewing/model';
 import { DRINKABLE_MIN } from './brewing/model';
+import { tuneFactor } from './brewing/book';
 import { tl } from '../i18n';
 
 /** Facteur de prix selon la qualité de la bière (de 0,6 à 1,4). */
@@ -36,7 +37,7 @@ export const BAR: readonly BarLevel[] = [
 /** Part de l'affluence maximale atteinte par une marque inconnue. */
 export const BAR_BASE_SHARE = 0.1;
 /** Prix de base d'un verre de 25 cl. */
-export const GLASS_PRICE = 3;
+export const GLASS_PRICE = 5.2;
 /** Le bar sert tout ce qui est buvable. */
 export const BAR_MIN_QUALITY = DRINKABLE_MIN;
 
@@ -61,7 +62,7 @@ export const variety = (beers: number) => (beers <= 0 ? 0 : 1 + VARIETY * (beers
 
 /** Prix d'un verre servi au bar (la tendance le rend plus cher : +15 % par tendance suivie). */
 export function glassPrice(level: number, t: Tasting, trends = 0): number {
-  return GLASS_PRICE * qualityFactor(t) * (BAR[level - 1]?.priceMult ?? 1) * (1 + 0.15 * trends);
+  return GLASS_PRICE * qualityFactor(t) * tuneFactor(t) * (BAR[level - 1]?.priceMult ?? 1) * (1 + 0.15 * trends);
 }
 
 // ------------------------------------------------------------------ fêtes, publicité
