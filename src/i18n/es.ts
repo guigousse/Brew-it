@@ -1044,6 +1044,8 @@ const dict: Record<string, string> = {
   '📖 Nouvelle recette !': '📖 ¡Nueva receta!',
   'Garde-la : elle entre dans ta gamme et dans ton carnet, à améliorer étoile par étoile.': 'Guárdala: entra en tu gama y en tu recetario, para mejorarla estrella a estrella.',
   'Aucune pub disponible pour le moment : réessaie plus tard': 'No hay ningún anuncio disponible ahora mismo: inténtalo más tarde',
+  'Confidentialité': 'Privacidad',
+  'Aide et contact': 'Ayuda y contacto',
   'Confidentialité des pubs': 'Privacidad de los anuncios',
 };
 export default dict;

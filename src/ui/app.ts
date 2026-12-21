@@ -27,7 +27,10 @@ import { sfx } from '../platform/audio';
 import { adPrivacyAvailable, showAdPrivacyOptions, showRewardedAd } from '../platform/ads';
 import { Tour, type TourTarget, type TourView } from './tutorial';
 import { compact, countdown, dialTime } from './format';
-import { chosenLang, LANGS, locale, setLang, systemLang, tl, type Lang } from '../i18n';
+import { chosenLang, lang, LANGS, locale, setLang, systemLang, tl, type Lang } from '../i18n';
+
+/** Pages publiques de Brew It (scripts/legal-pages.py), sur le site de l'éditeur. */
+const SITE = 'https://project-5yn6d.vercel.app/brew-it';
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
   const el = document.createElement(tag);
@@ -3006,6 +3009,12 @@ export class App {
     if (import.meta.env.DEV) card.append(speed);
     // RGPD : revoir ses choix de confidentialité pour les pubs (seulement là où le formulaire de Google s'applique)
     if (adPrivacyAvailable()) card.append(this.btn('btn', tl('Confidentialité des pubs'), () => void showAdPrivacyOptions()));
+    // exigé par Apple : la politique de confidentialité se lit aussi depuis l'app (Safari s'ouvre)
+    const legal = h('div', 'legal-links');
+    const link = (label: string, path: string) => legal.append(this.btn('btn', label, () => window.open(`${SITE}${path}#${lang}`, '_blank')));
+    link(tl('Confidentialité'), '/privacy');
+    link(tl('Aide et contact'), '');
+    card.append(legal);
     card.append(fresh, this.btn('btn', tl('Fermer'), () => this.closeModal()));
   }
 

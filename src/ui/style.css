@@ -923,3 +923,6 @@ button:disabled { cursor: default; opacity: .5; }
 .goal-row .gems-icon, .goal-bonus .gems-icon { width: 16px; height: 16px; image-rendering: pixelated; }
 .tune-line { display: grid; gap: 4px; }
 .tune-card { display: grid; gap: 6px; }
+
+.legal-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.legal-links .btn { width: 100%; margin: 0; }

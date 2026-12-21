@@ -85,3 +85,9 @@ Les pubs vidéo récompensées (doubler les gains de l'absence, prospecter gratu
 5. Dans App Store Connect, *Confidentialité de l'app* : déclarer les données collectées par AdMob (identifiant de l'appareil, données d'utilisation, diagnostics ; utilisées pour la publicité de tiers, et pour le suivi si le joueur l'accepte).
 
 `Info.plist` contient aussi le texte de la demande de suivi (`NSUserTrackingUsageDescription`) et la liste `SKAdNetworkItems` de Google (50 réseaux publicitaires, reprise de ses exemples officiels).
+
+## Pages publiques (confidentialité, assistance)
+
+`python3 scripts/legal-pages.py` écrit `site/brew-it/` : à copier dans `site/brew-it/` du dépôt de Broc (Vercel).
+Adresses à donner dans App Store Connect : `https://project-5yn6d.vercel.app/brew-it/privacy` (confidentialité) et
+`https://project-5yn6d.vercel.app/brew-it` (assistance).
