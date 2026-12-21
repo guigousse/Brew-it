@@ -29,8 +29,8 @@ import { Tour, type TourTarget, type TourView } from './tutorial';
 import { compact, countdown, dialTime } from './format';
 import { chosenLang, lang, LANGS, locale, setLang, systemLang, tl, type Lang } from '../i18n';
 
-/** Pages publiques de Brew It (scripts/legal-pages.py), sur le site de l'éditeur. */
-const SITE = 'https://project-5yn6d.vercel.app/brew-it';
+/** Site public de Brew It (scripts/site.py). */
+const SITE = 'https://brew-it-game.vercel.app';
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
   const el = document.createElement(tag);
@@ -3013,7 +3013,7 @@ export class App {
     const legal = h('div', 'legal-links');
     const link = (label: string, path: string) => legal.append(this.btn('btn', label, () => window.open(`${SITE}${path}#${lang}`, '_blank')));
     link(tl('Confidentialité'), '/privacy');
-    link(tl('Aide et contact'), '');
+    link(tl('Aide et contact'), '/legal');
     card.append(legal);
     card.append(fresh, this.btn('btn', tl('Fermer'), () => this.closeModal()));
   }

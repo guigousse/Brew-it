@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Pages publiques de Brew It (confidentialité, assistance et mentions légales), en 4 langues.
+"""Site public de Brew It, en 4 langues : présentation, confidentialité, assistance et mentions légales.
 
-    python3 scripts/legal-pages.py   →  site/brew-it/privacy.html et site/brew-it/index.html
+    python3 scripts/site.py   →  site/index.html, site/privacy.html, site/legal.html
 
-Prévues pour le site de l'éditeur (celui de Broc, Vercel, `cleanUrls`) : /brew-it et /brew-it/privacy.
-Son app-ads.txt, à la racine, porte déjà le même compte AdMob. À relire dès que le jeu change ce qu'il fait des données.
+Hébergé tel quel (Vercel, `vercel.json` à la racine : dossier `site/`, aucune compilation). Chaque page contient les quatre
+langues ; `site.js` montre celle du visiteur, ou celle de l'adresse (#fr, #en, #es, #zh). Sans JavaScript, tout s'affiche.
+À relire dès que le jeu change ce qu'il fait des données.
 """
 import pathlib
 
-OUT = pathlib.Path(__file__).resolve().parents[1] / 'site' / 'brew-it'
+OUT = pathlib.Path(__file__).resolve().parents[1] / 'site'
 WHO = 'Guillaume Fenard'
-MAIL = 'broc.le.jeu@gmail.com'
+MAIL = 'pepite.admin@gmail.com'
 M = f'<a href="mailto:{MAIL}?subject=Brew%20It">{MAIL}</a>'
 G = lambda t: f'<a href="https://policies.google.com/privacy">{t}</a>'
 A = lambda t: f'<a href="https://www.apple.com/legal/privacy/">{t}</a>'
@@ -70,57 +71,108 @@ SUPPORT = {
  ('Éditeur', f'Brew It est édité par {WHO}, éditeur individuel et directeur de la publication.'),
  ('Hébergement', 'Page hébergée par Vercel Inc., 340 S Lemon Ave #4133, Walnut, CA 91789, États-Unis.'),
  ('Publicités', f'Google AdMob ({GADDR}, Irlande).'),
- ('Confidentialité', '<a href="/brew-it/privacy#fr">Politique de confidentialité</a>')]),
+ ('Confidentialité', '<a href="/privacy#fr">Politique de confidentialité</a>')]),
 'en': ('Support and legal notice', 'Brew It, a brewery management game for iPhone', [
  ('Need help?', f'Write to us at {M}. Tell us your iPhone model and what happened.'),
  ('Purchases and refunds', 'Purchases are charged by Apple. Refunds are requested at <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>. Gems belong to the game saved on the device: they are lost if you delete the app without an iPhone backup.'),
  ('Publisher', f'Brew It is published by {WHO}, an individual publisher.'),
  ('Hosting', 'Page hosted by Vercel Inc., 340 S Lemon Ave #4133, Walnut, CA 91789, USA.'),
  ('Ads', f'Google AdMob ({GADDR}, Ireland).'),
- ('Privacy', '<a href="/brew-it/privacy#en">Privacy policy</a>')]),
+ ('Privacy', '<a href="/privacy#en">Privacy policy</a>')]),
 'es': ('Ayuda y aviso legal', 'Brew It, juego de gestión de una cervecería para iPhone', [
  ('¿Necesitas ayuda?', f'Escríbenos a {M}. Indica el modelo de tu iPhone y qué ha pasado.'),
  ('Compras y reembolsos', 'Apple cobra las compras. Los reembolsos se solicitan en <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>. Los diamantes pertenecen a la partida del dispositivo: se pierden si eliminas la aplicación sin copia de seguridad del iPhone.'),
  ('Editor', f'Brew It está editado por {WHO}, editor individual.'),
  ('Alojamiento', 'Página alojada por Vercel Inc., 340 S Lemon Ave #4133, Walnut, CA 91789, EE. UU.'),
  ('Anuncios', f'Google AdMob ({GADDR}, Irlanda).'),
- ('Privacidad', '<a href="/brew-it/privacy#es">Política de privacidad</a>')]),
+ ('Privacidad', '<a href="/privacy#es">Política de privacidad</a>')]),
 'zh': ('帮助与法律声明', 'Brew It，iPhone 酒厂经营游戏', [
  ('需要帮助？', f'请发送邮件至 {M}，并告诉我们你的 iPhone 型号和遇到的问题。'),
  ('购买与退款', '购买由 Apple 收款。退款请前往 <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a> 申请。钻石属于设备上的游戏存档：如果没有 iPhone 备份就删除应用，钻石将会丢失。'),
  ('发行者', f'Brew It 由个人发行者 {WHO} 发行。'),
  ('托管', '本页面由 Vercel Inc. 托管，地址：340 S Lemon Ave #4133, Walnut, CA 91789, USA。'),
  ('广告', f'Google AdMob（{GADDR}, Ireland）。'),
- ('隐私', '<a href="/brew-it/privacy#zh">隐私政策</a>')]),
+ ('隐私', '<a href="/privacy#zh">隐私政策</a>')]),
 }
-CSS = """body{margin:0;background:#1f1a2e;color:#e9e4f0;font:17px/1.6 -apple-system,system-ui,sans-serif}
-main{max-width:680px;margin:0 auto;padding:32px 20px 72px}
-nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:40px}
-nav a{display:inline-block;padding:10px 0}
-a{color:#f3c04b;overflow-wrap:anywhere}
-section+section{margin-top:64px;padding-top:40px;border-top:1px solid #4a4060}
-h1{font-size:28px;line-height:1.2;margin:0}h2{font-size:18px;margin:28px 0 4px;color:#fff}p{margin:0}.sub{color:#b3a9c4;margin-top:6px}"""
+HOME = {
+'fr': dict(title='Construis ta brasserie, une bière à la fois', lead='Un jeu de gestion tranquille, tout en pixels. Brasse, règle tes machines, ouvre ton bar et fais connaître tes bières.',
+  soon='Bientôt sur l’App Store', note='Pour iPhone. Gratuit, avec des pubs et des achats facultatifs.', shot='Atelier de la brasserie dans Brew It',
+  feats=[('conditioning', 'Brasse à ta façon', 'Du concassage à l’embouteillage, règle chaque machine. Goûte tes essais et affine tes recettes : une bière mieux réglée se vend plus cher.'),
+         ('range', 'Crée ta gamme', 'Blonde, IPA, brune, triple… Donne un nom à chaque bière et dessine son étiquette.'),
+         ('bar', 'Remplis ton bar', 'Branche tes fûts, organise des soirées et livre les commandes. Tes brassins avancent même quand l’app est fermée.')],
+  privacy='Politique de confidentialité', legal='Mentions légales', help='Aide et contact', home='Accueil', lang='Langue'),
+'en': dict(title='Build your brewery, one beer at a time', lead='A relaxed management game, all in pixels. Brew, tune your machines, open your bar and make a name for your beers.',
+  soon='Coming soon to the App Store', note='For iPhone. Free, with optional ads and purchases.', shot='The brewery workshop in Brew It',
+  feats=[('conditioning', 'Brew it your way', 'From milling to bottling, set every machine. Taste your trials and refine your recipes: a better-tuned beer sells for more.'),
+         ('range', 'Create your range', 'Blonde, IPA, brown, tripel… Name each beer and design its label.'),
+         ('bar', 'Fill your bar', 'Tap your kegs, host events and deliver orders. Your brews keep going even when the app is closed.')],
+  privacy='Privacy policy', legal='Legal notice', help='Help and contact', home='Home', lang='Language'),
+'es': dict(title='Construye tu cervecería, cerveza a cerveza', lead='Un juego de gestión tranquilo, todo en píxeles. Elabora, ajusta tus máquinas, abre tu bar y da a conocer tus cervezas.',
+  soon='Próximamente en el App Store', note='Para iPhone. Gratis, con anuncios y compras opcionales.', shot='El taller de la cervecería en Brew It',
+  feats=[('conditioning', 'Elabora a tu manera', 'De la molienda al embotellado, ajusta cada máquina. Prueba tus ensayos y afina tus recetas: una cerveza mejor ajustada se vende más cara.'),
+         ('range', 'Crea tu gama', 'Rubia, IPA, negra, triple… Ponle nombre a cada cerveza y diseña su etiqueta.'),
+         ('bar', 'Llena tu bar', 'Conecta tus barriles, organiza eventos y entrega pedidos. Tus lotes avanzan incluso con la app cerrada.')],
+  privacy='Política de privacidad', legal='Aviso legal', help='Ayuda y contacto', home='Inicio', lang='Idioma'),
+'zh': dict(title='一款一款啤酒，建起你的酒厂', lead='轻松的像素风经营游戏。酿酒、调校机器、开设酒吧，让你的啤酒声名远扬。',
+  soon='即将登陆 App Store', note='适用于 iPhone。免费游玩，广告和购买均为可选。', shot='Brew It 中的酿造间',
+  feats=[('conditioning', '按你的方式酿造', '从粉碎到装瓶，亲手设置每台机器。品尝试酿、改良配方：调校得越好，啤酒卖得越贵。'),
+         ('range', '打造你的产品线', '金色艾尔、IPA、棕色艾尔、三料……为每款啤酒取名并设计酒标。'),
+         ('bar', '让酒吧热闹起来', '接上酒桶、举办活动、完成订单。即使关闭应用，酿造也会继续。')],
+  privacy='隐私政策', legal='法律声明', help='帮助与联系', home='首页', lang='语言'),
+}
 
-def page(content):
-    nav = ''.join(f'<a href="#{k}" lang="{k}">{n}</a>' for k, n in LANGS.items())
-    body = ''.join(
-        f'<section id="{k}" lang="{k}">\n<h1>Brew It : {t}</h1>\n<p class="sub">{s}</p>\n'.replace(' : ', ' : ' if k == 'fr' else ('：' if k == 'zh' else ': '))
-        + ''.join(f'<h2>{a}</h2>\n<p>{b}</p>\n' for a, b in items) + '</section>\n'
-        for k, (t, s, items) in content.items())
+def section(k, inner, cls=''):
+    return f'<div class="lang {cls}" id="{k}" lang="{"zh-Hans" if k == "zh" else k}">\n{inner}\n{footer(k)}\n</div>\n'
+
+def footer(k):
+    t = HOME[k]
+    langs = ''.join(f'<a href="#{x}" lang="{"zh-Hans" if x == "zh" else x}"{" aria-current=true" if x == k else ""}>{n}</a>' for x, n in LANGS.items())
+    return f'''<footer>
+<nav class="links"><a href="/privacy#{k}">{t['privacy']}</a><a href="/legal#{k}">{t['legal']}</a><a href="mailto:{MAIL}?subject=Brew%20It">{t['help']}</a></nav>
+<nav class="langs" aria-label="{t['lang']}">{langs}</nav>
+<p>© 2026 {WHO}</p>
+</footer>'''
+
+def header(k):
+    return f'<header><a class="brand" href="/#{k}"><img src="/icon.png" alt="" width="40" height="40">Brew It</a></header>'
+
+def home(k):
+    t = HOME[k]
+    img = lambda n, alt, lazy=' loading="lazy"': f'<img class="phone" src="/img/{n}-{k}.webp" alt="{alt}" width="393" height="852"{lazy}>'
+    feats = ''.join(f'<section class="feat"><div><h2>{h}</h2><p>{p}</p></div>{img(n, h)}</section>\n' for n, h, p in t['feats'])
+    # l'image du haut est différée aussi : quatre langues, une seule affichée
+    return section(k, f'''{header(k)}
+<main>
+<section class="hero"><div><h1>{t['title']}</h1><p class="lead">{t['lead']}</p><p class="soon">{t['soon']}</p><p class="note">{t['note']}</p></div>
+{img('workshop', t['shot'])}</section>
+{feats}</main>''', 'home')
+
+def text(k, content):
+    title, sub, items = content[k]
+    body = ''.join(f'<h2>{a}</h2>\n<p>{b}</p>\n' for a, b in items)
+    return section(k, f'{header(k)}\n<main class="text">\n<h1>{title}</h1>\n<p class="note">{sub}</p>\n{body}</main>')
+
+def page(title, desc, body):
     return f'''<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Brew It : {content['fr'][0]} / {content['en'][0]}</title>
-<style>{CSS}</style>
+<title>{title}</title>
+<meta name="description" content="{desc}">
+<meta name="theme-color" content="#1a1018">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js"></script>
 </head>
-<body><main>
-<nav>{nav}</nav>
-{body}</main></body>
+<body>
+{body}</body>
 </html>
 '''
 
+each = lambda f: ''.join(f(k) for k in LANGS)
 OUT.mkdir(parents=True, exist_ok=True)
-(OUT / 'privacy.html').write_text(page(PRIVACY))
-(OUT / 'index.html').write_text(page(SUPPORT))
+(OUT / 'index.html').write_text(page('Brew It', HOME['fr']['lead'], each(home)))
+(OUT / 'privacy.html').write_text(page('Brew It · Privacy', PRIVACY['fr'][0], each(lambda k: text(k, PRIVACY))))
+(OUT / 'legal.html').write_text(page('Brew It · Legal', SUPPORT['fr'][0], each(lambda k: text(k, SUPPORT))))

@@ -86,8 +86,8 @@ Les pubs vidéo récompensées (doubler les gains de l'absence, prospecter gratu
 
 `Info.plist` contient aussi le texte de la demande de suivi (`NSUserTrackingUsageDescription`) et la liste `SKAdNetworkItems` de Google (50 réseaux publicitaires, reprise de ses exemples officiels).
 
-## Pages publiques (confidentialité, assistance)
+## Site public
 
-`python3 scripts/legal-pages.py` écrit `site/brew-it/` : à copier dans `site/brew-it/` du dépôt de Broc (Vercel).
-Adresses à donner dans App Store Connect : `https://project-5yn6d.vercel.app/brew-it/privacy` (confidentialité) et
-`https://project-5yn6d.vercel.app/brew-it` (assistance).
+`site/` : présentation, confidentialité, assistance et mentions légales, `app-ads.txt`. Pages écrites par
+`python3 scripts/site.py`, hébergées par Vercel (`vercel.json`, aucune compilation). Adresse dans l'app : `SITE` (`src/ui/app.ts`).
+À donner dans App Store Connect : `/privacy` (confidentialité), `/legal` (assistance), et l'accueil (marketing).
