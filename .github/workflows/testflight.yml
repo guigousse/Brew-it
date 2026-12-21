@@ -97,20 +97,23 @@ jobs:
             | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*sign|ARCHIVE" || true
           test -d "$RUNNER_TEMP/App.xcarchive" || { tail -80 "$RUNNER_TEMP/archive.log"; exit 1; }
 
-      # Les modules de Google (AdMob, consentement) sont statiques : Xcode n'en laisse dans l'app qu'une coquille, vierge de
-      # toute signature puisque l'archive n'est pas signée. Apple refusait l'envoi (« not properly signed », build 87).
-      # Une signature provisoire (ad hoc) permet à l'export de la remplacer par celle de distribution.
-      - name: Signature provisoire des modules
+      # Les modules de Google (AdMob, consentement) arrivent signés par Google, mais Xcode les réduit à une coquille en
+      # archivant : leur signature ne vaut plus rien, et l'export ne la remplace pas (Apple : « not properly signed »,
+      # build 87). On la retire : l'export signe alors ces modules comme les autres (Capacitor arrive sans signature).
+      - name: Retirer les signatures périmées
         if: steps.cfg.outputs.ready == 'true'
         run: |
           for f in "$RUNNER_TEMP"/App.xcarchive/Products/Applications/App.app/Frameworks/*.framework; do
-            if codesign -d "$f" 2>/dev/null; then
-              echo "déjà signé : $(basename "$f")"
+            n=$(basename "$f" .framework)
+            if ! codesign -d "$f" 2>/dev/null; then
+              echo "sans signature : $n"
+            elif codesign --verify --strict "$f"; then
+              echo "signature valide : $n"
             else
-              codesign --force --sign - --timestamp=none "$f"
-              echo "signature provisoire : $(basename "$f")"
+              codesign --remove-signature "$f/$n"
+              rm -rf "$f/_CodeSignature"
+              echo "signature périmée retirée : $n"
             fi
-            codesign --verify --strict "$f"
           done
 
       - name: Export + envoi sur TestFlight
