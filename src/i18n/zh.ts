@@ -505,6 +505,7 @@ const dict: Record<string, string> = {
   'clients ×{0}{1} · {2}': '顾客 ×{0}{1} · {2}',
   'clients {0}': '顾客 {0}',
   'Plus tard': '以后再说',
+  'maintenant': '现在',
   'Rappels': '提醒',
   'Rappels refusés : tu peux les autoriser dans les Réglages de l\'iPhone': '提醒被拒绝：可在 iPhone“设置”中允许',
   'Rappels activés': '提醒已开启',

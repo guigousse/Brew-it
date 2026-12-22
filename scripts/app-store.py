@@ -9,7 +9,7 @@ SITE = 'https://brew-it-game.vercel.app'
 NAMES = {'fr': 'Français', 'en': 'Anglais (É.-U.)', 'es': 'Espagnol (Espagne)', 'zh': 'Chinois simplifié'}
 
 L = {
-'fr': dict(sub='Crée ta brasserie en pixels',
+'fr': dict(name='Brew It', sub='Crée ta brasserie en pixels',
  promo='Règle tes machines, goûte tes essais, dessine tes étiquettes et remplis ton bar. Une brasserie tranquille en pixel art, à faire grandir quelques minutes par jour.',
  keys='bière,gestion,tycoon,idle,bar,simulation,houblon,malt,jeu,détente,hors ligne,recette,ipa,blonde',
  desc='''Brasse ta première bière dans un petit labo d’alchimiste, puis fais grandir ta brasserie jusqu’au labo du futur.
@@ -39,7 +39,7 @@ JOUE À TON RYTHME
 • Aucun compte à créer, et ta partie se joue sans connexion
 
 Brew It est gratuit. Les vidéos récompensées et les achats de diamants sont facultatifs, et demandent une connexion.'''),
-'en': dict(sub='Build a cozy pixel brewery',
+'en': dict(name='Brew It: Pixel Brewery', sub='Build a cozy pixel brewery',
  promo='Tune your machines, taste your trials, design your labels and fill your bar. A relaxing pixel art brewery to grow a few minutes a day.',
  keys='beer,tycoon,idle,management,simulator,bar,pub,hops,craft,offline,relaxing,recipe,ipa,tavern,brewing',
  desc='''Brew your first beer in a small alchemist’s lab, then grow your brewery all the way to the lab of the future.
@@ -69,7 +69,7 @@ PLAY AT YOUR OWN PACE
 • No account needed, and your game plays without a connection
 
 Brew It is free. Rewarded videos and gem purchases are optional and need a connection.'''),
-'es': dict(sub='Crea tu cervecería en píxeles',
+'es': dict(name='Brew It: Cervecería Pixel', sub='Crea tu cervecería en píxeles',
  promo='Ajusta tus máquinas, prueba tus ensayos, diseña tus etiquetas y llena tu bar. Una cervecería tranquila en pixel art para hacer crecer unos minutos al día.',
  keys='cerveza,gestión,tycoon,idle,bar,simulador,lúpulo,malta,juego,relajante,sin conexión,receta,ipa',
  desc='''Elabora tu primera cerveza en un pequeño laboratorio de alquimista y haz crecer tu cervecería hasta el laboratorio del futuro.
@@ -99,7 +99,7 @@ JUEGA A TU RITMO
 • Sin crear cuenta, y tu partida se juega sin conexión
 
 Brew It es gratis. Los vídeos con recompensa y las compras de diamantes son opcionales y necesitan conexión.'''),
-'zh': dict(sub='打造你的像素啤酒厂',
+'zh': dict(name='Brew It', sub='打造你的像素啤酒厂',
  promo='调校机器、品尝试酿、设计酒标、让酒吧热闹起来。一座轻松的像素风啤酒厂，每天几分钟，慢慢壮大。',
  keys='精酿,经营,模拟,放置,酒吧,休闲,酿酒,离线,配方,大亨,单机,老板,解压',
  desc='''在小小的炼金术士实验室里酿出第一款啤酒，再把酒厂一路发展成未来实验室。
@@ -130,7 +130,8 @@ Brew It 是一款轻松的像素风经营游戏。从酒罐到酒杯，跟随每
 
 Brew It 免费游玩。奖励视频和钻石购买均为可选，需要联网。'''),
 }
-LIMITS = dict(sub=30, promo=170, desc=4000)
+# « Brew It » seul est déjà pris par une autre app en anglais et en espagnol (refus d'App Store Connect, décembre 2026)
+LIMITS = dict(name=30, sub=30, promo=170, desc=4000)
 
 P = 'com.guigousse.brewit.gems.'
 IAP = [
@@ -175,7 +176,7 @@ o = ['''# Dossier App Store
 
 | Champ | Réponse |
 |---|---|
-| Nom | `Brew It` |
+| Nom | `Brew It` (avec un complément en anglais et en espagnol, où il est déjà pris) |
 | Catégorie principale | **Jeux**, sous-catégories **Simulation** et **Occasionnel** |
 | Prix | Gratuit |
 | Copyright | `2026 Guillaume Fenard` |
@@ -189,7 +190,7 @@ o = ['''# Dossier App Store
 ## 2. Textes de la fiche
 ''']
 for k, t in L.items():
-    o.append(f"### {NAMES[k]}\n\n**Sous-titre** ({len(t['sub'])}/30)\n```\n{t['sub']}\n```\n**Texte promotionnel** ({len(t['promo'])}/170)\n```\n{t['promo']}\n```\n"
+    o.append(f"### {NAMES[k]}\n\n**Nom**\n```\n{t['name']}\n```\n**Sous-titre** ({len(t['sub'])}/30)\n```\n{t['sub']}\n```\n**Texte promotionnel** ({len(t['promo'])}/170)\n```\n{t['promo']}\n```\n"
              f"**Mots-clés** ({len(t['keys'].encode())}/100 octets)\n```\n{t['keys']}\n```\n**Description** ({len(t['desc'])}/4000)\n```\n{t['desc']}\n```\n")
 o.append('''## 3. Achats intégrés
 

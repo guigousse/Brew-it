@@ -6,7 +6,7 @@
 
 | Champ | Réponse |
 |---|---|
-| Nom | `Brew It` |
+| Nom | `Brew It` (avec un complément en anglais et en espagnol, où il est déjà pris) |
 | Catégorie principale | **Jeux**, sous-catégories **Simulation** et **Occasionnel** |
 | Prix | Gratuit |
 | Copyright | `2026 Guillaume Fenard` |
@@ -21,6 +21,10 @@
 
 ### Français
 
+**Nom**
+```
+Brew It
+```
 **Sous-titre** (27/30)
 ```
 Crée ta brasserie en pixels
@@ -66,6 +70,10 @@ Brew It est gratuit. Les vidéos récompensées et les achats de diamants sont f
 
 ### Anglais (É.-U.)
 
+**Nom**
+```
+Brew It: Pixel Brewery
+```
 **Sous-titre** (26/30)
 ```
 Build a cozy pixel brewery
@@ -111,6 +119,10 @@ Brew It is free. Rewarded videos and gem purchases are optional and need a conne
 
 ### Espagnol (Espagne)
 
+**Nom**
+```
+Brew It: Cervecería Pixel
+```
 **Sous-titre** (29/30)
 ```
 Crea tu cervecería en píxeles
@@ -156,6 +168,10 @@ Brew It es gratis. Los vídeos con recompensa y las compras de diamantes son opc
 
 ### Chinois simplifié
 
+**Nom**
+```
+Brew It
+```
 **Sous-titre** (9/30)
 ```
 打造你的像素啤酒厂

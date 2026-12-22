@@ -3159,7 +3159,7 @@ export class App {
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', tl('Ventes de la dernière heure : {0}', moneyInt(hour)));
     const axis = h('div', 'chart-axis');
-    axis.append(h('span', '', tl('−60 min')), h('span', '', '−30'), h('span', '', 'maintenant'));
+    axis.append(h('span', '', tl('−60 min')), h('span', '', '−30'), h('span', '', tl('maintenant')));
     chart.append(legend, tip, canvas, axis);
     page.append(chart);
     const showTip = () => {
